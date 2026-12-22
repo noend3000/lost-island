@@ -2,7 +2,11 @@
 
 A 2D pixel-art survival adventure game that runs in the browser. You wash ashore on a mysterious island. Survive, craft, build a home, and explore four worlds with 30 biomes: Lost Island, the Frozen Expanse, the Ember Isles and the Enchanted Wilds.
 
-Players can play as a guest, or create an account to keep their progress in the cloud (Firebase).
+The home screen has three modes:
+
+- **Single Player**: your own island. Works as a guest or with an account.
+- **Multiplayer**: create a private server, share its invitation code (like `ISLAND-7K3P`), and play in the same world with friends.
+- **World for Everyone**: public worlds anyone with an account can join. Players are placed in a world with space, and a new one opens when they're all full.
 
 ## What's in this repository
 
@@ -11,8 +15,9 @@ Players can play as a guest, or create an account to keep their progress in the 
 | `index.html` | **The complete game.** HTML, CSS and JavaScript in one file. This is what GitHub Pages serves. |
 | `src/` | The same game split into source parts, for easier editing. |
 | `tools/build.sh` | Joins `src/` back into `index.html`. |
-| `firestore.rules` | Security rules for Cloud Firestore. Each player can only read and write their own save. |
-| `firebase.json`, `firestore.indexes.json` | Optional: lets you deploy the rules with the Firebase CLI. |
+| `firestore.rules` | Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters). |
+| `database.rules.json` | Security rules for the Realtime Database (multiplayer servers, live positions, shared world, chat, trades). |
+| `firebase.json`, `firestore.indexes.json` | Optional: lets you deploy both rule files with the Firebase CLI. |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are. |
 
 There are no image, sound or font files to manage:
@@ -89,4 +94,40 @@ This rebuilds `index.html`. You can also edit `index.html` directly. If you do, 
 
 ## Multiplayer
 
-Multiplayer is **not built yet**. The account system is ready for it (unique usernames, public profiles, player IDs). Real-time shared worlds will need a real-time backend on top of GitHub Pages, for example Firebase Realtime Database or Firestore listeners with Cloud Functions, or a WebSocket server.
+Multiplayer is real: every character you see is another signed-in player connected through your Firebase Realtime Database. There are no bots and no fake player counts. Until the Realtime Database is set up, the Multiplayer and World for Everyone buttons say that online play isn't switched on yet.
+
+### Switch it on (one time)
+
+1. In the Firebase console (project **lost-island-fad95**), open **Build → Realtime Database** and click **Create Database**. Pick the location closest to your players, and start in **locked mode**.
+2. At the top of the **Data** tab, copy the database URL, for example `https://lost-island-fad95-default-rtdb.asia-southeast1.firebasedatabase.app`.
+3. In `index.html` (and `src/p1.html`), paste it into the config: `databaseURL: "https://..."`.
+4. Open the **Rules** tab of the Realtime Database, replace everything with the contents of `database.rules.json`, and click **Publish**.
+5. In **Firestore Database → Rules**, publish the updated `firestore.rules` (it adds the `mpchars` collection for multiplayer characters).
+6. Commit the new files to GitHub.
+
+With the CLI instead: `firebase deploy --only database,firestore:rules`.
+
+### How it works
+
+- **Servers**: each server has a fixed world seed, so every player generates the same island. Only changes (chopped trees, mined rocks, buildings, floors, chests, storage) are stored and shared, under `rooms/{id}/obj` and `rooms/{id}/flr`.
+- **Chests** are claimed with a server transaction, so only the first player to open a chest gets its loot.
+- **Time** comes from the server, so everyone shares the same day and night. Sleeping through the night is turned off on servers.
+- **Your character**: multiplayer uses a separate character per account (inventory, gear, level) that travels with you between servers. It's saved in the browser and in Firestore `mpchars/{uid}`. Your single-player island is never changed by multiplayer.
+- **Presence**: positions update about 8 times a second while moving. When a player closes the game or loses connection, the database removes them automatically. The game reconnects by itself after a short drop.
+- **Owners** can rename the server, change the player limit, list it publicly, remove or ban players, transfer ownership, close the server (the world is saved and can be reopened) or delete it. World for Everyone servers have no owner powers.
+
+### Security
+
+`database.rules.json` makes the server enforce:
+
+- **Members:** only members who aren't banned can read or change a server's world, chat or trades.
+- **Owners:** only the owner can change settings, remove or ban players, close or delete the server. A banned player can't rejoin.
+- **Your own data:** players can only write their own position, name and messages. Names must match the account's username, which is claimed once.
+- **Chat:** messages are limited to 200 characters, with a short cooldown between messages.
+- **Size and format:** world edits, trades and positions are size- and format-checked.
+
+**Limits to be aware of.** There are no Cloud Functions on the free plan, so the game logic runs in the players' browsers. The rules stop players from changing other players' data or settings. They can't stop someone with a modified browser from giving their own character items, or from editing world objects on a server they belong to. Trades are honoured by both players' games. Server capacity is checked when joining. Hostile creatures and bosses are still separate for each player: you can fight side by side, but each player sees their own creatures.
+
+### Usage on the free (Spark) plan
+
+The Realtime Database free tier allows 100 simultaneous connections and 10 GB of downloads a month. A few friends playing for hours stay well inside this. Busy public worlds use more, so watch **Realtime Database → Usage**.

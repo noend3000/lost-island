@@ -39,7 +39,10 @@ window.LI_FIREBASE_CONFIG = {
   storageBucket: "lost-island-fad95.firebasestorage.app",
   messagingSenderId: "400955537644",
   appId: "1:400955537644:web:c0c24b8cf7e50f32448dc9",
-  measurementId: "G-7HNGS0JGKX"
+  measurementId: "G-7HNGS0JGKX",
+  // Multiplayer: paste your Realtime Database URL here (Firebase console > Build > Realtime Database, shown at the top of the Data tab),
+  // for example "https://lost-island-fad95-default-rtdb.asia-southeast1.firebasedatabase.app". Leave empty to keep multiplayer switched off.
+  databaseURL: "https://lost-island-fad95-default-rtdb.asia-southeast1.firebasedatabase.app/"
 };
 /* usernameLogin: lets players log in with their username instead of email. To do that, the username
    lookup stores the account email, which means anyone who knows a username can look up that email.
@@ -67,12 +70,17 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   <canvas id="logoCv" width="120" height="60" aria-hidden="true"></canvas>
   <h1>LOST<br>ISLAND</h1>
   <p class="tag">Shipwrecked on an island that isn't on any map. Survive, build a home, and explore four worlds and thirty biomes full of secrets.</p>
-  <div class="col">
+  <div class="modes" id="mModes">
+   <button class="mode m-sp" id="mSingle"><canvas class="mode-ic" id="icSP" width="40" height="40" aria-hidden="true"></canvas><span><b>Single Player</b><small id="mSPsub">Your own island adventure</small></span></button>
+   <button class="mode m-mp" id="mMulti"><canvas class="mode-ic" id="icMP" width="40" height="40" aria-hidden="true"></canvas><span><b>Multiplayer</b><small>Private servers with your friends</small></span></button>
+   <button class="mode m-ev" id="mEveryone"><canvas class="mode-ic" id="icEV" width="40" height="40" aria-hidden="true"></canvas><span><b>World for Everyone</b><small id="mEVsub">Meet real players in a public world</small></span></button>
+  </div>
+  <div class="col" id="mSP" hidden>
    <button class="btn" id="mContinue"><span class="mi" data-ic="_world"></span><span>Continue<span class="meta" id="mMeta"></span></span></button>
    <button class="btn coral" id="mNew"><span class="mi" data-ic="_bag"></span><span>New Game</span></button>
-   <button class="btn alt" id="mSettings"><span class="mi" data-ic="_craft"></span><span>Settings</span></button>
-   <button class="btn alt" id="mHelp"><span class="mi" data-ic="_quest"></span><span>How to Play</span></button>
+   <button class="btn alt" id="mBack"><span>&larr; Back</span></button>
   </div>
+  <div class="mrow"><button class="btn alt sm" id="mSettings"><span class="mi" data-ic="_craft"></span><span>Settings</span></button><button class="btn alt sm" id="mHelp"><span class="mi" data-ic="_quest"></span><span>How to Play</span></button></div>
   <div class="mauth" id="mAuth" hidden>
    <p class="mauthTxt" id="mAuthTxt">Playing as guest. Create a free account to save your island online.</p>
    <div class="mauthBtns" id="mAuthBtns"><button class="btn" id="mLogin">Log In</button><button class="btn coral" id="mRegister">Create Account</button></div>
@@ -415,6 +423,90 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   </div>
  </div>
 </div>
+<div id="mp" class="overlay" hidden>
+ <div class="win mpwin" role="dialog" aria-labelledby="mpTitle">
+  <div class="whead"><h2 id="mpTitle">Multiplayer</h2><button class="x" id="mpClose" aria-label="Close">&#10005;</button></div>
+  <div class="tabs mptabs" id="mpTabs" role="tablist"><button class="tab" data-mv="create">Create Server</button><button class="tab" data-mv="join">Join Server</button><button class="tab" data-mv="mine">My Servers</button><button class="tab" data-mv="public">Public Servers</button></div>
+  <div class="mpbody">
+   <div class="mpv" data-mv="gate"><h3 id="gateT"></h3><p class="amute" id="gateP"></p><div class="acol2" id="gateB"></div></div>
+   <form class="mpv" data-mv="create" novalidate>
+    <h3>Create a server</h3><p class="amute">Your friends join with the invitation code. Your single-player island is not affected.</p>
+    <label class="af">Server name<input class="inp" id="cName" maxlength="32" autocomplete="off"></label>
+    <div class="af">World<div class="wpick" id="cWorld"></div></div>
+    <div class="mpgrid2">
+     <label class="af">Max players<select class="inp" id="cMax"></select></label>
+     <div class="af">Visibility<div class="seg" id="cVis"><button type="button" class="on" data-v="0">Private</button><button type="button" data-v="1">Public</button></div><small id="cVisNote">Only people with the code can join.</small></div>
+    </div>
+    <p class="aerr" role="alert"></p>
+    <button class="btn coral" type="submit">Create Server</button>
+   </form>
+   <div class="mpv" data-mv="created">
+    <h3>Your server is ready</h3><p class="amute">Share this invitation code with your friends:</p>
+    <div class="bigcode"><span id="crCode"></span><button class="btn alt sm" id="crCopy">Copy code</button></div>
+    <p class="amute small" id="crHint"></p>
+    <button class="btn coral" id="crEnter">Enter server</button>
+   </div>
+   <form class="mpv" data-mv="join" novalidate>
+    <h3>Join a server</h3><p class="amute">Enter the invitation code a friend shared with you.</p>
+    <label class="af">Invitation code<input class="inp codein" id="jCode" placeholder="ISLAND-7K3P" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <p class="aerr" role="alert"></p>
+    <button class="btn coral" type="submit">Join</button>
+   </form>
+   <div class="mpv" data-mv="mine"><div class="slhead"><h3>My servers</h3><button class="btn alt sm" data-refresh="mine">Refresh</button></div><div class="slist" id="mineList"></div></div>
+   <div class="mpv" data-mv="public"><div class="slhead"><h3>Public servers</h3><button class="btn alt sm" data-refresh="public">Refresh</button></div><p class="amute small">Servers their owners have made public. Counts show players online right now.</p><div class="slist" id="pubList"></div></div>
+   <div class="mpv" data-mv="everyone">
+    <div class="evhero"><canvas id="evArt" width="160" height="80" aria-hidden="true"></canvas><div><h3>World for Everyone</h3><p class="amute">A public island anyone with an account can join. We'll place you in a server with space, and open a new one when they're all full.</p></div></div>
+    <button class="btn coral big" id="evPlay">Play now</button>
+    <div class="slhead"><h4>Public worlds</h4><button class="btn alt sm" data-refresh="everyone">Refresh</button></div>
+    <div class="slist" id="evList"></div>
+   </div>
+   <div class="mpv" data-mv="manage">
+    <div class="slhead"><h3>Server settings</h3><button class="btn alt sm" id="mgBack">&larr; Back</button></div>
+    <p class="amute small">Invitation code: <b id="mgCode"></b> <button class="btn alt sm" id="mgCopy">Copy</button></p>
+    <div class="mpgrid2">
+     <label class="af">Server name<input class="inp" id="mgName" maxlength="32"></label>
+     <label class="af">Max players<select class="inp" id="mgMax"></select></label>
+    </div>
+    <label class="ack"><input type="checkbox" id="mgPub"> List this server under Public Servers</label>
+    <p class="aerr" role="alert"></p><p class="aok" role="status"></p>
+    <button class="btn" id="mgSave">Save settings</button>
+    <h4>Members</h4><div class="slist" id="mgMembers"></div>
+    <h4>Banned players</h4><div class="slist" id="mgBans"></div>
+    <h4>Server</h4>
+    <div class="acol2"><button class="btn alt sm" id="mgClose">Save and close server</button><button class="btn coral sm" id="mgDelete">Delete server</button></div>
+   </div>
+   <div class="mpv" data-mv="busy"><div class="spin"></div><p class="amute" id="mpBusy">Working…</p></div>
+  </div>
+ </div>
+</div>
+<div id="mpHud" hidden>
+ <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
+ <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
+ <div id="mpLog" aria-live="polite"></div>
+ <form id="mpChatForm" hidden><input id="mpChatIn" maxlength="200" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off"><button class="btn sm" type="submit">Send</button></form>
+</div>
+<div id="mpPlayers" class="overlay" hidden>
+ <div class="win mpsmall" role="dialog" aria-labelledby="mpPT">
+  <div class="whead"><h2 id="mpPT">Players</h2><button class="x" id="mpPClose" aria-label="Close">&#10005;</button></div>
+  <div class="mpbody">
+   <p class="amute small" id="mpPInfo"></p>
+   <div class="slist" id="mpPList"></div>
+   <div class="acol2"><button class="btn alt sm" id="mpManage" hidden>Server settings</button><button class="btn alt sm" id="mpCopy2">Copy invitation code</button><button class="btn coral sm" id="mpLeave">Leave server</button></div>
+  </div>
+ </div>
+</div>
+<div id="mpTrade" class="overlay" hidden>
+ <div class="win mpsmall" role="dialog" aria-labelledby="mpTT">
+  <div class="whead"><h2 id="mpTT">Trade</h2><button class="x" id="mpTClose" aria-label="Cancel trade">&#10005;</button></div>
+  <div class="mpbody">
+   <div class="tcols">
+    <div><h4>You give</h4><div class="toffer" id="tMine"></div><p class="amute small">Tap an item in your bag to add it. Tap an offered item to take one back.</p><div class="tbag" id="tBag"></div></div>
+    <div><h4 id="tTheirT">They give</h4><div class="toffer" id="tTheirs"></div><p class="tstat" id="tStat"></p></div>
+   </div>
+   <div class="acol2"><button class="btn" id="tReady">Ready</button><button class="btn alt" id="tCancel">Cancel trade</button></div>
+  </div>
+ </div>
+</div>
 <div id="dialog" class="overlay" hidden>
  <div class="win dwin">
   <div class="whead"><h2 id="dTitle"></h2></div>
@@ -524,6 +616,71 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
 .av[data-v=busy]{text-align:center}
 code{font-size:11.5px;background:#0a2f37;padding:2px 5px;border-radius:5px;word-break:break-all}
 @media(max-width:680px){.abody{grid-template-columns:minmax(0,1fr)}.aside{display:none}.amain{padding:16px}.achip{top:10px;right:10px}.achip small{display:none}}
+</style>
+<style>
+/* ===== home modes + multiplayer ===== */
+.modes{display:grid;gap:12px;margin-top:6px}
+.mode{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 18px;border-radius:14px;border:3px solid #061f26;cursor:pointer;color:#fff;font:inherit;position:relative;overflow:hidden;transition:transform .12s,filter .12s;min-height:74px;box-shadow:0 0 0 2px rgba(233,196,106,.55),0 8px 18px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.25)}
+.mode::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);transform:translateX(-100%);transition:transform .5s}
+.mode:hover{transform:translateY(-2px);filter:brightness(1.06)}.mode:hover::after{transform:translateX(100%)}
+.mode:focus-visible{outline:3px solid var(--sand);outline-offset:3px}
+.mode b{display:block;font:700 23px 'Pixelify Sans';letter-spacing:.5px;text-transform:uppercase;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.mode small{display:block;font-size:13.5px;opacity:.92;font-weight:600}
+.mode-ic{width:48px;height:48px;flex:none;image-rendering:pixelated;background:rgba(0,0,0,.18);border-radius:10px;border:2px solid rgba(0,0,0,.2)}
+.m-sp{background:linear-gradient(135deg,#3fae5a,#1f7a3f)}.m-mp{background:linear-gradient(135deg,#2a9fc0,#1a5f8a)}.m-ev{background:linear-gradient(135deg,#ff9a52,#d4542e)}
+#mSP{margin-top:6px}.mrow{display:flex;gap:10px;margin-top:12px}.mrow .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}
+.mrow .mi{width:22px;height:22px}
+.mpwin{max-width:760px;height:min(680px,100%)}.mpsmall{max-width:620px;max-height:min(640px,100%)}
+.mptabs{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap;flex:none;height:auto}.mptabs .tab{flex:1 1 0;min-width:120px;justify-content:center;height:auto;min-height:40px;max-height:48px;padding:8px 10px;font-size:14px}
+@media(max-width:680px){.mptabs .tab{min-width:calc(50% - 4px)}}
+.mpbody{padding:18px 22px;overflow:auto;flex:1;min-height:0}
+.mpv{display:none}.mpv.on{display:grid;gap:12px;align-content:start}
+.mpv h3{margin:0;font:700 22px 'Pixelify Sans';color:var(--sand)}.mpv h4{margin:6px 0 0;font:700 16px 'Pixelify Sans';color:var(--sand)}
+.mpgrid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+select.inp{appearance:auto}
+.wpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wopt{display:grid;gap:4px;justify-items:center;padding:8px 6px;border-radius:10px;border:2px solid #061f26;background:#0a2f37;color:var(--ink);cursor:pointer;font:600 13px Nunito;min-height:44px}
+.wopt i{display:block;width:100%;height:34px;border-radius:6px}.wopt.on{border-color:var(--sand);box-shadow:0 0 0 2px rgba(246,220,154,.3)}
+.seg{display:flex;border:2px solid #061f26;border-radius:10px;overflow:hidden}.seg button{flex:1;padding:10px;background:#0a2f37;color:var(--mute);border:0;font:700 14px Nunito;cursor:pointer;min-height:44px}.seg button.on{background:linear-gradient(#ffe9ad,#e9c46a);color:#2d1c08}
+.bigcode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#0a2f37;border:2px dashed #8a6a2a;border-radius:12px;padding:14px 18px}
+.bigcode span{font:700 34px 'Pixelify Sans';letter-spacing:3px;color:var(--sand);flex:1}
+.codein{font:700 22px 'Pixelify Sans'!important;letter-spacing:2px;text-transform:uppercase}
+.slhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.slist{display:grid;gap:8px}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#0a2f37;border:2px solid #061f26;flex-wrap:wrap}
+.srow .sw{width:12px;align-self:stretch;border-radius:4px;flex:none}
+.srow .si{flex:1;min-width:150px}.srow .si b{display:block;font-size:15px}.srow .si small{color:var(--mute);font-size:12.5px}
+.srow .btn{min-height:38px;padding:8px 14px;font-size:14px}
+.pill{display:inline-block;font:700 11px Nunito;padding:2px 8px;border-radius:20px;background:#123f4b;color:var(--mute);margin-left:6px;vertical-align:1px}
+.pill.on{background:#1f5a2c;color:#b8f0a0}.pill.own{background:#5a4a1f;color:#ffe08a}.pill.off{background:#4a2020;color:#ffb3a0}
+.empty{color:var(--mute);font-size:14px;padding:12px;text-align:center;border:2px dashed #123f4b;border-radius:12px}
+.evhero{display:flex;gap:14px;align-items:center}.evhero canvas{width:160px;height:80px;image-rendering:pixelated;border-radius:10px;border:2px solid #061f26;flex:none}
+.btn.big{min-height:56px;font-size:20px}
+#mpHud{position:fixed;inset:0;pointer-events:none;z-index:6}
+.mpbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(11,54,64,.95),rgba(6,32,40,.95));border:2px solid #061f26;box-shadow:0 0 0 2px rgba(233,196,106,.5),0 8px 18px rgba(0,0,0,.3);pointer-events:auto;max-width:calc(100vw - 20px);font-size:14px}
+.mpbar b{font:700 15px 'Pixelify Sans';color:var(--sand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.mpdot{width:10px;height:10px;border-radius:50%;background:#7bd35e;box-shadow:0 0 8px #7bd35e;flex:none}.mpdot.bad{background:#ff7a59;box-shadow:0 0 8px #ff7a59}
+.mpcode,.mpbtn{background:#0a2f37;border:1px solid #2c7682;color:var(--ink);border-radius:8px;padding:6px 10px;font:700 13px Nunito;cursor:pointer;min-height:34px;white-space:nowrap}
+.mpcode{font-family:'Pixelify Sans';letter-spacing:1px;color:var(--sand)}
+.mpbtn kbd{font-size:10px;opacity:.7}
+#mpConn{position:absolute;top:62px;left:50%;transform:translateX(-50%);background:#5a2a1a;border:2px solid #ff7a59;color:#ffd5c8;padding:8px 14px;border-radius:10px;font-weight:700;pointer-events:auto}
+#mpLog{position:absolute;left:12px;bottom:84px;width:min(420px,60vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.cm{background:rgba(4,24,30,.78);border-radius:8px;padding:5px 9px;font-size:14px;line-height:1.35;color:#e8f4f2;transition:opacity 1s;word-wrap:break-word;text-shadow:0 1px 0 #000}
+.cm b{color:var(--sand)}.cm.sys{color:#9fd6cf;font-style:italic}.cm.fade{opacity:0}
+#mpLog.open .cm.fade{opacity:1}
+#mpChatForm{position:absolute;left:12px;bottom:36px;width:min(460px,calc(100vw - 24px));display:flex;gap:8px;pointer-events:auto}
+#mpChatForm .inp{flex:1;font-size:16px}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.toffer{min-height:64px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:8px;border-radius:10px;background:#0a2f37;border:2px solid #061f26}
+.tbag{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;max-height:190px;overflow:auto}
+.titem{position:relative;width:44px;height:44px;border-radius:8px;border:2px solid #061f26;background:radial-gradient(circle at 50% 35%,#144854,#08262d);cursor:pointer;padding:0}
+.titem img{width:30px;height:30px;image-rendering:pixelated}.titem span{position:absolute;right:2px;bottom:0;font:700 11px Nunito;color:#fff;text-shadow:0 1px 0 #000}
+.tstat{font-weight:700;font-size:14px;color:var(--mute);margin:6px 0 0}.tstat.ok{color:#b8f0a0}
+.ptag{display:inline-block;width:20px;height:24px;image-rendering:pixelated;vertical-align:middle;margin-right:4px}
+@media(max-width:680px){.mpgrid2,.tcols{grid-template-columns:minmax(0,1fr)}.wpick{grid-template-columns:repeat(2,minmax(0,1fr))}.mpbody{padding:14px}.mode{min-height:64px;padding:10px 14px}.mode b{font-size:19px}.mode-ic{width:40px;height:40px}
+ .mpbar{top:auto;bottom:calc(env(safe-area-inset-bottom) + 178px);left:10px;transform:none;font-size:12px;gap:5px;padding:5px 6px}.mpbar b{max-width:90px;font-size:13px}.mpbtn kbd{display:none}
+ #mpLog{left:10px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 270px);width:66vw;max-height:28vh;overflow:hidden;justify-content:flex-end}.cm{font-size:12.5px;padding:4px 7px}#mpChatForm{top:auto;bottom:calc(env(safe-area-inset-bottom) + 222px)}#mpConn{top:auto;bottom:240px}
+ .evhero canvas{display:none}.bigcode span{font-size:26px}}
 </style>
 <div id="fade"></div>
 <script>
@@ -2379,13 +2536,13 @@ function render(dt){const c=ctx;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnab
  for(let y=Math.max(0,y0-4);y<=Math.min(H-1,y1+4);y++)for(let x=Math.max(0,x0-5);x<=Math.min(W-1,x1+5);x++){const o=world.objs[I(x,y)];if(!o||o.t==='_re'||(o.t==='buried'&&!buriedOn(o)))continue;const d=OBJ[o.t];
   if(d&&d.light)lights.push([(x+.5)*16,(y+.3)*16,d.light[0],d.light[1]]);
   if(x>=x0-1&&x<=x1+1&&y>=y0&&y<=y1)list.push([y+(d&&d.flat?.05:1),0,I(x,y)])}
- if(mode==='play'){for(const e of ents)if(e.x>x0-2&&e.x<x1+2&&e.y>y0-2&&e.y<y1+3){list.push([ENTD[e.t].fly?999:e.t==='fish'?-1:e.y,1,e]);const L2=ENTD[e.t].light;if(L2)lights.push([e.x*16,(e.y-.6)*16,L2[0],L2[1]])}list.push([p.y,2,null])}
+ if(mode==='play'){for(const e of ents)if(e.x>x0-2&&e.x<x1+2&&e.y>y0-2&&e.y<y1+3){list.push([ENTD[e.t].fly?999:e.t==='fish'?-1:e.y,1,e]);const L2=ENTD[e.t].light;if(L2)lights.push([e.x*16,(e.y-.6)*16,L2[0],L2[1]])}list.push([p.y,2,null]);mpList(list,x0,x1,y0,y1)}
  list.sort((a,b)=>a[0]-b[0]);
  for(const [,ty2,ref] of list){
   if(ty2===0){const o=world.objs[ref],sp=objSprite(o);if(!sp)continue;const x=ref%W,y=(ref/W)|0;let dx=x*16+8-sp.width/2;if(o.sh>0){dx+=Math.round(Math.sin(T*70)*o.sh*8);o.sh-=dt}c.drawImage(sp,Math.round(dx),(y+1)*16-sp.height);
    if(o.t==='campfire'){flame(c,x*16+8,y*16+12,1.5);if(Math.random()<dt*3)emit(x*16+8,y*16+8,'spark',1)}else if(o.t==='torchp')flame(c,x*16+8,y*16+1,1);else if(o.t==='brazier')flame(c,x*16+8,y*16+6,1);else if(o.t==='vfire'){flame(c,x*16+8,y*16+12,1.8);if(Math.random()<dt*3)emit(x*16+8,y*16+8,'spark',1)}else if(o.t==='ibrazier')iflame(c,x*16+8,y*16+6);else if(o.t==='smelter'){if(Math.random()<dt*1.2)emit(x*16+12,y*16-6,'smoke',1)}else if(o.t==='portal')portalFx(c,x,y);else if(o.t==='vent'){if(Math.random()<dt*2)emit(x*16+8,y*16+6,'smoke',1)}else if(o.t==='mbrazier'&&o.lit)iflame(c,x*16+8,y*16+4);else if(o.t==='waystone'&&o.on){c.fillStyle='rgba(127,208,255,'+(.16+.12*Math.sin(T*3)).toFixed(2)+')';c.fillRect(x*16+3,y*16-14,10,26)}else if(o.t==='fairyring'){if(Math.random()<dt*3)emit(x*16+8+(Math.random()-.5)*12,y*16+8,'heart',1)}else if(o.t==='pedestal'&&o.lit){c.fillStyle='rgba(160,230,255,'+(.25+.15*Math.sin(T*3)).toFixed(2)+')';c.fillRect(x*16+3,y*16-6,10,10)}else if(o.t==='pot'){flame(c,x*16+8,y*16+17,1);if(Math.random()<dt*1.5)emit(x*16+8,y*16+4,'smoke',1)}
    else if(o.t==='cchest'&&!o.open&&mode==='play'&&s.flags.levers){c.fillStyle='rgba(255,210,74,'+(.3+.2*Math.sin(T*4)).toFixed(2)+')';c.fillRect(x*16+2,y*16+1,12,14)}}
-  else if(ty2===1)drawEnt(c,ref);else drawPlayer(c)}
+  else if(ty2===1)drawEnt(c,ref);else if(ty2===3)mpDrawOther(c,ref);else drawPlayer(c)}
  // particles
  for(const q of proj){c.save();c.translate(q.x*16,(q.y-.2)*16);c.rotate(Math.atan2(q.vy,q.vx));R(c,-4,-1,8,2,q.col||'#bff4ff');R(c,2,-1,2,2,'#ffffff');c.restore()}
  for(const q of parts){const a=1-q.life/q.max;c.globalAlpha=Math.min(1,a*2);c.fillStyle=q.col;c.fillRect(Math.round(q.x),Math.round(q.y-q.z),q.w||q.sz,q.sz);if(q.glow){c.globalAlpha*=.3;c.fillRect(Math.round(q.x)-1,Math.round(q.y-q.z)-1,3,3)}}c.globalAlpha=1;
@@ -2778,7 +2935,7 @@ async function fbInit(){if(!acct.on){acct.ready=true;menuChip();return}
  // if Firebase can't be reached (offline, blocked network), don't leave the menu stuck: fall back to this device's save
  setTimeout(()=>{if(!acct.ready){acct.ready=true;acct.syncErr='Account service unreachable. Playing on this device.';if(mode==='menu')refreshMenu();menuChip()}},8000);
  try{const [ap,au,fs]=await Promise.all([import(FBB+'firebase-app.js'),import(FBB+'firebase-auth.js'),import(FBB+'firebase-firestore.js')]);
-  fbA=au;fbF=fs;const app=ap.initializeApp(ACFG);fAuth=au.getAuth(app);fDb=fs.getFirestore(app);
+  fbA=au;fbF=fs;const app=ap.initializeApp(ACFG);acct.app=app;fAuth=au.getAuth(app);fDb=fs.getFirestore(app);
   au.onAuthStateChanged(fAuth,u=>{onAuth(u).catch(e=>console.error(e))})}
  catch(e){console.error('Firebase failed to load',e);acct.on=false;acct.loadErr=true;acct.ready=true;if(mode==='menu')refreshMenu();menuChip()}}
 
@@ -2957,6 +3114,366 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&acctOpen()&&!acct.busy&&$('d
 menuChip();fbInit();
 window.__LIacct=acct;
 window.__LIacct.save=()=>saveGame();window.__LIacct.push=()=>pushCloud(true);
+
+
+// ================= MULTIPLAYER (Firebase Realtime Database) =================
+// Real players only: every remote character on screen is another signed-in account connected to the same server.
+const MPURL=ACFG&&ACFG.databaseURL;
+const mp={on:!!(acct.on&&MPURL),db:null,rid:null,meta:null,active:false,leaving:false,others:{},unsub:[],conn:true,off:0,
+ lastSend:0,lastBeat:0,lastSent:'',lastDiff:0,lastPos:0,lastChar:0,snapO:null,snapF:null,chat:[],muted:{},trades:{},tradeId:null,name:null,view:'create',mode:'mp',created:null,mgRid:null};
+let fbD=null;
+const MPW=['island','ice','ember','wilds'];
+const MP_STALE=120000;
+const mpNow=()=>Date.now()+mp.off;
+const RR=pth=>fbD.ref(mp.db,pth);
+const TSV=()=>fbD.serverTimestamp();
+const CODE_CH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const genCode=()=>{let c='';for(let i=0;i<4;i++)c+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];return 'ISLAND-'+c};
+const normCode=t=>{t=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(t.startsWith('ISLAND'))t=t.slice(6);return 'ISLAND-'+t.slice(0,4)};
+const isLiveOnline=v=>v&&typeof v.t==='number'&&mpNow()-v.t<MP_STALE;
+const countOnline=obj=>{let n=0;for(const k in obj||{})if(isLiveOnline(obj[k]))n++;return n};
+const MPERR={'mp/off':'Multiplayer isn\'t switched on for this copy of the game yet.','mp/login':'Log in to play online.','mp/nocode':'No server uses that code. Check it and try again.',
+ 'mp/closed':'That server is closed right now. Only its owner can reopen it.','mp/banned':'You can\'t join this server.','mp/full':'That server is full right now. Try again later.',
+ 'mp/name':'Your username is already used by another player in multiplayer. Contact the game owner.','mp/load':'Couldn\'t connect to the multiplayer service. Check your internet connection.',
+ 'PERMISSION_DENIED':'The server refused this request. (Site owner: check that database.rules.json is published in Realtime Database.)','permission_denied':'The server refused this request. (Site owner: check that database.rules.json is published in Realtime Database.)'};
+const mpErr=e=>MPERR[e&&e.code]||MPERR[e&&e.message&&/permission/i.test(e.message)?'PERMISSION_DENIED':'']||((e&&e.message)||'Something went wrong. Please try again.');
+
+async function mpLib(){if(fbD&&mp.db)return;if(!acct.app)throw {code:'mp/load'};
+ try{fbD=await import(FBB+'firebase-database.js')}catch(e){console.error(e);throw {code:'mp/load'}}
+ mp.db=fbD.getDatabase(acct.app,MPURL);
+ fbD.onValue(RR('.info/serverTimeOffset'),sn=>{mp.off=sn.val()||0});
+ fbD.onValue(RR('.info/connected'),sn=>{const was=mp.conn;mp.conn=!!sn.val();mpConnUI();if(mp.conn&&mp.active&&!was)mpOnlineSet()})}
+async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpClaimName()}
+// multiplayer display name = the account username, claimed once in the realtime database so nobody else can use it there
+async function mpClaimName(){if(mp.name)return;const uid=acct.user.uid,name=(acct.profile&&acct.profile.username)||acct.user.displayName;if(!name)throw {code:'mp/name'};
+ const cur=await fbD.get(RR('names/'+uid));if(cur.exists()){mp.name=cur.val();return}
+ try{await fbD.update(RR(''),{['unames/'+name.toLowerCase()]:uid,['names/'+uid]:name});mp.name=name}catch(e){console.warn(e);throw {code:'mp/name'}}}
+
+// ---------- multiplayer character (separate from the single-player save) ----------
+const mpCharKey=()=>'lost-island-mp-v1:'+acct.user.uid;
+function mpCharPack(){const o=JSON.parse(JSON.stringify(s));o.worlds={};o.pos={};o.spawns={};delete o.wid;o.savedAt=Date.now();return o}
+function mpSaveChar(push){if(!mp.active||!s)return;const o=mpCharPack();const raw=JSON.stringify(o);writeKey(mpCharKey(),raw);mp.lastChar=Date.now();
+ if(push&&fbF&&fDb)fbF.setDoc(dref('mpchars',acct.user.uid),{data:raw,savedAt:o.savedAt,updatedAt:fbF.serverTimestamp()}).catch(e=>console.warn('mp char cloud save',e))}
+async function mpLoadChar(){let loc=parseSave(readKey(mpCharKey())),cl=null;
+ try{const d=await fbF.getDoc(dref('mpchars',acct.user.uid));if(d.exists())cl=parseSave(d.data().data)}catch(e){console.warn(e)}
+ if(cl&&(!loc||(cl.savedAt||0)>(loc.savedAt||0)))loc=cl;return loc}
+function mpStartApp(){const sv=parseSave(readKey(SAVE_BASE+':'+acct.user.uid))||parseSave(readKey(SAVE_BASE));return (sv&&sv.app)||DEF_APP}
+
+// ---------- create / join ----------
+async function mpCreate(o){await mpReady();const uid=acct.user.uid;
+ for(let tries=0;tries<6;tries++){const code=genCode();const ex=await fbD.get(RR('codes/'+code));if(ex.exists())continue;
+  const rid=fbD.push(RR('rooms')).key;
+  const meta={name:o.name,code,owner:uid,ownerName:mp.name,world:o.world,seed:Math.floor(Math.random()*1e9),max:o.max,pub:!!o.pub,kind:o.kind||'private',status:'open',created:TSV()};
+  const up={['rooms/'+rid+'/meta']:meta,['rooms/'+rid+'/members/'+uid]:{n:mp.name,j:TSV()},['codes/'+code]:rid,['users/'+uid+'/rooms/'+rid]:{n:o.name,c:code,t:TSV()}};
+  if(meta.pub||meta.kind==='everyone')up['lobby/'+rid]={name:o.name,world:o.world,max:o.max,kind:meta.kind,ownerName:mp.name};
+  try{await fbD.update(RR(''),up);return {rid,code}}catch(e){if(tries>=5)throw e}}
+ throw {message:'Couldn\'t create a unique invitation code. Please try again.'}}
+async function mpJoinCode(code){await mpReady();code=normCode(code);if(!/^ISLAND-[A-Z0-9]{4}$/.test(code))throw {code:'mp/nocode'};
+ const sn=await fbD.get(RR('codes/'+code));if(!sn.exists())throw {code:'mp/nocode'};return mpJoin(sn.val())}
+async function mpJoin(rid){await mpReady();const uid=acct.user.uid;
+ const ms=await fbD.get(RR('rooms/'+rid+'/meta'));if(!ms.exists())throw {code:'mp/nocode'};const meta=ms.val();
+ const isOwner=meta.owner===uid;if(meta.status!=='open'&&!isOwner)throw {code:'mp/closed'};
+ const bn=await fbD.get(RR('rooms/'+rid+'/bans/'+uid));if(bn.exists())throw {code:'mp/banned'};
+ const up={['rooms/'+rid+'/members/'+uid]:{n:mp.name,j:TSV()},['users/'+uid+'/rooms/'+rid]:{n:meta.name,c:meta.code,t:TSV()}};
+ if(isOwner&&meta.status!=='open'){up['rooms/'+rid+'/meta/status']='open';meta.status='open'}
+ await fbD.update(RR(''),up);
+ const on=(await fbD.get(RR('rooms/'+rid+'/online'))).val()||{};delete on[uid];
+ if(countOnline(on)>=meta.max)throw {code:'mp/full'};
+ await mpEnter(rid,meta)}
+async function mpEveryone(){await mpReady();
+ const rooms=await mpListLobby('everyone');let pick=null;
+ for(const r of rooms)if(r.count<r.max&&(!pick||r.count>pick.count))pick=r;
+ if(!pick){const n=rooms.length+1;const r=await mpCreate({name:'World for Everyone #'+n,world:'island',max:20,pub:true,kind:'everyone'});return mpJoin(r.rid)}
+ return mpJoin(pick.rid)}
+async function mpListLobby(kind){const q=fbD.query(RR('lobby'),fbD.orderByChild('kind'),fbD.equalTo(kind));const ls=(await fbD.get(q)).val()||{};
+ const out=[];await Promise.all(Object.keys(ls).map(async rid=>{const L=ls[rid];let count=0;try{count=countOnline((await fbD.get(RR('rooms/'+rid+'/online'))).val())}catch(e){}
+  out.push({rid,name:L.name,world:L.world,max:L.max,kind:L.kind,ownerName:L.ownerName,count})}));
+ out.sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));return out}
+
+// ---------- entering a shared world ----------
+async function mpEnter(rid,meta){
+ if(mode==='play'&&!mp.active)saveGame(); // keep the single-player island safe first
+ closeMP();showLoading('Joining '+meta.name,25);
+ try{const base='rooms/'+rid+'/';
+  const [oS,fS,pS,ch]=await Promise.all([fbD.get(RR(base+'obj')),fbD.get(RR(base+'flr')),fbD.get(RR(base+'pos/'+acct.user.uid)),mpLoadChar()]);setLoad(60);
+  mp.rid=rid;mp.meta=meta;mp.others={};mp.chat=[];mp.trades={};mp.tradeId=null;mp.leaving=false;
+  wcache={};const blank=freshState({seed:meta.seed,spawn:{x:0,y:0}},mp.name,mpStartApp());
+  s=ch?migrate(ch):blank;for(const k in blank)if(s[k]===undefined)s[k]=blank[k];for(const k in blank.stats)if(s.stats[k]===undefined)s.stats[k]=blank.stats[k];
+  s.name=mp.name;s.seed=meta.seed;s.worlds={};s.pos={};s.spawns={};s.wid=meta.world;
+  mp.active=true;
+  world=getWorld(meta.world);world.used=1;
+  const ov=oS.val()||{},fv=fS.val()||{};
+  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
+  mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
+  p=s.p;const ps=pS.val();const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
+  p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
+  mpSyncTime();beginPlay();setLoad(100);hideLoading();
+  mpSubscribe();await mpOnlineSet();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);
+  if(meta.kind!=='everyone'&&meta.owner===acct.user.uid&&!mp.welcomed){mp.welcomed=1;toast('Share code '+meta.code+' so friends can join.','good')}
+ }catch(e){console.error(e);mp.active=false;mp.rid=null;hideLoading();mpCleanup();if(mode!=='play'){$('menu').hidden=false;refreshMenu()}dlg({title:'Couldn\'t join',body:'<p>'+esc(mpErr(e))+'</p>',buttons:[{label:'OK',primary:1}]})}}
+function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,...a)=>mp.unsub.push(fn(...a,er=>console.warn('mp listen',er)));
+ L(fbD.onChildAdded,RR(base+'online'),sn=>mpOther(sn.key,sn.val()));
+ L(fbD.onChildChanged,RR(base+'online'),sn=>mpOther(sn.key,sn.val()));
+ L(fbD.onChildRemoved,RR(base+'online'),sn=>{const o=mp.others[sn.key];if(o&&sn.key!==uid)mpSys(o.n+' left the server.');delete mp.others[sn.key];mpCountUI()});
+ L(fbD.onChildAdded,RR(base+'obj'),sn=>mpApplyObj(sn.key,sn.val()));
+ L(fbD.onChildChanged,RR(base+'obj'),sn=>mpApplyObj(sn.key,sn.val()));
+ L(fbD.onChildAdded,RR(base+'flr'),sn=>mpApplyFlr(sn.key,sn.val()));
+ L(fbD.onChildChanged,RR(base+'flr'),sn=>mpApplyFlr(sn.key,sn.val()));
+ L(fbD.onChildAdded,fbD.query(RR(base+'chat'),fbD.limitToLast(30)),sn=>mpChatIn(sn.val()));
+ L(fbD.onValue,RR(base+'meta'),sn=>{const m=sn.val();if(!mp.active)return;if(!m){mpKicked('This server was deleted by its owner.');return}
+  const oldOwner=mp.meta.owner;mp.meta=m;mpBarUI();if(m.status!=='open'&&m.owner!==uid){mpKicked('The owner closed this server. Your character and the world are saved.');return}
+  if(oldOwner!==m.owner)mpSys((m.owner===uid?'You are':m.ownerName+' is')+' now the server owner.');if(!$('mpPlayers').hidden)mpPlayersUI()});
+ L(fbD.onValue,RR(base+'members/'+uid),sn=>{if(mp.active&&!mp.leaving&&!sn.exists())fbD.get(RR(base+'bans/'+uid)).then(b=>mpKicked(b.exists()?'You were banned from this server by its owner.':'You were removed from this server by its owner.')).catch(()=>mpKicked('You were removed from this server by its owner.'))});
+ L(fbD.onValue,RR(base+'bans/'+uid),sn=>{if(mp.active&&sn.exists())mpKicked('You were banned from this server by its owner.')});
+ L(fbD.onChildAdded,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()));
+ L(fbD.onChildChanged,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()))}
+const mpPresence=()=>({n:mp.name,x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:Math.max(0,Math.round(p.hp)),t:TSV()});
+async function mpOnlineSet(){if(!mp.active)return;const r=RR('rooms/'+mp.rid+'/online/'+acct.user.uid);
+ try{await fbD.onDisconnect(r).remove();await fbD.set(r,mpPresence());mp.lastBeat=Date.now()}catch(e){console.warn('presence',e)}}
+
+// ---------- world sync ----------
+const mpStr=o=>o?JSON.stringify(o,(k,v)=>k==='sh'?undefined:v):'';
+function mpApplyObj(k,v,init){const i=+k;if(!(i>=0&&i<W*H)||typeof v!=='string')return;let o=null;if(v!=='0'){try{o=JSON.parse(v)}catch(e){return}}
+ world.objs[i]=o;if(!init&&mp.snapO)mp.snapO[i]=o?mpStr(o):'';if(!init&&target&&target.i===i)target=null}
+function mpApplyFlr(k,v){const i=+k;if(!(i>=0&&i<W*H))return;world.floors[i]=v?'floor':null;if(mp.snapF)mp.snapF[i]=v?1:0}
+function mpDiff(cx,cy,r){if(!mp.active||!mp.snapO||!mp.conn)return;const up={};let n=0;
+ for(let y=Math.max(0,Math.floor(cy)-r);y<=Math.min(H-1,Math.floor(cy)+r);y++)for(let x=Math.max(0,Math.floor(cx)-r);x<=Math.min(W-1,Math.floor(cx)+r);x++){const i=I(x,y);
+  const str=mpStr(world.objs[i]);if(str!==mp.snapO[i]){mp.snapO[i]=str;if(str.length<=1000){up['obj/'+i]=str||'0';n++}}
+  const f=world.floors[i]?1:0;if(f!==mp.snapF[i]){mp.snapF[i]=f;up['flr/'+i]=f;n++}}
+ if(n)fbD.update(RR('rooms/'+mp.rid),up).catch(e=>{console.warn('world sync',e);toast('A change could not be shared with the server.','bad')})}
+// first player to open a chest gets the loot: claim it atomically on the server before opening locally
+const CLAIM={chest:1,gchest:1,bchest:1,ichest:1,cchest:1,relic:1,buried:1};
+function mpNeedsClaim(o){if(!o||!CLAIM[o.t])return false;if(o.t==='relic')return true;if(o.t==='buried')return (o.hp??3)-(bestTier('pick')?2:1)<=0;if(o.open)return false;if(o.t==='cchest'&&!s.flags.levers)return false;return true}
+async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried';
+ const res=await fbD.runTransaction(RR('rooms/'+mp.rid+'/obj/'+i),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
+  return remove?'0':mpStr(Object.assign({},o,{open:1}))},{applyLocally:false});
+ return res.committed}
+
+// ---------- remote players ----------
+function mpOther(uid,v){if(!v||uid===acct.user.uid)return;let o=mp.others[uid];const isNew=!o;
+ if(!o)o=mp.others[uid]={x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
+ o.n=v.n;o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
+ if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
+ if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
+ if(isNew&&isLiveOnline(v))mpSys(o.n+' joined the server.');mpCountUI()}
+function mpList(list,x0,x1,y0,y1){if(!mp.active||mode!=='play')return;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o))continue;if(o.x>x0-2&&o.x<x1+2&&o.y>y0-2&&o.y<y1+3)list.push([o.y,3,o])}}
+function mpDrawOther(c,o){const moving=Math.hypot(o.tx-o.x,o.ty-o.y)>.02||o.m;const sp=charSprite(o.app,o.d,moving?Math.floor(o.anim)%4:0,o.arm),x=Math.round(o.x*16),y=Math.round(o.y*16);
+ EL(c,x,y,5,2,'rgba(0,0,0,.25)');c.drawImage(sp,x-sp.width/2,y-sp.height+1);nameTag(c,x,y-27,o.n)}
+function mpTick(dt){if(!mp.active)return;const now=Date.now();mpSyncTime();
+ for(const u in mp.others){const o=mp.others[u];const dx=o.tx-o.x,dy=o.ty-o.y,d=Math.hypot(dx,dy);if(d>6){o.x=o.tx;o.y=o.ty}else{const k=Math.min(1,dt*12);o.x+=dx*k;o.y+=dy*k}if(d>.02||o.m)o.anim+=dt*8}
+ const moving=Math.hypot(p.x-(mp.px??p.x),p.y-(mp.py??p.y))>1e-4;mp.px=p.x;mp.py=p.y;if(!mp.conn)return;
+ const sig=p.x.toFixed(2)+','+p.y.toFixed(2)+','+p.dir;
+ if((sig!==mp.lastSent&&now-mp.lastSend>110)||now-mp.lastBeat>20000){mp.lastSent=sig;mp.lastSend=now;mp.lastBeat=now;
+  fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:moving?1:0,h:Math.max(0,Math.round(p.hp)),t:TSV()}).catch(e=>console.warn('move',e))}
+ if(now-mp.lastDiff>700){mp.lastDiff=now;mpDiff(p.x,p.y,7)}
+ if(now-mp.lastPos>15000){mp.lastPos=now;fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{})}
+ if(now-mp.lastChar>60000)mpSaveChar(true);
+ if(Math.floor(now/1000)!==mp.lastCountSec){mp.lastCountSec=Math.floor(now/1000);mpCountUI()}}
+// everyone on a server shares one clock: game time comes from the server's creation time
+function mpSyncTime(){if(!mp.meta)return;const t=420+Math.max(0,(mpNow()-(mp.meta.created||mpNow()))/1000*3);s.time=t;s.day=dayNum()}
+
+// ---------- leaving ----------
+function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
+ ['mpPlayers','mpTrade'].forEach(id=>$(id).hidden=true)}
+const _tmMP=toMenu;
+async function mpLeave(msg){if(!mp.active)return;mp.leaving=true;const rid=mp.rid,uid=acct.user.uid;
+ mpSaveChar(true);
+ try{if(mp.conn){await Promise.race([Promise.all([fbD.set(RR('rooms/'+rid+'/pos/'+uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{}),fbD.remove(RR('rooms/'+rid+'/online/'+uid)).catch(()=>{}),fbD.onDisconnect(RR('rooms/'+rid+'/online/'+uid)).cancel().catch(()=>{})]),new Promise(r=>setTimeout(r,2500))])}}catch(e){}
+ mpCleanup();_tmMP();spOpen(false);mp.active=false;mp.rid=null;mp.meta=null;wcache={};mp.leaving=false;
+ if(msg)dlg({title:'Left the server',body:'<p>'+esc(msg)+'</p>',buttons:[{label:'OK',primary:1}]})}
+function mpKicked(msg){if(!mp.active||mp.leaving)return;mpLeave(msg)}
+
+// ---------- hooks into the existing game ----------
+{const _sv=saveGame;saveGame=function(){if(mp.active){mpSaveChar(false);return}_sv()}}
+toMenu=function(){if(mp.active){mpLeave();return}_tmMP();spOpen(false)};
+$('psMenu').onclick=()=>toMenu();
+{const _da=doAction;doAction=function(){_da();if(mp.active){const t=target;mpDiff(t?t.x:p.x,t?t.y:p.y,2)}}}
+{const _pb=placeBuild;placeBuild=function(){_pb();if(mp.active)mpDiff(p.x,p.y,4)}}
+{const _pu=pickUp;pickUp=function(){_pu();if(mp.active)mpDiff(p.x,p.y,4)};$('tX').onclick=()=>pickUp()}
+{const _ia=interact;interact=function(t){if(!mp.active||!mpNeedsClaim(t.o))return _ia(t);
+  p.cd=.6;mpClaim(t).then(ok=>{if(!mp.active)return;if(ok){world.objs[t.i]=t.o;_ia(t);mpDiff(t.x,t.y,1)}else toast('Another player got there first.','bad')}).catch(e=>{console.warn(e);toast('Couldn\'t reach the server. Try again.','bad')})}}
+{const _tr=travel;travel=function(id){if(mp.active){toast('Portal travel is off on multiplayer servers. Each server is one shared world.');return}return _tr(id)}}
+{const _ts=trySleep;trySleep=function(t){if(mp.active){toast('Time is shared on this server, so you can\'t sleep through the night. Rest a moment instead.');p.energy=Math.min(100,p.energy+25);return}return _ts(t)}}
+{const _up=update;update=function(dt){_up(dt);if(mp.active&&mode==='play')mpTick(dt)}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&mp.active)mpSaveChar(true)});
+addEventListener('beforeunload',()=>{if(mp.active){mpSaveChar(false);try{fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)})}catch(e){}}});
+
+{const _ps=$('psSave').onclick;$('psSave').onclick=e=>{if(mp.active){mpSaveChar(true);$('pause').hidden=true;toast('Character saved. The shared world saves automatically.','good');return}return _ps(e)}}
+// ---------- chat ----------
+function mpSys(t){mpLogAdd({sys:1,m:t,t:Date.now()})}
+function mpChatIn(v){if(!v||typeof v.m!=='string')return;if(mp.muted[v.u])return;mpLogAdd({n:v.n,m:v.m,t:v.t,u:v.u})}
+function mpLogAdd(e){mp.chat.push(e);if(mp.chat.length>60)mp.chat.shift();const L=$('mpLog');const d=document.createElement('div');d.className='cm'+(e.sys?' sys':'');
+ if(e.sys)d.textContent=e.m;else{const b=document.createElement('b');b.textContent=e.n+': ';d.append(b,document.createTextNode(e.m))}
+ L.append(d);while(L.children.length>8)L.firstChild.remove();setTimeout(()=>d.classList.add('fade'),9000)}
+function mpChatOpen(){if(!mp.active)return;$('mpChatForm').hidden=false;$('mpLog').classList.add('open');keys={};setTimeout(()=>$('mpChatIn').focus(),20)}
+function mpChatClose(){$('mpChatForm').hidden=true;$('mpLog').classList.remove('open');$('mpChatIn').blur()}
+async function mpChatSend(){const m=$('mpChatIn').value.replace(/[\u0000-\u001f]/g,' ').trim().slice(0,200);if(!m){mpChatClose();return}
+ const k=fbD.push(RR('rooms/'+mp.rid+'/chat')).key,uid=acct.user.uid;
+ $('mpChatIn').value='';mpChatClose();
+ try{await fbD.update(RR('rooms/'+mp.rid),{['chat/'+k]:{u:uid,n:mp.name,m,t:TSV()},['rl/'+uid]:TSV()})}
+ catch(e){if(!$('mpChatIn').value)$('mpChatIn').value=m;toast(/permission/i.test(e.message||'')?'Slow down a little before sending another message.':'Message not sent. Check your connection.','bad')}}
+$('mpChatForm').addEventListener('submit',e=>{e.preventDefault();mpChatSend()});
+$('mpChatIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')mpChatClose()});
+$('mpChatBtn').onclick=()=>{if($('mpChatForm').hidden)mpChatOpen();else mpChatClose()};
+addEventListener('keydown',e=>{if(!mp.active||mode!=='play'||e.target.tagName==='INPUT')return;if(e.code==='KeyT'&&$('panel').hidden&&$('dialog').hidden&&$('pause').hidden){e.preventDefault();e.stopPropagation();mpChatOpen()}},true);
+
+// ---------- in-game HUD ----------
+function mpHudShow(on){$('mpHud').hidden=!on;if(on){mpBarUI();mpCountUI();mpConnUI()}else{$('mpLog').innerHTML='';mpChatClose()}}
+function mpBarUI(){if(!mp.meta)return;$('mpSrv').textContent=mp.meta.name;$('mpCode').textContent=mp.meta.kind==='everyone'?'Public':mp.meta.code;$('mpCode').title=mp.meta.kind==='everyone'?'Public world':'Copy invitation code'}
+function mpOnlineList(){const out=[{uid:acct.user.uid,n:mp.name,me:1}];for(const u in mp.others)if(isLiveOnline(mp.others[u]))out.push({uid:u,n:mp.others[u].n});return out}
+function mpCountUI(){if(!mp.active)return;$('mpCount').textContent=mpOnlineList().length}
+function mpConnUI(){if(!mp.active)return;$('mpConn').hidden=mp.conn;$('mpDot').classList.toggle('bad',!mp.conn)}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied '+t,'good')}catch(e){dlg({title:'Invitation code',body:'<p class="bigcode"><span>'+esc(t)+'</span></p><p>Copy this code and send it to your friends.</p>',buttons:[{label:'OK',primary:1}]})}}
+$('mpCode').onclick=()=>{if(mp.meta&&mp.meta.kind!=='everyone')copyText(mp.meta.code)};
+$('mpCopy2').onclick=()=>{if(mp.meta)copyText(mp.meta.code)};
+$('mpPlayersBtn').onclick=()=>{mpPlayersUI();$('mpPlayers').hidden=false};
+$('mpPClose').onclick=()=>$('mpPlayers').hidden=true;
+$('mpLeave').onclick=()=>{$('mpPlayers').hidden=true;mpLeave()};
+$('mpManage').onclick=()=>{$('mpPlayers').hidden=true;openMP('manage',mp.rid)};
+function mpPlayersUI(){const m=mp.meta,me=acct.user.uid,own=m.owner===me&&m.kind!=='everyone';
+ $('mpPT').textContent=m.name;$('mpPInfo').textContent=(m.kind==='everyone'?'Public world':'Owner: '+m.ownerName)+' · '+mpOnlineList().length+' of '+m.max+' online'+(m.kind==='everyone'?'':' · Code '+m.code);
+ $('mpManage').hidden=!own;$('mpCopy2').hidden=m.kind==='everyone';
+ $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow"><div class="si"><b>'+esc(u.n)+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>Online now</small></div>'+
+  (u.me?'':'<button class="btn sm" data-trade="'+u.uid+'">Trade</button><button class="btn alt sm" data-mute="'+u.uid+'">'+(mp.muted[u.uid]?'Unmute':'Mute')+'</button>'+(own?'<button class="btn alt sm" data-kick="'+u.uid+'">Remove</button><button class="btn coral sm" data-ban="'+u.uid+'">Ban</button>':''))+'</div>').join('')}
+$('mpPList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.trade){$('mpPlayers').hidden=true;mpTradeStart(b.dataset.trade)}
+ else if(b.dataset.mute){const u=b.dataset.mute;mp.muted[u]=!mp.muted[u];mpPlayersUI()}
+ else if(b.dataset.kick)mpModerate(mp.rid,b.dataset.kick,false).then(mpPlayersUI);
+ else if(b.dataset.ban)mpModerate(mp.rid,b.dataset.ban,true).then(mpPlayersUI)});
+async function mpModerate(rid,uid,ban){const nm=(mp.others[uid]&&mp.others[uid].n)||(mp.mgMembers&&mp.mgMembers[uid]&&mp.mgMembers[uid].n)||'this player';
+ const ok=await new Promise(r=>dlg({title:ban?'Ban '+nm+'?':'Remove '+nm+'?',body:'<p>'+(ban?esc(nm)+' will be removed and won\'t be able to join this server again unless you unban them.':esc(nm)+' will be removed from the server. They can rejoin with the invitation code.')+'</p>',buttons:[{label:ban?'Ban':'Remove',primary:1,fn:()=>r(1)},{label:'Cancel',fn:()=>r(0)}]}));if(!ok)return;
+ const up={['members/'+uid]:null,['online/'+uid]:null};if(ban)up['bans/'+uid]=true;
+ try{await fbD.update(RR('rooms/'+rid),up);toast(nm+(ban?' was banned.':' was removed.'),'good')}catch(e){toast(mpErr(e),'bad')}}
+
+// ---------- trading ----------
+// Both players choose items, both press Ready on the same offer, then each side hands over its own items.
+const offerSig=o=>Object.keys(o||{}).sort().map(k=>k+':'+o[k]).join(',');
+const tSig=t=>offerSig(t.ao)+'|'+offerSig(t.bo);
+async function mpTradeStart(uid){const o=mp.others[uid];if(!o)return;const k=fbD.push(RR('rooms/'+mp.rid+'/trades')).key;
+ try{await fbD.set(RR('rooms/'+mp.rid+'/trades/'+k),{a:acct.user.uid,an:mp.name,b:uid,bn:o.n,st:'ask',t:TSV()});mp.tradeId=k;toast('Trade request sent to '+o.n+'.')}catch(e){toast(mpErr(e),'bad')}}
+function mpTradeIn(k,t){if(!t)return;const me=acct.user.uid;if(t.a!==me&&t.b!==me)return;const prev=mp.trades[k];mp.trades[k]=t;
+ if(mpNow()-(t.t||0)>10*60000&&t.st!=='open')return;
+ if(t.st==='ask'&&t.b===me&&!prev&&!mp.muted[t.a]){dlg({title:'Trade request',body:'<p><b>'+esc(t.an)+'</b> wants to trade with you.</p>',buttons:[{label:'Open trade',primary:1,fn:()=>{fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),'open').catch(()=>{});mp.tradeId=k;mpTradeUI()}},{label:'Decline',fn:()=>fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),'cancel').catch(()=>{})}]});return}
+ if(k!==mp.tradeId)return;
+ if(t.st==='open'&&$('mpTrade').hidden&&t.a===me)mpTradeUI();
+ if(t.st==='cancel'){if(!$('mpTrade').hidden||prev&&prev.st!=='cancel'){$('mpTrade').hidden=true;mp.tradeId=null;toast('The trade was cancelled.')}return}
+ if(t.st==='open'){const sig=tSig(t);if(t.ar===sig&&t.br===sig&&t.a===me){fbD.runTransaction(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),c=>c==='open'?'done':undefined).catch(()=>{})}}
+ if(t.st==='done'){const mine=t.a===me?'a':'b',other=mine==='a'?'b':'a';if(!t[mine+'d']&&!mp['td'+k]){mp['td'+k]=1;
+   for(const id in t[mine+'o']||{})invRemove(id,t[mine+'o'][id]);for(const id in t[other+'o']||{})if(ITEMS[id]){const left=invAdd(id,t[other+'o'][id]);if(left>0)toast('Your bag is full, so some items were dropped.','bad')}
+   fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/'+mine+'d'),true).catch(()=>{});saveGame();uiDirty();$('mpTrade').hidden=true;mp.tradeId=null;SFX.chest();toast('Trade complete!','good')}return}
+ if(!$('mpTrade').hidden)mpTradeUI()}
+function mpTradeUI(){const t=mp.trades[mp.tradeId];if(!t)return;const me=acct.user.uid,mine=t.a===me?'a':'b',other=mine==='a'?'b':'a';const sig=tSig(t);
+ $('mpTT').textContent='Trade with '+(mine==='a'?t.bn:t.an);$('tTheirT').textContent=(mine==='a'?t.bn:t.an)+' gives';
+ const chip=(o,click)=>Object.keys(o||{}).map(id=>'<button class="titem" '+(click?'data-tk="'+id+'"':'disabled')+' title="'+esc(ITEMS[id]?ITEMS[id].n:id)+'"><img src="'+iconURL(id)+'" alt=""><span>'+o[id]+'</span></button>').join('')||'<span class="amute small">Nothing yet</span>';
+ $('tMine').innerHTML=chip(t[mine+'o'],1);$('tTheirs').innerHTML=chip(t[other+'o'],0);
+ const have={};for(const sl of s.inv)if(sl)have[sl.id]=(have[sl.id]||0)+sl.n;const off=t[mine+'o']||{};
+ $('tBag').innerHTML=Object.keys(have).filter(id=>have[id]-(off[id]||0)>0).map(id=>'<button class="titem" data-add="'+id+'" title="'+esc(ITEMS[id].n)+'"><img src="'+iconURL(id)+'" alt=""><span>'+(have[id]-(off[id]||0))+'</span></button>').join('');
+ const meR=t[mine+'r']===sig,thR=t[other+'r']===sig;
+ $('tStat').textContent=t.st==='ask'?'Waiting for them to open the trade…':thR&&meR?'Completing trade…':thR?'They are ready. Press Ready to accept.':meR?'Waiting for them to press Ready…':'Choose items, then both press Ready.';
+ $('tStat').classList.toggle('ok',thR);$('tReady').textContent=meR?'Not ready':'Ready';$('tReady').disabled=t.st!=='open';$('mpTrade').hidden=false}
+function mpTradeSet(field,val){return fbD.set(RR('rooms/'+mp.rid+'/trades/'+mp.tradeId+'/'+field),val).catch(e=>toast(mpErr(e),'bad'))}
+$('mpTrade').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!mp.tradeId)return;const t=mp.trades[mp.tradeId];if(!t)return;const mine=t.a===acct.user.uid?'a':'b';const off=Object.assign({},t[mine+'o']||{});
+ if(b.dataset.add){if(t.st!=='open')return;off[b.dataset.add]=(off[b.dataset.add]||0)+1;if(off[b.dataset.add]>invCount(b.dataset.add))return;mpTradeSet(mine+'o',off)}
+ else if(b.dataset.tk){off[b.dataset.tk]--;if(off[b.dataset.tk]<=0)delete off[b.dataset.tk];mpTradeSet(mine+'o',Object.keys(off).length?off:null)}
+ else if(b.id==='tReady'){const sig=tSig(t);for(const id in t[mine+'o']||{})if(invCount(id)<t[mine+'o'][id]){toast('You no longer have enough '+ITEMS[id].n+'.','bad');return}mpTradeSet(mine+'r',t[mine+'r']===sig?'':sig)}
+ else if(b.id==='tCancel'||b.id==='mpTClose'){mpTradeSet('st','cancel');$('mpTrade').hidden=true;mp.tradeId=null}});
+
+// ---------- lobby screens ----------
+const WCOL=id=>(WORLDS[id]&&WORLDS[id].col)||'#3fae5a',WNAME=id=>(WORLDS[id]&&WORLDS[id].n)||id;
+function openMP(view,arg){$('mp').hidden=false;mp.mode=view==='everyone'?'everyone':'mp';$('mpTitle').textContent=view==='everyone'?'World for Everyone':'Multiplayer';
+ $('mpTabs').hidden=view==='everyone'||view==='manage';
+ if(!acct.on||!MPURL)return mpGate('Multiplayer isn\'t switched on yet','Online play needs the game\'s Realtime Database to be set up. (Site owner: add databaseURL to the Firebase config and publish database.rules.json. See README.md.)',[]);
+ if(!acct.ready)return mpGate('Connecting…','Connecting to your account.',[]);
+ if(!acct.user)return mpGate('Log in to play online','Multiplayer uses your account so other players see your username. Your single-player island stays as it is.',[['Log In',()=>{closeMP();openAcct();showAcct('login')}],['Create Account',()=>{closeMP();openAcct();showAcct('register')},1]]);
+ mpView(view,arg)}
+function mpGate(t,pTxt,btns){$('gateT').textContent=t;$('gateP').textContent=pTxt;const B=$('gateB');B.innerHTML='';for(const [l,fn,c] of btns){const b=document.createElement('button');b.className='btn'+(c?' coral':'');b.textContent=l;b.onclick=fn;B.append(b)}mpShowV('gate')}
+function closeMP(){$('mp').hidden=true}
+function mpShowV(v){mp.view=v;document.querySelectorAll('#mp .mpv').forEach(e=>e.classList.toggle('on',e.dataset.mv===v));document.querySelectorAll('#mpTabs .tab').forEach(t=>t.classList.toggle('on',t.dataset.mv===v||(v==='created'&&t.dataset.mv==='create')));
+ document.querySelectorAll('#mp .aerr,#mp .aok').forEach(e=>e.textContent='')}
+function mpBusy(t){$('mpBusy').textContent=t;mpShowV('busy')}
+function mpView(v,arg){mpShowV(v);if(v==='create'){if(!$('cName').value)$('cName').value=(mp.name||(acct.profile&&acct.profile.username)||'My')+'\'s Island'}
+ if(v==='join')setTimeout(()=>$('jCode').focus(),30);if(v==='mine')mpMine();if(v==='public')mpPublic();if(v==='everyone')mpEvList();if(v==='manage')mpManageUI(arg)}
+function mpFail(v,e){mpShowV(v);const f=document.querySelector('#mp .mpv[data-mv='+v+'] .aerr');if(f)f.textContent=mpErr(e);else dlg({title:'Multiplayer',body:'<p>'+esc(mpErr(e))+'</p>',buttons:[{label:'OK',primary:1}]})}
+function srvRow(r,btns){return '<div class="srow"><span class="sw" style="background:'+WCOL(r.world)+'"></span><div class="si"><b>'+esc(r.name)+(r.badges||'')+'</b><small>'+esc(WNAME(r.world))+(r.sub?' · '+r.sub:'')+'</small></div>'+btns+'</div>'}
+async function mpMine(){const L=$('mineList');L.innerHTML='<div class="empty">Loading your servers…</div>';
+ try{await mpReady();const uid=acct.user.uid;const idx=(await fbD.get(RR('users/'+uid+'/rooms'))).val()||{};const rows=[];
+  await Promise.all(Object.keys(idx).map(async rid=>{let m=null,count=0,member=true;try{m=(await fbD.get(RR('rooms/'+rid+'/meta'))).val()}catch(e){}if(!m){rows.push({rid,gone:1,name:idx[rid].n,t:idx[rid].t||0});return}
+   try{count=countOnline((await fbD.get(RR('rooms/'+rid+'/online'))).val())}catch(e){member=false}rows.push({rid,m,count,member,t:idx[rid].t||0})}));
+  rows.sort((a,b)=>b.t-a.t);
+  L.innerHTML=rows.length?rows.map(r=>r.gone?'<div class="srow"><div class="si"><b>'+esc(r.name)+' <span class="pill off">Deleted</span></b><small>This server no longer exists.</small></div><button class="btn alt sm" data-forget="'+r.rid+'">Remove</button></div>':
+   srvRow({name:r.m.name,world:r.m.world,badges:(r.m.owner===uid&&r.m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(r.m.status==='open'?' <span class="pill on">'+r.count+'/'+r.m.max+' online</span>':' <span class="pill off">Closed</span>'),sub:(r.m.kind==='everyone'?'Public world':'Code '+r.m.code+' · Owner '+esc(r.m.ownerName))+(r.member?'':' · You were removed')},
+    (r.m.status==='open'||r.m.owner===uid?'<button class="btn sm" data-join="'+r.rid+'">'+(r.m.status==='open'?'Join':'Reopen')+'</button>':'')+(r.m.owner===uid&&r.m.kind!=='everyone'?'<button class="btn alt sm" data-manage="'+r.rid+'">Settings</button>':'<button class="btn alt sm" data-forget="'+r.rid+'">Remove</button>'))).join(''):'<div class="empty">You haven\'t joined any servers yet. Create one, or join with a code.</div>'}
+ catch(e){L.innerHTML='<div class="empty">'+esc(mpErr(e))+'</div>'}}
+async function mpPublic(){const L=$('pubList');L.innerHTML='<div class="empty">Loading public servers…</div>';
+ try{await mpReady();const rows=await mpListLobby('private');
+  L.innerHTML=rows.length?rows.map(r=>srvRow({...r,badges:' <span class="pill on">'+r.count+'/'+r.max+' online</span>',sub:'Owner '+esc(r.ownerName)},r.count>=r.max?'<button class="btn sm" disabled>Full</button>':'<button class="btn sm" data-join="'+r.rid+'">Join</button>')).join(''):'<div class="empty">No public servers right now. Create one and make it public!</div>'}
+ catch(e){L.innerHTML='<div class="empty">'+esc(mpErr(e))+'</div>'}}
+async function mpEvList(){const L=$('evList');L.innerHTML='<div class="empty">Loading public worlds…</div>';drawEvArt();
+ try{await mpReady();const rows=await mpListLobby('everyone');const tot=rows.reduce((a,r)=>a+r.count,0);$('mEVsub').textContent=tot+' player'+(tot===1?'':'s')+' online now';
+  L.innerHTML=rows.length?rows.map(r=>srvRow({...r,badges:' <span class="pill on">'+r.count+'/'+r.max+' online</span>',sub:'Public world'},r.count>=r.max?'<button class="btn sm" disabled>Full</button>':'<button class="btn sm" data-join="'+r.rid+'">Join</button>')).join(''):'<div class="empty">No public worlds are open yet. Press Play now to start the first one.</div>'}
+ catch(e){L.innerHTML='<div class="empty">'+esc(mpErr(e))+'</div>'}}
+async function mpManageUI(rid){mp.mgRid=rid;mpBusy('Loading server settings…');
+ try{const m=(await fbD.get(RR('rooms/'+rid+'/meta'))).val();if(!m)throw {message:'This server no longer exists.'};mp.mgMeta=m;
+  const [mem,bans]=await Promise.all([fbD.get(RR('rooms/'+rid+'/members')),fbD.get(RR('rooms/'+rid+'/bans'))]);mp.mgMembers=mem.val()||{};const bv=bans.val()||{};
+  mpShowV('manage');$('mgCode').textContent=m.code;$('mgName').value=m.name;$('mgMax').value=m.max;$('mgPub').checked=!!m.pub;
+  $('mgClose').textContent=m.status==='open'?'Save and close server':'Server is closed (join to reopen)';$('mgClose').disabled=m.status!=='open';
+  const uid=acct.user.uid;
+  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
+  $('mgBans').innerHTML=Object.keys(bv).map(u=>'<div class="srow"><div class="si"><b>'+esc((mp.mgMembers[u]&&mp.mgMembers[u].n)||'Banned player')+'</b><small>'+esc(u)+'</small></div><button class="btn alt sm" data-unban="'+u+'">Unban</button></div>').join('')||'<div class="empty">Nobody is banned.</div>'}
+ catch(e){mpFail('mine',e)}}
+async function mpManageSave(){const rid=mp.mgRid,m=mp.mgMeta,name=$('mgName').value.trim().slice(0,32),max=+$('mgMax').value,pub=$('mgPub').checked;
+ if(!name)return mpFailMsg('manage','Give your server a name.');
+ const up={['rooms/'+rid+'/meta/name']:name,['rooms/'+rid+'/meta/max']:max,['rooms/'+rid+'/meta/pub']:pub,['users/'+acct.user.uid+'/rooms/'+rid+'/n']:name};
+ up['lobby/'+rid]=pub?{name,world:m.world,max,kind:'private',ownerName:m.ownerName}:null;
+ try{await fbD.update(RR(''),up);mp.mgMeta={...m,name,max,pub};document.querySelector('#mp .mpv[data-mv=manage] .aok').textContent='Saved.'}catch(e){mpFailMsg('manage',mpErr(e))}}
+function mpFailMsg(v,msg){const f=document.querySelector('#mp .mpv[data-mv='+v+'] .aerr');if(f)f.textContent=msg}
+$('mgSave').onclick=mpManageSave;$('mgBack').onclick=()=>mp.active?closeMP():mpView('mine');$('mgCopy').onclick=()=>copyText($('mgCode').textContent);
+$('mgClose').onclick=async()=>{const ok=await new Promise(r=>dlg({title:'Close this server?',body:'<p>Everyone online will be sent back to the menu. The world is saved, and you can reopen it any time from My Servers.</p>',buttons:[{label:'Close server',primary:1,fn:()=>r(1)},{label:'Cancel',fn:()=>r(0)}]}));if(!ok)return;
+ try{await fbD.update(RR(''),{['rooms/'+mp.mgRid+'/meta/status']:'closed',['lobby/'+mp.mgRid]:null});if(mp.active&&mp.rid===mp.mgRid){closeMP();mpLeave('Server closed. The world is saved.')}else mpManageUI(mp.mgRid)}catch(e){mpFailMsg('manage',mpErr(e))}};
+$('mgDelete').onclick=async()=>{const m=mp.mgMeta;const ok=await new Promise(r=>dlg({title:'Delete '+m.name+'?',body:'<p>This permanently deletes the server and its shared world for everyone. Players keep their own characters. This can\'t be undone.</p>',buttons:[{label:'Delete forever',primary:1,fn:()=>r(1)},{label:'Cancel',fn:()=>r(0)}]}));if(!ok)return;
+ const rid=mp.mgRid;try{if(mp.active&&mp.rid===rid){closeMP();await mpLeave()}await fbD.update(RR(''),{['rooms/'+rid]:null,['codes/'+m.code]:null,['lobby/'+rid]:null,['users/'+acct.user.uid+'/rooms/'+rid]:null});openMP('mine');toast('Server deleted.')}catch(e){mpFailMsg('manage',mpErr(e))}};
+$('mp').addEventListener('click',async e=>{const b=e.target.closest('button');if(e.target===$('mp')){closeMP();return}if(!b)return;
+ if(b.dataset.mv&&b.classList.contains('tab'))return mpView(b.dataset.mv);
+ if(b.dataset.refresh)return mpView(b.dataset.refresh);
+ if(b.dataset.join){mpBusy('Joining…');try{await mpJoin(b.dataset.join)}catch(er){mpFail(mp.mode==='everyone'?'everyone':'mine',er)}return}
+ if(b.dataset.manage)return mpView('manage',b.dataset.manage);
+ if(b.dataset.forget){try{await mpReady();await fbD.update(RR(''),{['users/'+acct.user.uid+'/rooms/'+b.dataset.forget]:null,['rooms/'+b.dataset.forget+'/members/'+acct.user.uid]:null}).catch(()=>fbD.remove(RR('users/'+acct.user.uid+'/rooms/'+b.dataset.forget)))}catch(er){}return mpMine()}
+ if(b.dataset.owner){const u=b.dataset.owner,nm=mp.mgMembers[u].n;const ok=await new Promise(r=>dlg({title:'Make '+nm+' the owner?',body:'<p>'+esc(nm)+' will control this server. You\'ll stay as a member.</p>',buttons:[{label:'Transfer ownership',primary:1,fn:()=>r(1)},{label:'Cancel',fn:()=>r(0)}]}));if(!ok)return;
+  try{const up={['rooms/'+mp.mgRid+'/meta/owner']:u,['rooms/'+mp.mgRid+'/meta/ownerName']:nm};if(mp.mgMeta.pub)up['lobby/'+mp.mgRid+'/ownerName']=nm;await fbD.update(RR(''),up);toast(nm+' is now the owner.','good');openMP('mine')}catch(er){mpFailMsg('manage',mpErr(er))}return}
+ if(b.dataset.mkick||b.dataset.mban){await mpModerate(mp.mgRid,b.dataset.mkick||b.dataset.mban,!!b.dataset.mban);return mpManageUI(mp.mgRid)}
+ if(b.dataset.unban){try{await fbD.remove(RR('rooms/'+mp.mgRid+'/bans/'+b.dataset.unban));toast('Player unbanned.','good')}catch(er){toast(mpErr(er),'bad')}return mpManageUI(mp.mgRid)}});
+$('mpClose').onclick=closeMP;
+// create form
+{const W2=$('cWorld');W2.innerHTML=MPW.map((id,k)=>'<button type="button" class="wopt'+(k?'':' on')+'" data-w="'+id+'"><i style="background:'+WCOL(id)+'"></i>'+esc(WNAME(id))+'</button>').join('');
+ W2.onclick=e=>{const b=e.target.closest('.wopt');if(!b)return;W2.querySelectorAll('.wopt').forEach(x=>x.classList.toggle('on',x===b))};
+ const opts=[2,3,4,5,6,8,10,12,16,20].map(n=>'<option value="'+n+'">'+n+' players</option>').join('');$('cMax').innerHTML=opts;$('mgMax').innerHTML=opts;$('cMax').value=8;
+ $('cVis').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('cVis').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('cVisNote').textContent=b.dataset.v==='1'?'Listed under Public Servers so anyone can join.':'Only people with the code can join.'}}
+document.querySelector('#mp form[data-mv=create]').addEventListener('submit',async e=>{e.preventDefault();const name=$('cName').value.trim().slice(0,32);if(!name)return mpFailMsg('create','Give your server a name.');
+ const world=$('cWorld').querySelector('.on').dataset.w,max=+$('cMax').value,pub=$('cVis').querySelector('.on').dataset.v==='1';
+ mpBusy('Creating your server…');try{const r=await mpCreate({name,world,max,pub});mp.created=r;$('crCode').textContent=r.code;$('crHint').textContent='Friends open Lost Island, choose Multiplayer → Join Server, and enter this code. You can find it again in My Servers.';mpShowV('created')}catch(er){mpFail('create',er)}});
+$('crCopy').onclick=()=>copyText($('crCode').textContent);
+$('crEnter').onclick=async()=>{mpBusy('Entering…');try{await mpJoin(mp.created.rid)}catch(er){mpFail('created',er)}};
+$('jCode').addEventListener('input',()=>{let v=$('jCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v.startsWith('ISLAND'))v=v.slice(6);else if('ISLAND'.startsWith(v))v='';$('jCode').value=v?'ISLAND-'+v.slice(0,4):'ISLAND-'.slice(0,$('jCode').value.length)});
+document.querySelector('#mp form[data-mv=join]').addEventListener('submit',async e=>{e.preventDefault();const v=$('jCode').value.trim();if(!v)return mpFailMsg('join','Enter an invitation code.');mpBusy('Looking for that server…');try{await mpJoinCode(v)}catch(er){mpFail('join',er)}});
+$('evPlay').onclick=async()=>{mpBusy('Finding a world with space…');try{await mpEveryone()}catch(er){mpFail('everyone',er)}};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mp').hidden&&$('dialog').hidden){closeMP();e.stopPropagation()}if(e.key==='Escape'&&mp.active){if(!$('mpPlayers').hidden){$('mpPlayers').hidden=true;e.stopPropagation()}}},true);
+
+// ---------- home screen: three game modes ----------
+function spOpen(on){$('mModes').hidden=on;$('mSP').hidden=!on;if(on)setTimeout(()=>$(!$('mContinue').disabled?'mContinue':'mNew').focus(),20)}
+$('mSingle').onclick=()=>{auInit();spOpen(true)};$('mBack').onclick=()=>spOpen(false);
+$('mMulti').onclick=()=>{auInit();openMP('create')};
+$('mEveryone').onclick=()=>{auInit();openMP('everyone')};
+function drawModeIcons(){const sv=readSave(),app=(sv&&sv.app)||DEF_APP;
+ const put=(id,fn)=>{const c=$(id).getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,40,40);fn(c)};
+ const ch=(c,a,x,y,sc)=>{try{const sp=charSprite(a,0,0,{});c.drawImage(sp,x,y,sp.width*sc,sp.height*sc)}catch(e){}};
+ put('icSP',c=>{EL(c,20,34,16,4,'rgba(0,0,0,.2)');ch(c,app,11,-4,1.6)});
+ put('icMP',c=>{ch(c,{...app,shirt:(app.shirt+3)%6,hair:(app.hair+2)%6},1,2,1.4);ch(c,app,15,4,1.4)});
+ put('icEV',c=>{D(c,20,20,15,'#2cc1d6');EL(c,15,16,7,5,'#5cbf4a');EL(c,26,25,6,4,'#5cbf4a');EL(c,24,12,3,2,'#f2d98b');c.strokeStyle='rgba(255,255,255,.5)';c.beginPath();c.arc(20,20,15,0,Math.PI*2);c.stroke()})}
+function drawEvArt(){const c=$('evArt').getContext('2d');c.fillStyle='#2cc1d6';c.fillRect(0,0,160,80);EL(c,80,56,64,16,'#f2d98b');EL(c,80,52,52,12,'#5cbf4a');
+ const sv=readSave(),a=(sv&&sv.app)||DEF_APP;for(let k=0;k<4;k++){try{const sp=charSprite({...a,shirt:(a.shirt+k*2)%6,hair:(a.hair+k)%6,skin:(a.skin+k)%4},k%4,0,{});c.drawImage(sp,40+k*22,26+(k%2)*6)}catch(e){}}}
+{const _rm=refreshMenu;refreshMenu=function(){_rm();try{drawModeIcons()}catch(e){}if(!$('mSP').hidden&&mode==='menu'){}const sv=readSave();$('mSPsub').textContent=sv?'Continue your island: day '+(Math.floor((sv.time||0)/1440)+1)+', level '+(sv.lvl||1):'Start your own island adventure'}}
+try{drawModeIcons();refreshMenu()}catch(e){}
+window.__LImp=mp;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,get fbD(){return fbD}};
 }
 </script>
 </body>

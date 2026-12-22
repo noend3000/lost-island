@@ -1,70 +1,95 @@
 rules_version = '2';
 
 // Lost Island: Cloud Firestore security rules
-// Deploy: Firebase console > Firestore Database > Rules > paste this file > Publish.
-// Every player can read and write ONLY their own save. Everything not listed here is denied.
+// Matches the collections the game uses in src/p7.js:
+//   usernames/{nameLower}  profiles/{uid}  saves/{uid}  savemeta/{uid}  mpchars/{uid}
+// Publish: Firebase console > Firestore Database > Rules > replace everything with this file > Publish.
+// Everything not listed here is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
     function validName(n) { return n is string && n.matches('^[A-Za-z0-9_]{3,16}$'); }
+    function incoming() { return request.resource.data; }
 
-    // Unique usernames. Doc id = lowercase username. Claimed once, never transferred.
-    // "get" is public so players can log in with a username; "list" is blocked so nobody can download the whole table.
-    match /usernames/{name} {
+    // ---------- usernames/{nameLower} ----------
+    // Written once at registration, inside a transaction together with profiles/{uid}:
+    //   { uid, name, email? }  (email only when username login is switched on)
+    // Read one at a time before sign-in (to check a name is free, and to log in with a username).
+    match /usernames/{nameLower} {
       allow get: if true;
       allow list: if false;
       allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && validName(request.resource.data.name)
-        && request.resource.data.name.lower() == name
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'email'])
-        && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email);
+        && incoming().keys().hasOnly(['uid', 'name', 'email'])
+        && incoming().uid == request.auth.uid
+        && validName(incoming().name)
+        && incoming().name.lower() == nameLower
+        && (!('email' in incoming()) || incoming().email == request.auth.token.email);
       allow update: if false;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Public player profile (multiplayer-ready). Signed-in players can view profiles; only the owner can edit,
-    // and the username can never change after it is claimed.
+    // ---------- profiles/{uid} ----------
+    // Public player card (multiplayer-ready). Created at registration; later merged with level/avatar/playtime.
+    // The username can never be changed or taken over.
     match /profiles/{uid} {
+      function profileKeys() {
+        return incoming().keys().hasOnly(['username', 'usernameLower', 'level', 'avatar', 'playtime',
+                                          'achievements', 'createdAt', 'updatedAt']);
+      }
       allow read: if signedIn();
       allow create: if isOwner(uid)
-        && validName(request.resource.data.username)
-        && request.resource.data.usernameLower == request.resource.data.username.lower()
-        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
+        && profileKeys()
+        && validName(incoming().username)
+        && incoming().usernameLower == incoming().username.lower()
+        && getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower)).data.uid == uid;
       allow update: if isOwner(uid)
-        && request.resource.data.username == resource.data.username
-        && request.resource.data.usernameLower == resource.data.usernameLower;
+        && profileKeys()
+        && incoming().username == resource.data.username
+        && incoming().usernameLower == resource.data.usernameLower;
       allow delete: if false;
 
-      // Reserved for the future friends feature: readable by the owner, written later by trusted server code.
+      // Reserved for a future friends feature. Nobody can write it yet.
       match /friends/{friendUid} {
         allow read: if isOwner(uid);
         allow write: if false;
       }
     }
 
-    // Private cloud save: owner only.
+    // ---------- saves/{uid} ----------
+    // The player's private cloud save. Only the owner can read or write it.
     match /saves/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.data is string
-        && request.resource.data.data.size() < 1000000
-        && request.resource.data.savedAt is number;
+        && incoming().keys().hasOnly(['v', 'data', 'savedAt', 'updatedAt', 'level', 'play', 'world', 'name', 'settings'])
+        && incoming().data is string
+        && incoming().data.size() < 1000000
+        && incoming().savedAt is number;
     }
 
-    // Tiny "last saved" marker so a stale device never overwrites newer progress.
+    // ---------- savemeta/{uid} ----------
+    // Tiny "last saved at / by which device" marker so an old device never overwrites newer progress.
     match /savemeta/{uid} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['savedAt', 'device'])
-        && request.resource.data.savedAt is number
-        && request.resource.data.device is string;
+        && incoming().keys().hasOnly(['savedAt', 'device'])
+        && incoming().savedAt is number
+        && incoming().device is string;
     }
 
-    // Future multiplayer collections (trades, shared worlds, friend requests) stay locked
-    // until those features are built and get their own rules.
+    // ---------- mpchars/{uid} ----------
+    // The player's multiplayer character (inventory, gear, level), kept apart from the single-player save.
+    match /mpchars/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && incoming().keys().hasOnly(['data', 'savedAt', 'updatedAt'])
+        && incoming().data is string
+        && incoming().data.size() < 1000000
+        && incoming().savedAt is number;
+    }
+
+    // Anything else stays locked. Live multiplayer data lives in the Realtime Database (database.rules.json).
     match /{document=**} {
       allow read, write: if false;
     }
