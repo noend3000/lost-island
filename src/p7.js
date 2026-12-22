@@ -16,10 +16,12 @@ const fmtPlay=sec=>{const m=Math.floor((sec||0)/60);return m<60?m+' min':Math.fl
 const ago=t=>{if(!t)return 'never';const d=(Date.now()-t)/1000;return d<10?'just now':d<60?Math.floor(d)+' seconds ago':d<3600?Math.floor(d/60)+' min ago':new Date(t).toLocaleString()};
 
 async function fbInit(){if(!acct.on){acct.ready=true;menuChip();return}
+ // if Firebase can't be reached (offline, blocked network), don't leave the menu stuck: fall back to this device's save
+ setTimeout(()=>{if(!acct.ready){acct.ready=true;acct.syncErr='Account service unreachable. Playing on this device.';if(mode==='menu')refreshMenu();menuChip()}},8000);
  try{const [ap,au,fs]=await Promise.all([import(FBB+'firebase-app.js'),import(FBB+'firebase-auth.js'),import(FBB+'firebase-firestore.js')]);
   fbA=au;fbF=fs;const app=ap.initializeApp(ACFG);fAuth=au.getAuth(app);fDb=fs.getFirestore(app);
   au.onAuthStateChanged(fAuth,u=>{onAuth(u).catch(e=>console.error(e))})}
- catch(e){console.error('Firebase failed to load',e);acct.on=false;acct.loadErr=true;acct.ready=true;menuChip()}}
+ catch(e){console.error('Firebase failed to load',e);acct.on=false;acct.loadErr=true;acct.ready=true;if(mode==='menu')refreshMenu();menuChip()}}
 
 async function onAuth(u){const first=!acct.ready;acct.ready=true;if(acct.pendingReg)return;
  if(!u){acct.user=null;acct.profile=null;SAVE_KEY=SAVE_BASE;menuChip();if(mode==='menu')refreshMenu();if(acctOpen())showAcct('guest');return}
@@ -85,7 +87,14 @@ const acctOpen=()=>!$('acct').hidden;
 const DEF_APP={skin:1,hair:0,style:0,shirt:0,pants:0};
 function avatarDraw(cv,app,arm){const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,cv.width,cv.height);try{const sp=charSprite(app||DEF_APP,0,0,arm||{});const sc=Math.max(1,Math.floor(Math.min(cv.width/sp.width,cv.height/sp.height)));x.drawImage(sp,(cv.width-sp.width*sc)/2,(cv.height-sp.height*sc)/2,sp.width*sc,sp.height*sc)}catch(e){}}
 const armOf=sv=>sv&&sv.eq?{head:sv.eq.head,chest:sv.eq.chest,legs:sv.eq.legs,feet:sv.eq.feet}:{};
-function menuChip(){const sv=readSave();avatarDraw($('mAcctAv'),(acct.profile&&acct.profile.avatar)||(sv&&sv.app),armOf(sv));
+function menuChip(){const sv=readSave();
+ // main-menu account box: Log In / Create Account for guests, or a retry if the account service can't be reached
+ const box=$('mAuth');if(box){const err=acct.loadErr||(acct.ready&&acct.syncErr&&!acct.user&&acct.on===true&&!fbA);
+  box.hidden=!(acct.user===null&&(acct.on||acct.loadErr));
+  $('mAuthBtns').hidden=!!err||!acct.ready;$('mAuthRetry').hidden=!err;
+  $('mAuthTxt').textContent=err?'Couldn\'t connect to the account service. Your network may be blocking it. You can keep playing as a guest.':!acct.ready?'Connecting to your account…':'Playing as guest. Log in or create a free account to save your island online.';
+  if(acct.user)box.hidden=true;$('mFoot').textContent=acct.user?'Progress saves to your account and this browser.':'Progress saves automatically in this browser.'}
+avatarDraw($('mAcctAv'),(acct.profile&&acct.profile.avatar)||(sv&&sv.app),armOf(sv));
  if(acct.user){$('mAcctName').textContent=acct.profile?acct.profile.username:'Player';$('mAcctSub').textContent=acct.syncErr?'Cloud sync paused':'Saved to your account'}
  else{$('mAcctName').textContent='Guest';$('mAcctSub').textContent=acct.on?(acct.ready?'Log in or create an account':'Connecting…'):'Saves on this device'}}
 function showAcct(v){curView=v;document.querySelectorAll('#acct .av').forEach(e=>e.classList.toggle('on',e.dataset.v===v));
@@ -102,7 +111,7 @@ function statCards(sv){const n=sv?Object.keys((sv.wregs&&Object.values(sv.wregs)
  return sv?[['Character',esc(sv.name||'Castaway')],['Level',sv.lvl||1],['Playtime',fmtPlay(sv.play)],['Gold',(sv.coins||0).toLocaleString()],['Day',Math.floor((sv.time||0)/1440)+1],['Achievements',ACH.filter(a=>(sv.ach||[]).includes(a[0])).length+' / '+ACH.length]].map(a=>'<div><small>'+a[0]+'</small><b>'+a[1]+'</b></div>').join(''):'<div><small>Progress</small><b>No island yet</b></div>'}
 function renderGuest(){const sv=parseSave(readKey(SAVE_BASE));$('gStats').innerHTML=statCards(sv);
  $('gTxt').textContent=acct.on?'Your progress saves in this browser. Create a free account to back it up and play on other devices. Your island comes with you.':'Your progress saves in this browser.';
- $('gBtns').hidden=!acct.on;$('gOff').hidden=acct.on;if(acct.on&&!acct.ready)$('gTxt').textContent='Connecting to the account service…'}
+ const fail=acct.loadErr||(acct.ready&&!fbA&&acct.on);$('gBtns').hidden=!acct.on||fail;$('gOff').hidden=acct.on||acct.loadErr;$('gRetryBox').hidden=!fail;if(fail)$('gTxt').textContent='Couldn\'t connect to the account service. Your network may be blocking it. Your progress still saves in this browser.';if(acct.on&&!acct.ready)$('gTxt').textContent='Connecting to the account service…'}
 function renderProfile(){const u=acct.user;if(!u)return;const sv=readSave(),pr=acct.profile||{};
  avatarDraw($('pAv'),pr.avatar||(sv&&sv.app),armOf(sv));$('pName').textContent=pr.username||u.displayName||'Player';$('pEmail').textContent=u.email||'';
  const ver=!!u.emailVerified;$('pVer').textContent=ver?'Email verified':'Email not verified';$('pVer').className='vbadge '+(ver?'ok':'no');$('pVwarn').hidden=ver;
@@ -172,6 +181,9 @@ $('acct').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(
  const t=e.target.closest('.pwt');if(t){const i=$(t.dataset.for);i.type=i.type==='password'?'text':'password';t.textContent=i.type==='password'?'Show':'Hide'}
  if(e.target===$('acct')&&!acct.busy)closeAcct()});
 $('aClose').onclick=()=>{if(!acct.busy)closeAcct()};
+$('mLogin').onclick=()=>{auInit();openAcct();showAcct('login')};
+$('mRegister').onclick=()=>{auInit();openAcct();showAcct('register')};
+$('mRetry').onclick=$('gRetry').onclick=()=>location.reload();
 $('mAcct').onclick=()=>{auInit();openAcct()};
 $('psMenu').onclick=()=>toMenu();
 $('psAcct').onclick=()=>{$('pause').hidden=true;openAcct()};

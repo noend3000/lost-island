@@ -32,7 +32,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
    Firestore security rules (firestore.rules), not by hiding this config.
    NEVER paste a service account key, private key or Admin SDK credential here.
    Leave it as null and the game runs in guest mode only (saves stay in this browser). */
-window.LI_FIREBASE_CONFIG = null;
+window.LI_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDej0dGfPRzoIuUCgZYwCipCGA9n_cOj7k",
+  authDomain: "lost-island-fad95.firebaseapp.com",
+  projectId: "lost-island-fad95",
+  storageBucket: "lost-island-fad95.firebasestorage.app",
+  messagingSenderId: "400955537644",
+  appId: "1:400955537644:web:c0c24b8cf7e50f32448dc9",
+  measurementId: "G-7HNGS0JGKX"
+};
 /* usernameLogin: lets players log in with their username instead of email. To do that, the username
    lookup stores the account email, which means anyone who knows a username can look up that email.
    Set to false for email-only login and no stored email. */
@@ -65,8 +73,13 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
    <button class="btn alt" id="mSettings"><span class="mi" data-ic="_craft"></span><span>Settings</span></button>
    <button class="btn alt" id="mHelp"><span class="mi" data-ic="_quest"></span><span>How to Play</span></button>
   </div>
+  <div class="mauth" id="mAuth" hidden>
+   <p class="mauthTxt" id="mAuthTxt">Playing as guest. Create a free account to save your island online.</p>
+   <div class="mauthBtns" id="mAuthBtns"><button class="btn" id="mLogin">Log In</button><button class="btn coral" id="mRegister">Create Account</button></div>
+   <div class="mauthBtns" id="mAuthRetry" hidden><button class="btn alt" id="mRetry">Try again</button></div>
+  </div>
   <div class="wstrip" id="mWorlds"></div>
-  <p class="foot">Progress saves automatically in this browser.</p>
+  <p class="foot" id="mFoot">Progress saves automatically in this browser.</p>
  </div>
 </div>
 
@@ -381,6 +394,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
      <p class="amute" id="gTxt"></p>
      <div class="astats" id="gStats"></div>
      <div class="acol" id="gBtns"><button class="btn coral" data-go="register">Create Account</button><button class="btn alt" data-go="login">Log in</button></div>
+     <div class="acol" id="gRetryBox" hidden><button class="btn alt" id="gRetry">Try again</button></div>
      <p class="amute small" id="gOff" hidden>Online accounts aren't switched on for this copy of the game yet, so your progress saves in this browser only. (Site owner: add your Firebase config at the top of index.html.)</p>
     </div>
     <div class="av" data-v="profile">
@@ -464,6 +478,12 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
 </style>
 <style>
 /* ===== accounts ===== */
+#menu{align-items:flex-start;overflow-y:auto}#menu .mbox{margin:auto 0}
+@media(max-height:860px){#menu h1{font-size:clamp(44px,8vh,78px)}#menu .tag{margin:6px 0 10px}#logoCv{width:90px;height:45px}}
+.mauth{margin-top:14px;padding:12px;border-radius:12px;background:rgba(6,34,42,.88);border:2px solid #061f26;box-shadow:0 0 0 2px rgba(233,196,106,.45)}
+.mauthTxt{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.mauthBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mauthBtns .btn{min-height:46px;justify-content:center;text-align:center}
+#mAuthRetry{grid-template-columns:1fr}
 .achip{position:absolute;top:16px;right:16px;z-index:2;display:flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border-radius:12px;background:linear-gradient(180deg,rgba(11,54,64,.95),rgba(6,32,40,.95));border:2px solid #061f26;box-shadow:0 0 0 2px rgba(233,196,106,.55),0 8px 18px rgba(0,0,0,.35);color:var(--ink);cursor:pointer;text-align:left;min-height:48px;font:inherit}
 .achip:hover{box-shadow:0 0 0 2px var(--sand),0 8px 18px rgba(0,0,0,.35)}
 .achip canvas{width:27px;height:33px;image-rendering:pixelated}
