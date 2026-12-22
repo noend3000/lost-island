@@ -39,7 +39,10 @@ window.LI_FIREBASE_CONFIG = {
   storageBucket: "lost-island-fad95.firebasestorage.app",
   messagingSenderId: "400955537644",
   appId: "1:400955537644:web:c0c24b8cf7e50f32448dc9",
-  measurementId: "G-7HNGS0JGKX"
+  measurementId: "G-7HNGS0JGKX",
+  // Multiplayer: paste your Realtime Database URL here (Firebase console > Build > Realtime Database, shown at the top of the Data tab),
+  // for example "https://lost-island-fad95-default-rtdb.asia-southeast1.firebasedatabase.app". Leave empty to keep multiplayer switched off.
+  databaseURL: "https://lost-island-fad95-default-rtdb.asia-southeast1.firebasedatabase.app/"
 };
 /* usernameLogin: lets players log in with their username instead of email. To do that, the username
    lookup stores the account email, which means anyone who knows a username can look up that email.
@@ -67,12 +70,17 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   <canvas id="logoCv" width="120" height="60" aria-hidden="true"></canvas>
   <h1>LOST<br>ISLAND</h1>
   <p class="tag">Shipwrecked on an island that isn't on any map. Survive, build a home, and explore four worlds and thirty biomes full of secrets.</p>
-  <div class="col">
+  <div class="modes" id="mModes">
+   <button class="mode m-sp" id="mSingle"><canvas class="mode-ic" id="icSP" width="40" height="40" aria-hidden="true"></canvas><span><b>Single Player</b><small id="mSPsub">Your own island adventure</small></span></button>
+   <button class="mode m-mp" id="mMulti"><canvas class="mode-ic" id="icMP" width="40" height="40" aria-hidden="true"></canvas><span><b>Multiplayer</b><small>Private servers with your friends</small></span></button>
+   <button class="mode m-ev" id="mEveryone"><canvas class="mode-ic" id="icEV" width="40" height="40" aria-hidden="true"></canvas><span><b>World for Everyone</b><small id="mEVsub">Meet real players in a public world</small></span></button>
+  </div>
+  <div class="col" id="mSP" hidden>
    <button class="btn" id="mContinue"><span class="mi" data-ic="_world"></span><span>Continue<span class="meta" id="mMeta"></span></span></button>
    <button class="btn coral" id="mNew"><span class="mi" data-ic="_bag"></span><span>New Game</span></button>
-   <button class="btn alt" id="mSettings"><span class="mi" data-ic="_craft"></span><span>Settings</span></button>
-   <button class="btn alt" id="mHelp"><span class="mi" data-ic="_quest"></span><span>How to Play</span></button>
+   <button class="btn alt" id="mBack"><span>&larr; Back</span></button>
   </div>
+  <div class="mrow"><button class="btn alt sm" id="mSettings"><span class="mi" data-ic="_craft"></span><span>Settings</span></button><button class="btn alt sm" id="mHelp"><span class="mi" data-ic="_quest"></span><span>How to Play</span></button></div>
   <div class="mauth" id="mAuth" hidden>
    <p class="mauthTxt" id="mAuthTxt">Playing as guest. Create a free account to save your island online.</p>
    <div class="mauthBtns" id="mAuthBtns"><button class="btn" id="mLogin">Log In</button><button class="btn coral" id="mRegister">Create Account</button></div>
@@ -415,6 +423,90 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   </div>
  </div>
 </div>
+<div id="mp" class="overlay" hidden>
+ <div class="win mpwin" role="dialog" aria-labelledby="mpTitle">
+  <div class="whead"><h2 id="mpTitle">Multiplayer</h2><button class="x" id="mpClose" aria-label="Close">&#10005;</button></div>
+  <div class="tabs mptabs" id="mpTabs" role="tablist"><button class="tab" data-mv="create">Create Server</button><button class="tab" data-mv="join">Join Server</button><button class="tab" data-mv="mine">My Servers</button><button class="tab" data-mv="public">Public Servers</button></div>
+  <div class="mpbody">
+   <div class="mpv" data-mv="gate"><h3 id="gateT"></h3><p class="amute" id="gateP"></p><div class="acol2" id="gateB"></div></div>
+   <form class="mpv" data-mv="create" novalidate>
+    <h3>Create a server</h3><p class="amute">Your friends join with the invitation code. Your single-player island is not affected.</p>
+    <label class="af">Server name<input class="inp" id="cName" maxlength="32" autocomplete="off"></label>
+    <div class="af">World<div class="wpick" id="cWorld"></div></div>
+    <div class="mpgrid2">
+     <label class="af">Max players<select class="inp" id="cMax"></select></label>
+     <div class="af">Visibility<div class="seg" id="cVis"><button type="button" class="on" data-v="0">Private</button><button type="button" data-v="1">Public</button></div><small id="cVisNote">Only people with the code can join.</small></div>
+    </div>
+    <p class="aerr" role="alert"></p>
+    <button class="btn coral" type="submit">Create Server</button>
+   </form>
+   <div class="mpv" data-mv="created">
+    <h3>Your server is ready</h3><p class="amute">Share this invitation code with your friends:</p>
+    <div class="bigcode"><span id="crCode"></span><button class="btn alt sm" id="crCopy">Copy code</button></div>
+    <p class="amute small" id="crHint"></p>
+    <button class="btn coral" id="crEnter">Enter server</button>
+   </div>
+   <form class="mpv" data-mv="join" novalidate>
+    <h3>Join a server</h3><p class="amute">Enter the invitation code a friend shared with you.</p>
+    <label class="af">Invitation code<input class="inp codein" id="jCode" placeholder="ISLAND-7K3P" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <p class="aerr" role="alert"></p>
+    <button class="btn coral" type="submit">Join</button>
+   </form>
+   <div class="mpv" data-mv="mine"><div class="slhead"><h3>My servers</h3><button class="btn alt sm" data-refresh="mine">Refresh</button></div><div class="slist" id="mineList"></div></div>
+   <div class="mpv" data-mv="public"><div class="slhead"><h3>Public servers</h3><button class="btn alt sm" data-refresh="public">Refresh</button></div><p class="amute small">Servers their owners have made public. Counts show players online right now.</p><div class="slist" id="pubList"></div></div>
+   <div class="mpv" data-mv="everyone">
+    <div class="evhero"><canvas id="evArt" width="160" height="80" aria-hidden="true"></canvas><div><h3>World for Everyone</h3><p class="amute">A public island anyone with an account can join. We'll place you in a server with space, and open a new one when they're all full.</p></div></div>
+    <button class="btn coral big" id="evPlay">Play now</button>
+    <div class="slhead"><h4>Public worlds</h4><button class="btn alt sm" data-refresh="everyone">Refresh</button></div>
+    <div class="slist" id="evList"></div>
+   </div>
+   <div class="mpv" data-mv="manage">
+    <div class="slhead"><h3>Server settings</h3><button class="btn alt sm" id="mgBack">&larr; Back</button></div>
+    <p class="amute small">Invitation code: <b id="mgCode"></b> <button class="btn alt sm" id="mgCopy">Copy</button></p>
+    <div class="mpgrid2">
+     <label class="af">Server name<input class="inp" id="mgName" maxlength="32"></label>
+     <label class="af">Max players<select class="inp" id="mgMax"></select></label>
+    </div>
+    <label class="ack"><input type="checkbox" id="mgPub"> List this server under Public Servers</label>
+    <p class="aerr" role="alert"></p><p class="aok" role="status"></p>
+    <button class="btn" id="mgSave">Save settings</button>
+    <h4>Members</h4><div class="slist" id="mgMembers"></div>
+    <h4>Banned players</h4><div class="slist" id="mgBans"></div>
+    <h4>Server</h4>
+    <div class="acol2"><button class="btn alt sm" id="mgClose">Save and close server</button><button class="btn coral sm" id="mgDelete">Delete server</button></div>
+   </div>
+   <div class="mpv" data-mv="busy"><div class="spin"></div><p class="amute" id="mpBusy">Working…</p></div>
+  </div>
+ </div>
+</div>
+<div id="mpHud" hidden>
+ <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
+ <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
+ <div id="mpLog" aria-live="polite"></div>
+ <form id="mpChatForm" hidden><input id="mpChatIn" maxlength="200" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off"><button class="btn sm" type="submit">Send</button></form>
+</div>
+<div id="mpPlayers" class="overlay" hidden>
+ <div class="win mpsmall" role="dialog" aria-labelledby="mpPT">
+  <div class="whead"><h2 id="mpPT">Players</h2><button class="x" id="mpPClose" aria-label="Close">&#10005;</button></div>
+  <div class="mpbody">
+   <p class="amute small" id="mpPInfo"></p>
+   <div class="slist" id="mpPList"></div>
+   <div class="acol2"><button class="btn alt sm" id="mpManage" hidden>Server settings</button><button class="btn alt sm" id="mpCopy2">Copy invitation code</button><button class="btn coral sm" id="mpLeave">Leave server</button></div>
+  </div>
+ </div>
+</div>
+<div id="mpTrade" class="overlay" hidden>
+ <div class="win mpsmall" role="dialog" aria-labelledby="mpTT">
+  <div class="whead"><h2 id="mpTT">Trade</h2><button class="x" id="mpTClose" aria-label="Cancel trade">&#10005;</button></div>
+  <div class="mpbody">
+   <div class="tcols">
+    <div><h4>You give</h4><div class="toffer" id="tMine"></div><p class="amute small">Tap an item in your bag to add it. Tap an offered item to take one back.</p><div class="tbag" id="tBag"></div></div>
+    <div><h4 id="tTheirT">They give</h4><div class="toffer" id="tTheirs"></div><p class="tstat" id="tStat"></p></div>
+   </div>
+   <div class="acol2"><button class="btn" id="tReady">Ready</button><button class="btn alt" id="tCancel">Cancel trade</button></div>
+  </div>
+ </div>
+</div>
 <div id="dialog" class="overlay" hidden>
  <div class="win dwin">
   <div class="whead"><h2 id="dTitle"></h2></div>
@@ -524,5 +616,70 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
 .av[data-v=busy]{text-align:center}
 code{font-size:11.5px;background:#0a2f37;padding:2px 5px;border-radius:5px;word-break:break-all}
 @media(max-width:680px){.abody{grid-template-columns:minmax(0,1fr)}.aside{display:none}.amain{padding:16px}.achip{top:10px;right:10px}.achip small{display:none}}
+</style>
+<style>
+/* ===== home modes + multiplayer ===== */
+.modes{display:grid;gap:12px;margin-top:6px}
+.mode{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 18px;border-radius:14px;border:3px solid #061f26;cursor:pointer;color:#fff;font:inherit;position:relative;overflow:hidden;transition:transform .12s,filter .12s;min-height:74px;box-shadow:0 0 0 2px rgba(233,196,106,.55),0 8px 18px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.25)}
+.mode::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.14) 50%,transparent 70%);transform:translateX(-100%);transition:transform .5s}
+.mode:hover{transform:translateY(-2px);filter:brightness(1.06)}.mode:hover::after{transform:translateX(100%)}
+.mode:focus-visible{outline:3px solid var(--sand);outline-offset:3px}
+.mode b{display:block;font:700 23px 'Pixelify Sans';letter-spacing:.5px;text-transform:uppercase;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.mode small{display:block;font-size:13.5px;opacity:.92;font-weight:600}
+.mode-ic{width:48px;height:48px;flex:none;image-rendering:pixelated;background:rgba(0,0,0,.18);border-radius:10px;border:2px solid rgba(0,0,0,.2)}
+.m-sp{background:linear-gradient(135deg,#3fae5a,#1f7a3f)}.m-mp{background:linear-gradient(135deg,#2a9fc0,#1a5f8a)}.m-ev{background:linear-gradient(135deg,#ff9a52,#d4542e)}
+#mSP{margin-top:6px}.mrow{display:flex;gap:10px;margin-top:12px}.mrow .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}
+.mrow .mi{width:22px;height:22px}
+.mpwin{max-width:760px;height:min(680px,100%)}.mpsmall{max-width:620px;max-height:min(640px,100%)}
+.mptabs{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap;flex:none;height:auto}.mptabs .tab{flex:1 1 0;min-width:120px;justify-content:center;height:auto;min-height:40px;max-height:48px;padding:8px 10px;font-size:14px}
+@media(max-width:680px){.mptabs .tab{min-width:calc(50% - 4px)}}
+.mpbody{padding:18px 22px;overflow:auto;flex:1;min-height:0}
+.mpv{display:none}.mpv.on{display:grid;gap:12px;align-content:start}
+.mpv h3{margin:0;font:700 22px 'Pixelify Sans';color:var(--sand)}.mpv h4{margin:6px 0 0;font:700 16px 'Pixelify Sans';color:var(--sand)}
+.mpgrid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+select.inp{appearance:auto}
+.wpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wopt{display:grid;gap:4px;justify-items:center;padding:8px 6px;border-radius:10px;border:2px solid #061f26;background:#0a2f37;color:var(--ink);cursor:pointer;font:600 13px Nunito;min-height:44px}
+.wopt i{display:block;width:100%;height:34px;border-radius:6px}.wopt.on{border-color:var(--sand);box-shadow:0 0 0 2px rgba(246,220,154,.3)}
+.seg{display:flex;border:2px solid #061f26;border-radius:10px;overflow:hidden}.seg button{flex:1;padding:10px;background:#0a2f37;color:var(--mute);border:0;font:700 14px Nunito;cursor:pointer;min-height:44px}.seg button.on{background:linear-gradient(#ffe9ad,#e9c46a);color:#2d1c08}
+.bigcode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#0a2f37;border:2px dashed #8a6a2a;border-radius:12px;padding:14px 18px}
+.bigcode span{font:700 34px 'Pixelify Sans';letter-spacing:3px;color:var(--sand);flex:1}
+.codein{font:700 22px 'Pixelify Sans'!important;letter-spacing:2px;text-transform:uppercase}
+.slhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.slist{display:grid;gap:8px}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#0a2f37;border:2px solid #061f26;flex-wrap:wrap}
+.srow .sw{width:12px;align-self:stretch;border-radius:4px;flex:none}
+.srow .si{flex:1;min-width:150px}.srow .si b{display:block;font-size:15px}.srow .si small{color:var(--mute);font-size:12.5px}
+.srow .btn{min-height:38px;padding:8px 14px;font-size:14px}
+.pill{display:inline-block;font:700 11px Nunito;padding:2px 8px;border-radius:20px;background:#123f4b;color:var(--mute);margin-left:6px;vertical-align:1px}
+.pill.on{background:#1f5a2c;color:#b8f0a0}.pill.own{background:#5a4a1f;color:#ffe08a}.pill.off{background:#4a2020;color:#ffb3a0}
+.empty{color:var(--mute);font-size:14px;padding:12px;text-align:center;border:2px dashed #123f4b;border-radius:12px}
+.evhero{display:flex;gap:14px;align-items:center}.evhero canvas{width:160px;height:80px;image-rendering:pixelated;border-radius:10px;border:2px solid #061f26;flex:none}
+.btn.big{min-height:56px;font-size:20px}
+#mpHud{position:fixed;inset:0;pointer-events:none;z-index:6}
+.mpbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:12px;background:linear-gradient(180deg,rgba(11,54,64,.95),rgba(6,32,40,.95));border:2px solid #061f26;box-shadow:0 0 0 2px rgba(233,196,106,.5),0 8px 18px rgba(0,0,0,.3);pointer-events:auto;max-width:calc(100vw - 20px);font-size:14px}
+.mpbar b{font:700 15px 'Pixelify Sans';color:var(--sand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.mpdot{width:10px;height:10px;border-radius:50%;background:#7bd35e;box-shadow:0 0 8px #7bd35e;flex:none}.mpdot.bad{background:#ff7a59;box-shadow:0 0 8px #ff7a59}
+.mpcode,.mpbtn{background:#0a2f37;border:1px solid #2c7682;color:var(--ink);border-radius:8px;padding:6px 10px;font:700 13px Nunito;cursor:pointer;min-height:34px;white-space:nowrap}
+.mpcode{font-family:'Pixelify Sans';letter-spacing:1px;color:var(--sand)}
+.mpbtn kbd{font-size:10px;opacity:.7}
+#mpConn{position:absolute;top:62px;left:50%;transform:translateX(-50%);background:#5a2a1a;border:2px solid #ff7a59;color:#ffd5c8;padding:8px 14px;border-radius:10px;font-weight:700;pointer-events:auto}
+#mpLog{position:absolute;left:12px;bottom:84px;width:min(420px,60vw);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.cm{background:rgba(4,24,30,.78);border-radius:8px;padding:5px 9px;font-size:14px;line-height:1.35;color:#e8f4f2;transition:opacity 1s;word-wrap:break-word;text-shadow:0 1px 0 #000}
+.cm b{color:var(--sand)}.cm.sys{color:#9fd6cf;font-style:italic}.cm.fade{opacity:0}
+#mpLog.open .cm.fade{opacity:1}
+#mpChatForm{position:absolute;left:12px;bottom:36px;width:min(460px,calc(100vw - 24px));display:flex;gap:8px;pointer-events:auto}
+#mpChatForm .inp{flex:1;font-size:16px}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.toffer{min-height:64px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:8px;border-radius:10px;background:#0a2f37;border:2px solid #061f26}
+.tbag{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;max-height:190px;overflow:auto}
+.titem{position:relative;width:44px;height:44px;border-radius:8px;border:2px solid #061f26;background:radial-gradient(circle at 50% 35%,#144854,#08262d);cursor:pointer;padding:0}
+.titem img{width:30px;height:30px;image-rendering:pixelated}.titem span{position:absolute;right:2px;bottom:0;font:700 11px Nunito;color:#fff;text-shadow:0 1px 0 #000}
+.tstat{font-weight:700;font-size:14px;color:var(--mute);margin:6px 0 0}.tstat.ok{color:#b8f0a0}
+.ptag{display:inline-block;width:20px;height:24px;image-rendering:pixelated;vertical-align:middle;margin-right:4px}
+@media(max-width:680px){.mpgrid2,.tcols{grid-template-columns:minmax(0,1fr)}.wpick{grid-template-columns:repeat(2,minmax(0,1fr))}.mpbody{padding:14px}.mode{min-height:64px;padding:10px 14px}.mode b{font-size:19px}.mode-ic{width:40px;height:40px}
+ .mpbar{top:auto;bottom:calc(env(safe-area-inset-bottom) + 178px);left:10px;transform:none;font-size:12px;gap:5px;padding:5px 6px}.mpbar b{max-width:90px;font-size:13px}.mpbtn kbd{display:none}
+ #mpLog{left:10px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 270px);width:66vw;max-height:28vh;overflow:hidden;justify-content:flex-end}.cm{font-size:12.5px;padding:4px 7px}#mpChatForm{top:auto;bottom:calc(env(safe-area-inset-bottom) + 222px)}#mpConn{top:auto;bottom:240px}
+ .evhero canvas{display:none}.bigcode span{font-size:26px}}
 </style>
 <div id="fade"></div>

@@ -19,7 +19,7 @@ async function fbInit(){if(!acct.on){acct.ready=true;menuChip();return}
  // if Firebase can't be reached (offline, blocked network), don't leave the menu stuck: fall back to this device's save
  setTimeout(()=>{if(!acct.ready){acct.ready=true;acct.syncErr='Account service unreachable. Playing on this device.';if(mode==='menu')refreshMenu();menuChip()}},8000);
  try{const [ap,au,fs]=await Promise.all([import(FBB+'firebase-app.js'),import(FBB+'firebase-auth.js'),import(FBB+'firebase-firestore.js')]);
-  fbA=au;fbF=fs;const app=ap.initializeApp(ACFG);fAuth=au.getAuth(app);fDb=fs.getFirestore(app);
+  fbA=au;fbF=fs;const app=ap.initializeApp(ACFG);acct.app=app;fAuth=au.getAuth(app);fDb=fs.getFirestore(app);
   au.onAuthStateChanged(fAuth,u=>{onAuth(u).catch(e=>console.error(e))})}
  catch(e){console.error('Firebase failed to load',e);acct.on=false;acct.loadErr=true;acct.ready=true;if(mode==='menu')refreshMenu();menuChip()}}
 
@@ -198,7 +198,4 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&acctOpen()&&!acct.busy&&$('d
 menuChip();fbInit();
 window.__LIacct=acct;
 window.__LIacct.save=()=>saveGame();window.__LIacct.push=()=>pushCloud(true);
-}
-</script>
-</body>
-</html>
+

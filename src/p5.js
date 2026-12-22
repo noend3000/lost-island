@@ -138,13 +138,13 @@ function render(dt){const c=ctx;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnab
  for(let y=Math.max(0,y0-4);y<=Math.min(H-1,y1+4);y++)for(let x=Math.max(0,x0-5);x<=Math.min(W-1,x1+5);x++){const o=world.objs[I(x,y)];if(!o||o.t==='_re'||(o.t==='buried'&&!buriedOn(o)))continue;const d=OBJ[o.t];
   if(d&&d.light)lights.push([(x+.5)*16,(y+.3)*16,d.light[0],d.light[1]]);
   if(x>=x0-1&&x<=x1+1&&y>=y0&&y<=y1)list.push([y+(d&&d.flat?.05:1),0,I(x,y)])}
- if(mode==='play'){for(const e of ents)if(e.x>x0-2&&e.x<x1+2&&e.y>y0-2&&e.y<y1+3){list.push([ENTD[e.t].fly?999:e.t==='fish'?-1:e.y,1,e]);const L2=ENTD[e.t].light;if(L2)lights.push([e.x*16,(e.y-.6)*16,L2[0],L2[1]])}list.push([p.y,2,null])}
+ if(mode==='play'){for(const e of ents)if(e.x>x0-2&&e.x<x1+2&&e.y>y0-2&&e.y<y1+3){list.push([ENTD[e.t].fly?999:e.t==='fish'?-1:e.y,1,e]);const L2=ENTD[e.t].light;if(L2)lights.push([e.x*16,(e.y-.6)*16,L2[0],L2[1]])}list.push([p.y,2,null]);mpList(list,x0,x1,y0,y1)}
  list.sort((a,b)=>a[0]-b[0]);
  for(const [,ty2,ref] of list){
   if(ty2===0){const o=world.objs[ref],sp=objSprite(o);if(!sp)continue;const x=ref%W,y=(ref/W)|0;let dx=x*16+8-sp.width/2;if(o.sh>0){dx+=Math.round(Math.sin(T*70)*o.sh*8);o.sh-=dt}c.drawImage(sp,Math.round(dx),(y+1)*16-sp.height);
    if(o.t==='campfire'){flame(c,x*16+8,y*16+12,1.5);if(Math.random()<dt*3)emit(x*16+8,y*16+8,'spark',1)}else if(o.t==='torchp')flame(c,x*16+8,y*16+1,1);else if(o.t==='brazier')flame(c,x*16+8,y*16+6,1);else if(o.t==='vfire'){flame(c,x*16+8,y*16+12,1.8);if(Math.random()<dt*3)emit(x*16+8,y*16+8,'spark',1)}else if(o.t==='ibrazier')iflame(c,x*16+8,y*16+6);else if(o.t==='smelter'){if(Math.random()<dt*1.2)emit(x*16+12,y*16-6,'smoke',1)}else if(o.t==='portal')portalFx(c,x,y);else if(o.t==='vent'){if(Math.random()<dt*2)emit(x*16+8,y*16+6,'smoke',1)}else if(o.t==='mbrazier'&&o.lit)iflame(c,x*16+8,y*16+4);else if(o.t==='waystone'&&o.on){c.fillStyle='rgba(127,208,255,'+(.16+.12*Math.sin(T*3)).toFixed(2)+')';c.fillRect(x*16+3,y*16-14,10,26)}else if(o.t==='fairyring'){if(Math.random()<dt*3)emit(x*16+8+(Math.random()-.5)*12,y*16+8,'heart',1)}else if(o.t==='pedestal'&&o.lit){c.fillStyle='rgba(160,230,255,'+(.25+.15*Math.sin(T*3)).toFixed(2)+')';c.fillRect(x*16+3,y*16-6,10,10)}else if(o.t==='pot'){flame(c,x*16+8,y*16+17,1);if(Math.random()<dt*1.5)emit(x*16+8,y*16+4,'smoke',1)}
    else if(o.t==='cchest'&&!o.open&&mode==='play'&&s.flags.levers){c.fillStyle='rgba(255,210,74,'+(.3+.2*Math.sin(T*4)).toFixed(2)+')';c.fillRect(x*16+2,y*16+1,12,14)}}
-  else if(ty2===1)drawEnt(c,ref);else drawPlayer(c)}
+  else if(ty2===1)drawEnt(c,ref);else if(ty2===3)mpDrawOther(c,ref);else drawPlayer(c)}
  // particles
  for(const q of proj){c.save();c.translate(q.x*16,(q.y-.2)*16);c.rotate(Math.atan2(q.vy,q.vx));R(c,-4,-1,8,2,q.col||'#bff4ff');R(c,2,-1,2,2,'#ffffff');c.restore()}
  for(const q of parts){const a=1-q.life/q.max;c.globalAlpha=Math.min(1,a*2);c.fillStyle=q.col;c.fillRect(Math.round(q.x),Math.round(q.y-q.z),q.w||q.sz,q.sz);if(q.glow){c.globalAlpha*=.3;c.fillRect(Math.round(q.x)-1,Math.round(q.y-q.z)-1,3,3)}}c.globalAlpha=1;
