@@ -122,7 +122,8 @@ With the CLI instead: `firebase deploy --only database,firestore:rules`.
 
 - **Members:** only members who aren't banned can read or change a server's world, chat or trades.
 - **Owners:** only the owner can change settings, remove or ban players, close or delete the server. A banned player can't rejoin.
-- **Your own data:** players can only write their own position, name and messages. Names must match the account's username, which is claimed once.
+- **Your own data:** players can only write their own position, messages and trade offers.
+- **Names:** usernames are unique, enforced by Firestore (`usernames/{name}` belongs to exactly one account, and `profiles/{uid}.username` can never change). Every name shown in multiplayer, on characters, in chat, in trades, player lists and server owners, is looked up from that registry by the player's account ID. A modified client can't appear under someone else's name. The older `unames` and `names` records in the Realtime Database are no longer used and are left untouched.
 - **Chat:** messages are limited to 200 characters, with a short cooldown between messages.
 - **Size and format:** world edits, trades and positions are size- and format-checked.
 

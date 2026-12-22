@@ -74,6 +74,9 @@
         },
         "$other": {
           ".validate": false
+        },
+        "owner": {
+          ".validate": "newData.isString() && newData.val() == newData.parent().parent().parent().child('rooms').child($rid).child('meta/owner').val()"
         }
       }
     },
@@ -125,7 +128,7 @@
           ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
           "$uid": {
             ".write": "auth != null && ((auth.uid == $uid && newData.exists() && !root.child('rooms').child($rid).child('bans').child($uid).exists() && (newData.parent().parent().child('meta/status').val() == 'open' || newData.parent().parent().child('meta/owner').val() == auth.uid)) || (auth.uid == $uid && !newData.exists()) || (!newData.exists() && (root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private')))",
-            ".validate": "newData.hasChildren(['n','j']) && newData.child('n').val() == root.child('names').child(auth.uid).val() && newData.child('j').val() == now",
+            ".validate": "newData.hasChildren(['n','j']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('j').val() == now",
             "n": {
               ".validate": "newData.isString()"
             },
@@ -148,7 +151,7 @@
           ".read": "auth != null && ((root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) || root.child('rooms').child($rid).child('meta/kind').val() == 'everyone' || root.child('rooms').child($rid).child('meta/pub').val() == true)",
           "$uid": {
             ".write": "auth != null && ((auth.uid == $uid && (!newData.exists() || ((root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'))) || (!newData.exists() && (root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private')))",
-            ".validate": "newData.hasChildren(['n','x','y','d','t']) && newData.child('n').val() == root.child('names').child($uid).val()",
+            ".validate": "newData.hasChildren(['n','x','y','d','t']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16",
             "n": {
               ".validate": "newData.isString()"
             },
@@ -215,7 +218,7 @@
           ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
           "$mid": {
             ".write": "auth != null && !data.exists() && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-            ".validate": "newData.hasChildren(['u','n','m','t']) && newData.child('u').val() == auth.uid && newData.child('n').val() == root.child('names').child(auth.uid).val() && newData.child('t').val() == now && newData.parent().parent().child('rl').child(auth.uid).val() == now",
+            ".validate": "newData.hasChildren(['u','n','m','t']) && newData.child('u').val() == auth.uid && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('t').val() == now && newData.parent().parent().child('rl').child(auth.uid).val() == now",
             "u": {
               ".validate": "newData.isString()"
             },

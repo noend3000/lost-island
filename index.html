@@ -3134,21 +3134,27 @@ const isLiveOnline=v=>v&&typeof v.t==='number'&&mpNow()-v.t<MP_STALE;
 const countOnline=obj=>{let n=0;for(const k in obj||{})if(isLiveOnline(obj[k]))n++;return n};
 const MPERR={'mp/off':'Multiplayer isn\'t switched on for this copy of the game yet.','mp/login':'Log in to play online.','mp/nocode':'No server uses that code. Check it and try again.',
  'mp/closed':'That server is closed right now. Only its owner can reopen it.','mp/banned':'You can\'t join this server.','mp/full':'That server is full right now. Try again later.',
- 'mp/name':'Your username is already used by another player in multiplayer. Contact the game owner.','mp/load':'Couldn\'t connect to the multiplayer service. Check your internet connection.',
+ 'mp/noprofile':'Your account has no player profile yet. Log out and log in again, then try once more.','mp/load':'Couldn\'t connect to the multiplayer service. Check your internet connection.',
  'PERMISSION_DENIED':'The server refused this request. (Site owner: check that database.rules.json is published in Realtime Database.)','permission_denied':'The server refused this request. (Site owner: check that database.rules.json is published in Realtime Database.)'};
-const mpErr=e=>MPERR[e&&e.code]||MPERR[e&&e.message&&/permission/i.test(e.message)?'PERMISSION_DENIED':'']||((e&&e.message)||'Something went wrong. Please try again.');
+const mpErr=e=>{const perm=e&&(/permission/i.test(e.code||'')||/permission/i.test(e.message||''));if(perm)return 'The server refused '+(e.step||'this request')+'. (Site owner: check that the latest database.rules.json is published in Realtime Database.)';return MPERR[e&&e.code]||((e&&e.message)||'Something went wrong. Please try again.')};
+const step=(pr,label)=>pr.catch(e=>{try{e.step=label}catch(_){}throw e});
 
 async function mpLib(){if(fbD&&mp.db)return;if(!acct.app)throw {code:'mp/load'};
  try{fbD=await import(FBB+'firebase-database.js')}catch(e){console.error(e);throw {code:'mp/load'}}
  mp.db=fbD.getDatabase(acct.app,MPURL);
  fbD.onValue(RR('.info/serverTimeOffset'),sn=>{mp.off=sn.val()||0});
- fbD.onValue(RR('.info/connected'),sn=>{const was=mp.conn;mp.conn=!!sn.val();mpConnUI();if(mp.conn&&mp.active&&!was)mpOnlineSet()})}
-async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpClaimName()}
-// multiplayer display name = the account username, claimed once in the realtime database so nobody else can use it there
-async function mpClaimName(){if(mp.name)return;const uid=acct.user.uid,name=(acct.profile&&acct.profile.username)||acct.user.displayName;if(!name)throw {code:'mp/name'};
- const cur=await fbD.get(RR('names/'+uid));if(cur.exists()){mp.name=cur.val();return}
- try{await fbD.update(RR(''),{['unames/'+name.toLowerCase()]:uid,['names/'+uid]:name});mp.name=name}catch(e){console.warn(e);throw {code:'mp/name'}}}
-
+ fbD.onValue(RR('.info/connected'),sn=>{const was=mp.conn;mp.conn=!!sn.val();if(!mp.conn)mp.onlineReady=false;mpConnUI();if(mp.conn&&mp.active&&!was)mpOnlineSet()})}
+async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpIdentity()}
+// Player names come from the Firestore account registry (usernames/{name} -> uid, profiles/{uid}.username),
+// which is unique and enforced by firestore.rules. Every name shown in multiplayer is looked up there by UID,
+// so a player can never appear under someone else's username, and stale realtime-database records can't block anyone.
+const VN={},VNP={};
+function vnameGet(uid){if(!uid)return Promise.resolve(null);if(acct.user&&uid===acct.user.uid&&mp.name)return Promise.resolve(mp.name);if(uid in VN)return Promise.resolve(VN[uid]);
+ if(!VNP[uid])VNP[uid]=fbF.getDoc(dref('profiles',uid)).then(d=>{VN[uid]=(d.exists()&&d.data().username)||null;return VN[uid]}).catch(e=>{console.warn('name lookup',e);delete VNP[uid];return null});return VNP[uid]}
+function vname(uid,hint){if(acct.user&&uid===acct.user.uid)return mp.name;if(VN[uid])return VN[uid];if(!(uid in VN)){vnameGet(uid);return hint||'Player'}return (hint||'Player')+'?'}
+async function mpIdentity(){if(mp.name)return;const uid=acct.user.uid;let name=acct.profile&&acct.profile.username;
+ try{const d=await fbF.getDoc(dref('profiles',uid));if(d.exists()&&d.data().username)name=d.data().username}catch(e){console.warn(e)}
+ if(!name)throw {code:'mp/noprofile'};mp.name=name;VN[uid]=name}
 // ---------- multiplayer character (separate from the single-player save) ----------
 const mpCharKey=()=>'lost-island-mp-v1:'+acct.user.uid;
 function mpCharPack(){const o=JSON.parse(JSON.stringify(s));o.worlds={};o.pos={};o.spawns={};delete o.wid;o.savedAt=Date.now();return o}
@@ -3165,8 +3171,8 @@ async function mpCreate(o){await mpReady();const uid=acct.user.uid;
   const rid=fbD.push(RR('rooms')).key;
   const meta={name:o.name,code,owner:uid,ownerName:mp.name,world:o.world,seed:Math.floor(Math.random()*1e9),max:o.max,pub:!!o.pub,kind:o.kind||'private',status:'open',created:TSV()};
   const up={['rooms/'+rid+'/meta']:meta,['rooms/'+rid+'/members/'+uid]:{n:mp.name,j:TSV()},['codes/'+code]:rid,['users/'+uid+'/rooms/'+rid]:{n:o.name,c:code,t:TSV()}};
-  if(meta.pub||meta.kind==='everyone')up['lobby/'+rid]={name:o.name,world:o.world,max:o.max,kind:meta.kind,ownerName:mp.name};
-  try{await fbD.update(RR(''),up);return {rid,code}}catch(e){if(tries>=5)throw e}}
+  if(meta.pub||meta.kind==='everyone')up['lobby/'+rid]={name:o.name,world:o.world,max:o.max,kind:meta.kind,ownerName:mp.name,owner:uid};
+  try{await step(fbD.update(RR(''),up),'creating the server');return {rid,code}}catch(e){if(tries>=5||/permission/i.test((e.code||'')+(e.message||'')))throw e}}
  throw {message:'Couldn\'t create a unique invitation code. Please try again.'}}
 async function mpJoinCode(code){await mpReady();code=normCode(code);if(!/^ISLAND-[A-Z0-9]{4}$/.test(code))throw {code:'mp/nocode'};
  const sn=await fbD.get(RR('codes/'+code));if(!sn.exists())throw {code:'mp/nocode'};return mpJoin(sn.val())}
@@ -3176,8 +3182,8 @@ async function mpJoin(rid){await mpReady();const uid=acct.user.uid;
  const bn=await fbD.get(RR('rooms/'+rid+'/bans/'+uid));if(bn.exists())throw {code:'mp/banned'};
  const up={['rooms/'+rid+'/members/'+uid]:{n:mp.name,j:TSV()},['users/'+uid+'/rooms/'+rid]:{n:meta.name,c:meta.code,t:TSV()}};
  if(isOwner&&meta.status!=='open'){up['rooms/'+rid+'/meta/status']='open';meta.status='open'}
- await fbD.update(RR(''),up);
- const on=(await fbD.get(RR('rooms/'+rid+'/online'))).val()||{};delete on[uid];
+ await step(fbD.update(RR(''),up),'joining the server');
+ const on=(await step(fbD.get(RR('rooms/'+rid+'/online')),'reading who is online')).val()||{};delete on[uid];
  if(countOnline(on)>=meta.max)throw {code:'mp/full'};
  await mpEnter(rid,meta)}
 async function mpEveryone(){await mpReady();
@@ -3187,7 +3193,7 @@ async function mpEveryone(){await mpReady();
  return mpJoin(pick.rid)}
 async function mpListLobby(kind){const q=fbD.query(RR('lobby'),fbD.orderByChild('kind'),fbD.equalTo(kind));const ls=(await fbD.get(q)).val()||{};
  const out=[];await Promise.all(Object.keys(ls).map(async rid=>{const L=ls[rid];let count=0;try{count=countOnline((await fbD.get(RR('rooms/'+rid+'/online'))).val())}catch(e){}
-  out.push({rid,name:L.name,world:L.world,max:L.max,kind:L.kind,ownerName:L.ownerName,count})}));
+  if(L.owner)await vnameGet(L.owner);out.push({rid,name:L.name,world:L.world,max:L.max,kind:L.kind,ownerName:L.owner?vname(L.owner,L.ownerName):L.ownerName,count})}));
  out.sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));return out}
 
 // ---------- entering a shared world ----------
@@ -3196,7 +3202,7 @@ async function mpEnter(rid,meta){
  closeMP();showLoading('Joining '+meta.name,25);
  try{const base='rooms/'+rid+'/';
   const [oS,fS,pS,ch]=await Promise.all([fbD.get(RR(base+'obj')),fbD.get(RR(base+'flr')),fbD.get(RR(base+'pos/'+acct.user.uid)),mpLoadChar()]);setLoad(60);
-  mp.rid=rid;mp.meta=meta;mp.others={};mp.chat=[];mp.trades={};mp.tradeId=null;mp.leaving=false;
+  mp.rid=rid;mp.meta=meta;mp.onlineReady=false;mp.others={};mp.chat=[];mp.trades={};mp.tradeId=null;mp.leaving=false;
   wcache={};const blank=freshState({seed:meta.seed,spawn:{x:0,y:0}},mp.name,mpStartApp());
   s=ch?migrate(ch):blank;for(const k in blank)if(s[k]===undefined)s[k]=blank[k];for(const k in blank.stats)if(s.stats[k]===undefined)s.stats[k]=blank.stats[k];
   s.name=mp.name;s.seed=meta.seed;s.worlds={};s.pos={};s.spawns={};s.wid=meta.world;
@@ -3222,14 +3228,14 @@ function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,..
  L(fbD.onChildAdded,fbD.query(RR(base+'chat'),fbD.limitToLast(30)),sn=>mpChatIn(sn.val()));
  L(fbD.onValue,RR(base+'meta'),sn=>{const m=sn.val();if(!mp.active)return;if(!m){mpKicked('This server was deleted by its owner.');return}
   const oldOwner=mp.meta.owner;mp.meta=m;mpBarUI();if(m.status!=='open'&&m.owner!==uid){mpKicked('The owner closed this server. Your character and the world are saved.');return}
-  if(oldOwner!==m.owner)mpSys((m.owner===uid?'You are':m.ownerName+' is')+' now the server owner.');if(!$('mpPlayers').hidden)mpPlayersUI()});
- L(fbD.onValue,RR(base+'members/'+uid),sn=>{if(mp.active&&!mp.leaving&&!sn.exists())fbD.get(RR(base+'bans/'+uid)).then(b=>mpKicked(b.exists()?'You were banned from this server by its owner.':'You were removed from this server by its owner.')).catch(()=>mpKicked('You were removed from this server by its owner.'))});
+  if(oldOwner!==m.owner)vnameGet(m.owner).then(n=>mpSys((m.owner===uid?'You are':(n||m.ownerName)+' is')+' now the server owner.'));if(!$('mpPlayers').hidden)mpPlayersUI()});
+ L(fbD.onValue,RR(base+'members/'+uid),sn=>{if(mp.active&&!mp.leaving&&!sn.exists()){mp.onlineReady=false;fbD.get(RR(base+'bans/'+uid)).then(b=>mpKicked(b.exists()?'You were banned from this server by its owner.':'You were removed from this server by its owner.')).catch(()=>mpKicked('You were removed from this server by its owner.'))}});
  L(fbD.onValue,RR(base+'bans/'+uid),sn=>{if(mp.active&&sn.exists())mpKicked('You were banned from this server by its owner.')});
  L(fbD.onChildAdded,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()));
  L(fbD.onChildChanged,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()))}
 const mpPresence=()=>({n:mp.name,x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:Math.max(0,Math.round(p.hp)),t:TSV()});
-async function mpOnlineSet(){if(!mp.active)return;const r=RR('rooms/'+mp.rid+'/online/'+acct.user.uid);
- try{await fbD.onDisconnect(r).remove();await fbD.set(r,mpPresence());mp.lastBeat=Date.now()}catch(e){console.warn('presence',e)}}
+async function mpOnlineSet(){if(!mp.active)return;mp.onlineReady=false;const r=RR('rooms/'+mp.rid+'/online/'+acct.user.uid);
+ try{await fbD.onDisconnect(r).remove();await fbD.set(r,mpPresence());mp.lastBeat=Date.now();mp.onlineReady=true}catch(e){console.warn('presence',e)}}
 
 // ---------- world sync ----------
 const mpStr=o=>o?JSON.stringify(o,(k,v)=>k==='sh'?undefined:v):'';
@@ -3252,18 +3258,18 @@ async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried'
 // ---------- remote players ----------
 function mpOther(uid,v){if(!v||uid===acct.user.uid)return;let o=mp.others[uid];const isNew=!o;
  if(!o)o=mp.others[uid]={x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
- o.n=v.n;o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
+ o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
  if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
  if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
- if(isNew&&isLiveOnline(v))mpSys(o.n+' joined the server.');mpCountUI()}
+ vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v))mpSys((q?q.n:n||'A player')+' joined the server.');if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
 function mpList(list,x0,x1,y0,y1){if(!mp.active||mode!=='play')return;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o))continue;if(o.x>x0-2&&o.x<x1+2&&o.y>y0-2&&o.y<y1+3)list.push([o.y,3,o])}}
 function mpDrawOther(c,o){const moving=Math.hypot(o.tx-o.x,o.ty-o.y)>.02||o.m;const sp=charSprite(o.app,o.d,moving?Math.floor(o.anim)%4:0,o.arm),x=Math.round(o.x*16),y=Math.round(o.y*16);
  EL(c,x,y,5,2,'rgba(0,0,0,.25)');c.drawImage(sp,x-sp.width/2,y-sp.height+1);nameTag(c,x,y-27,o.n)}
-function mpTick(dt){if(!mp.active)return;const now=Date.now();mpSyncTime();
+function mpTick(dt){if(!mp.active||mp.leaving)return;const now=Date.now();mpSyncTime();
  for(const u in mp.others){const o=mp.others[u];const dx=o.tx-o.x,dy=o.ty-o.y,d=Math.hypot(dx,dy);if(d>6){o.x=o.tx;o.y=o.ty}else{const k=Math.min(1,dt*12);o.x+=dx*k;o.y+=dy*k}if(d>.02||o.m)o.anim+=dt*8}
  const moving=Math.hypot(p.x-(mp.px??p.x),p.y-(mp.py??p.y))>1e-4;mp.px=p.x;mp.py=p.y;if(!mp.conn)return;
  const sig=p.x.toFixed(2)+','+p.y.toFixed(2)+','+p.dir;
- if((sig!==mp.lastSent&&now-mp.lastSend>110)||now-mp.lastBeat>20000){mp.lastSent=sig;mp.lastSend=now;mp.lastBeat=now;
+ if(mp.onlineReady&&((sig!==mp.lastSent&&now-mp.lastSend>110)||now-mp.lastBeat>20000)){mp.lastSent=sig;mp.lastSend=now;mp.lastBeat=now;
   fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:moving?1:0,h:Math.max(0,Math.round(p.hp)),t:TSV()}).catch(e=>console.warn('move',e))}
  if(now-mp.lastDiff>700){mp.lastDiff=now;mpDiff(p.x,p.y,7)}
  if(now-mp.lastPos>15000){mp.lastPos=now;fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{})}
@@ -3278,7 +3284,7 @@ function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mp.
 const _tmMP=toMenu;
 async function mpLeave(msg){if(!mp.active)return;mp.leaving=true;const rid=mp.rid,uid=acct.user.uid;
  mpSaveChar(true);
- try{if(mp.conn){await Promise.race([Promise.all([fbD.set(RR('rooms/'+rid+'/pos/'+uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{}),fbD.remove(RR('rooms/'+rid+'/online/'+uid)).catch(()=>{}),fbD.onDisconnect(RR('rooms/'+rid+'/online/'+uid)).cancel().catch(()=>{})]),new Promise(r=>setTimeout(r,2500))])}}catch(e){}
+ try{if(mp.conn){await Promise.race([Promise.all([msg?Promise.resolve():fbD.set(RR('rooms/'+rid+'/pos/'+uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{}),fbD.remove(RR('rooms/'+rid+'/online/'+uid)).catch(()=>{}),fbD.onDisconnect(RR('rooms/'+rid+'/online/'+uid)).cancel().catch(()=>{})]),new Promise(r=>setTimeout(r,2500))])}}catch(e){}
  mpCleanup();_tmMP();spOpen(false);mp.active=false;mp.rid=null;mp.meta=null;wcache={};mp.leaving=false;
  if(msg)dlg({title:'Left the server',body:'<p>'+esc(msg)+'</p>',buttons:[{label:'OK',primary:1}]})}
 function mpKicked(msg){if(!mp.active||mp.leaving)return;mpLeave(msg)}
@@ -3301,7 +3307,7 @@ addEventListener('beforeunload',()=>{if(mp.active){mpSaveChar(false);try{fbD.set
 {const _ps=$('psSave').onclick;$('psSave').onclick=e=>{if(mp.active){mpSaveChar(true);$('pause').hidden=true;toast('Character saved. The shared world saves automatically.','good');return}return _ps(e)}}
 // ---------- chat ----------
 function mpSys(t){mpLogAdd({sys:1,m:t,t:Date.now()})}
-function mpChatIn(v){if(!v||typeof v.m!=='string')return;if(mp.muted[v.u])return;mpLogAdd({n:v.n,m:v.m,t:v.t,u:v.u})}
+function mpChatIn(v){if(!v||typeof v.m!=='string')return;mp.chatQ=(mp.chatQ||Promise.resolve()).then(()=>vnameGet(v.u)).then(n=>{if(!mp.active||mp.muted[v.u])return;mpLogAdd({n:n||((v.n||'Player')+'?'),m:v.m,t:v.t,u:v.u})})}
 function mpLogAdd(e){mp.chat.push(e);if(mp.chat.length>60)mp.chat.shift();const L=$('mpLog');const d=document.createElement('div');d.className='cm'+(e.sys?' sys':'');
  if(e.sys)d.textContent=e.m;else{const b=document.createElement('b');b.textContent=e.n+': ';d.append(b,document.createTextNode(e.m))}
  L.append(d);while(L.children.length>8)L.firstChild.remove();setTimeout(()=>d.classList.add('fade'),9000)}
@@ -3331,7 +3337,7 @@ $('mpPClose').onclick=()=>$('mpPlayers').hidden=true;
 $('mpLeave').onclick=()=>{$('mpPlayers').hidden=true;mpLeave()};
 $('mpManage').onclick=()=>{$('mpPlayers').hidden=true;openMP('manage',mp.rid)};
 function mpPlayersUI(){const m=mp.meta,me=acct.user.uid,own=m.owner===me&&m.kind!=='everyone';
- $('mpPT').textContent=m.name;$('mpPInfo').textContent=(m.kind==='everyone'?'Public world':'Owner: '+m.ownerName)+' · '+mpOnlineList().length+' of '+m.max+' online'+(m.kind==='everyone'?'':' · Code '+m.code);
+ $('mpPT').textContent=m.name;$('mpPInfo').textContent=(m.kind==='everyone'?'Public world':'Owner: '+vname(m.owner,m.ownerName))+' · '+mpOnlineList().length+' of '+m.max+' online'+(m.kind==='everyone'?'':' · Code '+m.code);
  $('mpManage').hidden=!own;$('mpCopy2').hidden=m.kind==='everyone';
  $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow"><div class="si"><b>'+esc(u.n)+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>Online now</small></div>'+
   (u.me?'':'<button class="btn sm" data-trade="'+u.uid+'">Trade</button><button class="btn alt sm" data-mute="'+u.uid+'">'+(mp.muted[u.uid]?'Unmute':'Mute')+'</button>'+(own?'<button class="btn alt sm" data-kick="'+u.uid+'">Remove</button><button class="btn coral sm" data-ban="'+u.uid+'">Ban</button>':''))+'</div>').join('')}
@@ -3353,7 +3359,7 @@ async function mpTradeStart(uid){const o=mp.others[uid];if(!o)return;const k=fbD
  try{await fbD.set(RR('rooms/'+mp.rid+'/trades/'+k),{a:acct.user.uid,an:mp.name,b:uid,bn:o.n,st:'ask',t:TSV()});mp.tradeId=k;toast('Trade request sent to '+o.n+'.')}catch(e){toast(mpErr(e),'bad')}}
 function mpTradeIn(k,t){if(!t)return;const me=acct.user.uid;if(t.a!==me&&t.b!==me)return;const prev=mp.trades[k];mp.trades[k]=t;
  if(mpNow()-(t.t||0)>10*60000&&t.st!=='open')return;
- if(t.st==='ask'&&t.b===me&&!prev&&!mp.muted[t.a]){dlg({title:'Trade request',body:'<p><b>'+esc(t.an)+'</b> wants to trade with you.</p>',buttons:[{label:'Open trade',primary:1,fn:()=>{fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),'open').catch(()=>{});mp.tradeId=k;mpTradeUI()}},{label:'Decline',fn:()=>fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),'cancel').catch(()=>{})}]});return}
+ if(t.st==='ask'&&t.b===me&&!prev&&!mp.muted[t.a]){dlg({title:'Trade request',body:'<p><b>'+esc(vname(t.a,t.an))+'</b> wants to trade with you.</p>',buttons:[{label:'Open trade',primary:1,fn:()=>{fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),'open').catch(()=>{});mp.tradeId=k;mpTradeUI()}},{label:'Decline',fn:()=>fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/st'),'cancel').catch(()=>{})}]});return}
  if(k!==mp.tradeId)return;
  if(t.st==='open'&&$('mpTrade').hidden&&t.a===me)mpTradeUI();
  if(t.st==='cancel'){if(!$('mpTrade').hidden||prev&&prev.st!=='cancel'){$('mpTrade').hidden=true;mp.tradeId=null;toast('The trade was cancelled.')}return}
@@ -3363,7 +3369,7 @@ function mpTradeIn(k,t){if(!t)return;const me=acct.user.uid;if(t.a!==me&&t.b!==m
    fbD.set(RR('rooms/'+mp.rid+'/trades/'+k+'/'+mine+'d'),true).catch(()=>{});saveGame();uiDirty();$('mpTrade').hidden=true;mp.tradeId=null;SFX.chest();toast('Trade complete!','good')}return}
  if(!$('mpTrade').hidden)mpTradeUI()}
 function mpTradeUI(){const t=mp.trades[mp.tradeId];if(!t)return;const me=acct.user.uid,mine=t.a===me?'a':'b',other=mine==='a'?'b':'a';const sig=tSig(t);
- $('mpTT').textContent='Trade with '+(mine==='a'?t.bn:t.an);$('tTheirT').textContent=(mine==='a'?t.bn:t.an)+' gives';
+ const otherName=vname(mine==='a'?t.b:t.a,mine==='a'?t.bn:t.an);$('mpTT').textContent='Trade with '+otherName;$('tTheirT').textContent=otherName+' gives';
  const chip=(o,click)=>Object.keys(o||{}).map(id=>'<button class="titem" '+(click?'data-tk="'+id+'"':'disabled')+' title="'+esc(ITEMS[id]?ITEMS[id].n:id)+'"><img src="'+iconURL(id)+'" alt=""><span>'+o[id]+'</span></button>').join('')||'<span class="amute small">Nothing yet</span>';
  $('tMine').innerHTML=chip(t[mine+'o'],1);$('tTheirs').innerHTML=chip(t[other+'o'],0);
  const have={};for(const sl of s.inv)if(sl)have[sl.id]=(have[sl.id]||0)+sl.n;const off=t[mine+'o']||{};
@@ -3397,7 +3403,7 @@ function mpFail(v,e){mpShowV(v);const f=document.querySelector('#mp .mpv[data-mv
 function srvRow(r,btns){return '<div class="srow"><span class="sw" style="background:'+WCOL(r.world)+'"></span><div class="si"><b>'+esc(r.name)+(r.badges||'')+'</b><small>'+esc(WNAME(r.world))+(r.sub?' · '+r.sub:'')+'</small></div>'+btns+'</div>'}
 async function mpMine(){const L=$('mineList');L.innerHTML='<div class="empty">Loading your servers…</div>';
  try{await mpReady();const uid=acct.user.uid;const idx=(await fbD.get(RR('users/'+uid+'/rooms'))).val()||{};const rows=[];
-  await Promise.all(Object.keys(idx).map(async rid=>{let m=null,count=0,member=true;try{m=(await fbD.get(RR('rooms/'+rid+'/meta'))).val()}catch(e){}if(!m){rows.push({rid,gone:1,name:idx[rid].n,t:idx[rid].t||0});return}
+  await Promise.all(Object.keys(idx).map(async rid=>{let m=null,count=0,member=true;try{m=(await fbD.get(RR('rooms/'+rid+'/meta'))).val();if(m){await vnameGet(m.owner);m.ownerName=vname(m.owner,m.ownerName)}}catch(e){}if(!m){rows.push({rid,gone:1,name:idx[rid].n,t:idx[rid].t||0});return}
    try{count=countOnline((await fbD.get(RR('rooms/'+rid+'/online'))).val())}catch(e){member=false}rows.push({rid,m,count,member,t:idx[rid].t||0})}));
   rows.sort((a,b)=>b.t-a.t);
   L.innerHTML=rows.length?rows.map(r=>r.gone?'<div class="srow"><div class="si"><b>'+esc(r.name)+' <span class="pill off">Deleted</span></b><small>This server no longer exists.</small></div><button class="btn alt sm" data-forget="'+r.rid+'">Remove</button></div>':
@@ -3415,16 +3421,17 @@ async function mpEvList(){const L=$('evList');L.innerHTML='<div class="empty">Lo
 async function mpManageUI(rid){mp.mgRid=rid;mpBusy('Loading server settings…');
  try{const m=(await fbD.get(RR('rooms/'+rid+'/meta'))).val();if(!m)throw {message:'This server no longer exists.'};mp.mgMeta=m;
   const [mem,bans]=await Promise.all([fbD.get(RR('rooms/'+rid+'/members')),fbD.get(RR('rooms/'+rid+'/bans'))]);mp.mgMembers=mem.val()||{};const bv=bans.val()||{};
+  await Promise.all(Object.keys(mp.mgMembers).concat(Object.keys(bv)).map(u=>vnameGet(u)));for(const u in mp.mgMembers)mp.mgMembers[u].n=vname(u,mp.mgMembers[u].n);
   mpShowV('manage');$('mgCode').textContent=m.code;$('mgName').value=m.name;$('mgMax').value=m.max;$('mgPub').checked=!!m.pub;
   $('mgClose').textContent=m.status==='open'?'Save and close server':'Server is closed (join to reopen)';$('mgClose').disabled=m.status!=='open';
   const uid=acct.user.uid;
   $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
-  $('mgBans').innerHTML=Object.keys(bv).map(u=>'<div class="srow"><div class="si"><b>'+esc((mp.mgMembers[u]&&mp.mgMembers[u].n)||'Banned player')+'</b><small>'+esc(u)+'</small></div><button class="btn alt sm" data-unban="'+u+'">Unban</button></div>').join('')||'<div class="empty">Nobody is banned.</div>'}
+  $('mgBans').innerHTML=Object.keys(bv).map(u=>'<div class="srow"><div class="si"><b>'+esc(VN[u]||(mp.mgMembers[u]&&mp.mgMembers[u].n)||'Banned player')+'</b><small>'+esc(u)+'</small></div><button class="btn alt sm" data-unban="'+u+'">Unban</button></div>').join('')||'<div class="empty">Nobody is banned.</div>'}
  catch(e){mpFail('mine',e)}}
 async function mpManageSave(){const rid=mp.mgRid,m=mp.mgMeta,name=$('mgName').value.trim().slice(0,32),max=+$('mgMax').value,pub=$('mgPub').checked;
  if(!name)return mpFailMsg('manage','Give your server a name.');
  const up={['rooms/'+rid+'/meta/name']:name,['rooms/'+rid+'/meta/max']:max,['rooms/'+rid+'/meta/pub']:pub,['users/'+acct.user.uid+'/rooms/'+rid+'/n']:name};
- up['lobby/'+rid]=pub?{name,world:m.world,max,kind:'private',ownerName:m.ownerName}:null;
+ up['lobby/'+rid]=pub?{name,world:m.world,max,kind:'private',ownerName:vname(m.owner,m.ownerName),owner:m.owner}:null;
  try{await fbD.update(RR(''),up);mp.mgMeta={...m,name,max,pub};document.querySelector('#mp .mpv[data-mv=manage] .aok').textContent='Saved.'}catch(e){mpFailMsg('manage',mpErr(e))}}
 function mpFailMsg(v,msg){const f=document.querySelector('#mp .mpv[data-mv='+v+'] .aerr');if(f)f.textContent=msg}
 $('mgSave').onclick=mpManageSave;$('mgBack').onclick=()=>mp.active?closeMP():mpView('mine');$('mgCopy').onclick=()=>copyText($('mgCode').textContent);
@@ -3439,7 +3446,7 @@ $('mp').addEventListener('click',async e=>{const b=e.target.closest('button');if
  if(b.dataset.manage)return mpView('manage',b.dataset.manage);
  if(b.dataset.forget){try{await mpReady();await fbD.update(RR(''),{['users/'+acct.user.uid+'/rooms/'+b.dataset.forget]:null,['rooms/'+b.dataset.forget+'/members/'+acct.user.uid]:null}).catch(()=>fbD.remove(RR('users/'+acct.user.uid+'/rooms/'+b.dataset.forget)))}catch(er){}return mpMine()}
  if(b.dataset.owner){const u=b.dataset.owner,nm=mp.mgMembers[u].n;const ok=await new Promise(r=>dlg({title:'Make '+nm+' the owner?',body:'<p>'+esc(nm)+' will control this server. You\'ll stay as a member.</p>',buttons:[{label:'Transfer ownership',primary:1,fn:()=>r(1)},{label:'Cancel',fn:()=>r(0)}]}));if(!ok)return;
-  try{const up={['rooms/'+mp.mgRid+'/meta/owner']:u,['rooms/'+mp.mgRid+'/meta/ownerName']:nm};if(mp.mgMeta.pub)up['lobby/'+mp.mgRid+'/ownerName']=nm;await fbD.update(RR(''),up);toast(nm+' is now the owner.','good');openMP('mine')}catch(er){mpFailMsg('manage',mpErr(er))}return}
+  try{const up={['rooms/'+mp.mgRid+'/meta/owner']:u,['rooms/'+mp.mgRid+'/meta/ownerName']:nm};if(mp.mgMeta.pub){up['lobby/'+mp.mgRid+'/ownerName']=nm;up['lobby/'+mp.mgRid+'/owner']=u}await fbD.update(RR(''),up);toast(nm+' is now the owner.','good');openMP('mine')}catch(er){mpFailMsg('manage',mpErr(er))}return}
  if(b.dataset.mkick||b.dataset.mban){await mpModerate(mp.mgRid,b.dataset.mkick||b.dataset.mban,!!b.dataset.mban);return mpManageUI(mp.mgRid)}
  if(b.dataset.unban){try{await fbD.remove(RR('rooms/'+mp.mgRid+'/bans/'+b.dataset.unban));toast('Player unbanned.','good')}catch(er){toast(mpErr(er),'bad')}return mpManageUI(mp.mgRid)}});
 $('mpClose').onclick=closeMP;
