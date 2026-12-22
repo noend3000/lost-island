@@ -45,26 +45,11 @@ All paths are relative or full URLs, so the game works inside the `/lost-island/
 
 ## Turn on accounts and cloud saves (Firebase)
 
-Until you do this, the game runs in guest mode: progress saves in each player's browser, and the account screen says online accounts aren't switched on yet.
+The config is already in place. Steps 4 to 6 still need doing once in the Firebase console. If Firebase can't be reached, the game falls back to guest mode with saves kept in the browser.
 
 1. Go to https://console.firebase.google.com and create a project. The free Spark plan is enough.
 2. In the project, click **Add app → Web**. Copy the `firebaseConfig` object it shows.
-3. Open `index.html`, find this line near the top:
-   ```js
-   window.LI_FIREBASE_CONFIG = null;
-   ```
-   Replace `null` with your config, for example:
-   ```js
-   window.LI_FIREBASE_CONFIG = {
-     apiKey: "...",
-     authDomain: "your-project.firebaseapp.com",
-     projectId: "your-project",
-     storageBucket: "your-project.appspot.com",
-     messagingSenderId: "...",
-     appId: "..."
-   };
-   ```
-   If you also edit `src/`, make the same change in `src/p1.html`.
+3. The game is already connected to the **lost-island-fad95** project: the config is set near the top of `index.html` (and `src/p1.html`) as `window.LI_FIREBASE_CONFIG`. To switch projects, replace that object with another project's web config.
 
    The web config is meant to be public. Your players' data is protected by the security rules. **Never** put a service account key, private key or Admin SDK credentials in this project.
 4. In **Authentication → Sign-in method**, enable **Email/Password**.
