@@ -479,8 +479,9 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   </div>
  </div>
 </div>
+<div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt">King protection <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
 <div id="mpHud" hidden>
- <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
+ <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpbtn mpworld" id="mpWorld" title="Travel to another world"></button><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
  <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
  <div id="mpLog" aria-live="polite"></div>
  <form id="mpChatForm" hidden><input id="mpChatIn" maxlength="200" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off"><button class="btn sm" type="submit">Send</button></form>
@@ -681,6 +682,17 @@ select.inp{appearance:auto}
  .mpbar{top:auto;bottom:calc(env(safe-area-inset-bottom) + 178px);left:10px;transform:none;font-size:12px;gap:5px;padding:5px 6px}.mpbar b{max-width:90px;font-size:13px}.mpbtn kbd{display:none}
  #mpLog{left:10px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 270px);width:66vw;max-height:28vh;overflow:hidden;justify-content:flex-end}.cm{font-size:12.5px;padding:4px 7px}#mpChatForm{top:auto;bottom:calc(env(safe-area-inset-bottom) + 222px)}#mpConn{top:auto;bottom:240px}
  .evhero canvas{display:none}.bigcode span{font-size:26px}}
+</style>
+<style>
+/* ===== world travel + King ===== */
+.mpworld{display:inline-flex;align-items:center;gap:6px}.mpworld::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--wc,#5cbf4a);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.pill.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00;box-shadow:0 0 0 1px #8a5a06}
+.srow.kingrow{border-color:#c99a2a;background:linear-gradient(90deg,rgba(255,207,58,.14),rgba(10,47,55,1) 60%)}
+.cm.king b{color:#ffd34a}.cm.king{box-shadow:inset 3px 0 0 #ffcf3a}
+#kingHud{position:fixed;top:120px;left:12px;z-index:8;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 10px;border-radius:12px;background:linear-gradient(#3a2a08,#241a04);border:2px solid #8a6a2a;box-shadow:0 0 0 2px rgba(255,207,58,.35),0 8px 18px rgba(0,0,0,.35);color:#ffe9a0;font-size:14px;font-weight:700}
+#kingHud.on{box-shadow:0 0 0 2px #ffcf3a,0 0 18px rgba(255,207,58,.55)}#kingHud b{color:#ff9a7a}#kingHud.on b{color:#b8f0a0}
+.kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}
+@media(max-width:680px){#kingHud{top:auto;bottom:calc(env(safe-area-inset-bottom) + 330px);left:10px;transform:none;font-size:12px;padding:4px 6px}}
 </style>
 <div id="fade"></div>
 <script>
@@ -1506,7 +1518,7 @@ Object.assign(NOTES,{
 QUESTS_ICE[3].o[0][0]='Discover Glacier Valley';
 const QUESTS_W={
  ember:[
-  {t:'Smoke on the Horizon',d:'The Ember Isles are wild and hot. Find people, or what is left of them.',o:[['Explore the Bamboo Forest',()=>wr('ember',2)],['Talk to Kai in the bamboo village',()=>!!s.flags.kai],['Gather bamboo',()=>[s.stats.bamboo||0,10]]],xp:200,rw:{cool:2,coins:120}},
+  {t:'Smoke on the Horizon',d:'The Ignivar are wild and hot. Find people, or what is left of them.',o:[['Explore the Bamboo Forest',()=>wr('ember',2)],['Talk to Kai in the bamboo village',()=>!!s.flags.kai],['Gather bamboo',()=>[s.stats.bamboo||0,10]]],xp:200,rw:{cool:2,coins:120}},
   {t:'The Drowned Swamp',d:'Kai needs swamp herbs to brew Cooling Tonics. The swamp lies to the south-east.',o:[['Explore the Tropical Swamp',()=>wr('ember',3)],['Gather swamp herbs',()=>[s.stats.herb||0,5]],['Brew a Cooling Tonic at a fire',()=>!!s.stats.cr.cool]],xp:240,rw:{coins:150}},
   {t:'Behind the Falls',d:'An Ember Key is said to rest in a grotto behind the great waterfall in the north-west.',o:[['Find the Hidden Waterfall Valley',()=>wr('ember',4)],['Recover the Ember Key',()=>!!s.flags.ekey]],xp:280,rw:{coins:180,tmap:1}},
   {t:'Into the Fire',d:'Brave the volcano. You will need obsidian and something to keep the heat away.',o:[['Reach Volcanic Island',()=>wr('ember',5)],['Cross into the Firelands',()=>wr('ember',6)],['Mine obsidian',()=>[s.stats.obsidian||0,5]]],xp:320,rw:{coins:220}},
@@ -1533,8 +1545,8 @@ SIDES.push(
  {id:'roc',w:'wilds',t:'Storm Chaser',d:'A Storm Roc nests at the edge of the Cloud Kingdom. Defeat it.',o:[['Defeat the Storm Roc',()=>!!s.flags.roc]],xp:500,after:3,rw:{scompass:1,coins:300}},
 );
 ACH.push(
- ['ember','Island Hopper','Visit the Ember Isles',()=>(s.wregs.ember||[]).length>0],
- ['wilds','Dreamwalker','Visit the Enchanted Wilds',()=>(s.wregs.wilds||[]).length>0],
+ ['ember','Island Hopper','Visit the Ignivar',()=>(s.wregs.ember||[]).length>0],
+ ['wilds','Dreamwalker','Visit the Faevelia',()=>(s.wregs.wilds||[]).length>0],
  ['titan','Volcano Tamer','Defeat the Magma Titan',()=>!!s.flags.titan],
  ['sking','Lightbringer','Defeat the Shadow King',()=>!!s.flags.sking],
  ['roc','Storm Chaser','Defeat the Storm Roc',()=>!!s.flags.roc],
@@ -1677,8 +1689,12 @@ Object.assign(SP,{
 const _crackSp=SP.crack;SP.crack=o=>o.w==='ember'?['crackE',16,24,c=>{R(c,0,0,16,8,'#2e2422');R(c,0,8,16,16,'#4a3a36');for(const [x,y] of [[7,6],[8,8],[7,10],[9,12],[8,14],[10,16],[6,13]])R(c,x,y,2,1,'#ff6a2a')}]:o.w==='wilds'?SP.crack2(o):_crackSp(o);
 
 OBJ.bchest={n:'Hidden Chest',solid:1,act:'Open'};
-{const BCC={ember:['#6a3020','#a4523a','#ffcf6a'],wilds:['#3a2a6a','#6a52a8','#e6c8ff'],ice:['#4f6f98','#7aa0c8','#cfe8ff'],island:['#8a5a2b','#b07a3f','#e9c46a']};
+{const BCC={ember:['#6a3020','#a4523a','#ffcf6a'],wilds:['#3a2a6a','#6a52a8','#e6c8ff'],ice:['#4f6f98','#7aa0c8','#cfe8ff'],island:['#8a5a2b','#b07a3f','#e9c46a'],sky:['#6a7fae','#a8c0e8','#fff4c0']};
  SP.bchest=o=>{const c3=BCC[o.w]||BCC.island;return ['bch'+(o.w||'')+(o.open?1:0),16,16,c=>chestDraw(c,o.open,c3[0],c3[1],c3[2])]}}
+
+// ===== Aetherion, the Sky Kingdom (5th world) =====
+const SREGN=['Open Sky','Cloud Plains','Aether Meadows','Starfall Isles','Royal Citadel'];
+const SREGD=['','Soft white plains of cloud, rich in cloud silk and drifting storms.','Sunlit floating meadows with sky ore and wildflowers.','Tiny islands scattered among the stars, where star shards fall.','The castle of the Sky Kingdom, guarded by gentle cloud spirits.'];
 
 /* ================= ICE BIOME GEN ================= */
 function genIce(seed){
@@ -1907,6 +1923,34 @@ function ensureIce(w){let f=0;for(let i=0;i<W*H;i++)if(w.objs[i]&&w.objs[i].t===
  if(!f){for(const [x,y] of [[92,80],[100,88],[114,86]])placeNear(w.g,w.reg,w.objs,x,y,{t:'fossil'},8);placeNear(w.g,w.reg,w.objs,96,84,{t:'note',n:18},8);placeNear(w.g,w.reg,w.objs,106,90,{t:'bchest',w:'ice',loot:'tr',v:8},8,1)}}
 function ensureWorld(w){if(w.id==='island')ensureIsland(w);if(w.id==='ice')ensureIce(w);ensureWaystones(w)}
 
+// ===== Aetherion: floating meadows, cloud plains, starfall isles and the Royal Citadel =====
+function genSky(seed){const g=new Uint8Array(W*H).fill(G.VOID),reg=new Uint8Array(W*H),objs=new Array(W*H).fill(null);
+ const blob=(cx,cy,rx,ry,gg,n)=>{for(let y=Math.floor(cy-ry-2);y<=cy+ry+2;y++)for(let x=Math.floor(cx-rx-2);x<=cx+rx+2;x++){if(!inb(x,y)||x<3||y<3||x>W-4||y>H-4)continue;const d=((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2;if(d<1+(fbm(x*.15,y*.15,seed+n)-.5)*.6)g[I(x,y)]=gg}};
+ const meadow=[46,66,24,16],plains=[96,56,22,13],cit=[64,20,22,11],isles=[[104,86,5],[124,70,4],[126,42,5],[18,30,5],[22,88,4]];
+ blob(meadow[0],meadow[1],meadow[2],meadow[3],G.SKYG,1);blob(plains[0],plains[1],plains[2],plains[3],G.CLOUD,2);blob(cit[0],cit[1],cit[2],cit[3],G.CLOUD,3);
+ isles.forEach(([x,y,r],k)=>blob(x,y,r,r*.8,G.SKYG,10+k));
+ const br=(x0,y0,x1,y1)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let k=0;k<=n;k++){const x=Math.round(x0+(x1-x0)*k/n),y=Math.round(y0+(y1-y0)*k/n);for(const [ax,ay] of [[0,0],[1,0],[0,1]])if(inb(x+ax,y+ay)&&g[I(x+ax,y+ay)]===G.VOID)g[I(x+ax,y+ay)]=G.CLOUD}};
+ br(68,62,76,58);br(60,52,62,30);br(100,68,104,82);br(116,58,122,68);br(114,50,122,44);br(28,58,20,34);br(30,76,24,84);
+ // castle walls with a south gate
+ for(let y=12;y<=27;y++)for(let x=52;x<=76;x++)if(y===12||y===27||x===52||x===76)g[I(x,y)]=G.CASTLEW;else g[I(x,y)]=G.CLOUD;
+ for(const x of [63,64,65])g[I(x,27)]=G.CLOUD;for(let y=28;y<=31;y++)for(const x of [63,64,65])if(g[I(x,y)]===G.VOID)g[I(x,y)]=G.CLOUD;
+ const inCit=(x,y)=>x>=52&&x<=76&&y>=12&&y<=27,isle=(x,y)=>isles.some(([cx,cy,r])=>(x-cx)**2+(y-cy)**2<(r+2)**2);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=I(x,y),gg=g[i];let r=0;
+  if(gg===G.VOID)r=0;else if(inCit(x,y)||(((x+.5-cit[0])/cit[2])**2+((y+.5-cit[1])/cit[3])**2<1))r=4;else if(gg===G.SKYG&&isle(x,y))r=3;else if(gg===G.SKYG)r=2;else r=1;reg[i]=r}
+ scatterBy(g,reg,objs,seed,(gg,r,x,y)=>{
+  if(r===4&&gg===G.CLOUD&&!inCit(x,y))return [['cloudsilkp',.05]];
+  if(r===2)return [['tree',.035],['flower',.07],['tallgrass',.07],['skyorenode',.03],['bush',.02],['pebble',.015]];
+  if(r===3)return [['starnode',.03],['skyorenode',.05],['flower',.05],['crystal',.012]];
+  if(r===1)return [['cloudsilkp',.05],['starnode',.004]];return null});
+ const put=(x,y,o)=>{objs[I(x,y)]=o},clr=(cx,cy,rr)=>{for(let y=cy-rr;y<=cy+rr;y++)for(let x=cx-rr;x<=cx+rr;x++)if(inb(x,y))objs[I(x,y)]=null};
+ const poi={};
+ for(let y=13;y<=26;y++)for(let x=53;x<=75;x++)objs[I(x,y)]=null;for(let y=27;y<=32;y++)for(const x of [63,64,65])objs[I(x,y)]=null;
+ put(58,16,{t:'cbanner'});put(70,16,{t:'cbanner'});put(64,20,{t:'cfountain'});put(56,23,{t:'merchant',shop:'sky'});put(72,14,{t:'bchest',w:'sky',loot:'cloud'});poi.citadel=[64,22];
+ let sy=H-1;while(sy>0&&g[I(46,sy)]===G.VOID)sy--;const spawn={x:46.5,y:sy-2.5};clr(46,sy-3,3);put(48,sy-5,{t:'portal'});objs[I(48,sy-4)]=null;poi.portal=[48,sy-5];
+ for(const [x,y,r] of [[34,62,2],[104,86,3],[126,42,3],[18,30,3],[100,52,1]])placeNear(g,reg,objs,x,y,{t:'bchest',w:'sky',loot:'tr',v:r},r,1);
+ poi.digs=[];
+ return finishWorld('sky',seed,g,reg,objs,spawn,poi)}
+
 /* ================= GAME STATE ================= */
 let world=null,s=null,p=null,ents=[],parts=[],floats=[],T=0,mode='menu',build=null,fishing=null,hover=null,target=null;
 let keys={},joy={x:0,y:0},actHeld=false,runToggle=false,rainI=0,flash=0,shake=0,hurtFlash=0,dead=false,frozen=false;
@@ -1997,7 +2041,7 @@ function promptFor(t){if(!t)return '';
  if(o.t==='pedestal'&&o.lit)return '';
  if(o.t==='merchant')return 'Trade with '+SHOPS[o.shop].n;
  if(o.t==='npc')return 'Talk to '+NPCN[o.who];
- if(o.t==='portal')return iceUnlocked()?'Use the Ancient Portal':'Ancient Portal (dormant)';
+ if(o.t==='portal')return (mp.active||iceUnlocked())?'Use the Ancient Portal':'Ancient Portal (dormant)';
  if(o.t==='crop')return cropStage(o)>=3?'Harvest sweet potatoes':'Crop growing ('+Math.round(cropStage(o)/3*100)+'%)';
  if(d.tool==='pick'&&bestTier('pick')<(d.tier||1))return d.n+' · needs '+tierName(d.tier||1)+' Pickaxe';
  if(d.act)return d.act+' '+d.n;
@@ -2042,7 +2086,7 @@ function interact(t){const o=t.o,d=OBJ[o.t],i=t.i;p.cd=.4;
  case 'smelter':openPanel('craft','Smelting');return;
  case 'merchant':openShop(o.shop);return;
  case 'npc':npcTalk2(o);return;
- case 'portal':if(!iceUnlocked()){toast('The portal is dormant. Its runes match the temple glyphs. Finish the island story to awaken it.');SFX.error();return}openPanel('worlds');return;
+ case 'portal':if(!mp.active&&!iceUnlocked()){toast('The portal is dormant. Its runes match the temple glyphs. Finish the island story to awaken it.');SFX.error();return}openPanel('worlds');return;
  case 'relic':if(!s.relics.includes(o.k))s.relics.push(o.k);world.objs[i]=null;SFX.chest();emit((t.x+.5)*16,(t.y+.5)*16,'crystal',14);banner('Frozen Relic',s.relics.length+' of 7 found',ITEMS.relic.d);gain('coins',25,t.x,t.y);addXP(30);return;
  case 'pedestal':pedestal(o);return;
  case 'igate':if(s.flags.gkey){world.objs[i]=null;s.flags.igate=1;SFX.unlock();shake=.6;emit((t.x+.5)*16,(t.y+.5)*16,'crystal',26);toast('The Glacier Key turns. The frozen gate cracks open!','gold');addXP(40)}else{toast('A frozen gate. The keyhole is shaped like a glacier.');SFX.error()}return;
@@ -2171,7 +2215,7 @@ function giveRewards(rw){if(!rw)return;let k=0;for(const [id,n] of Object.entrie
 function checkQuests(){
  if(s.q<QUESTS.length){const q=QUESTS[s.q];if(q.o.every(o=>objDone(o[1]))){s.q++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Mission complete',q.t,s.q<QUESTS.length?'Next: '+QUESTS[s.q].t:'You uncovered the secret of Lost Island.');if(s.q===QUESTS.length)later(storyDoneIsland,3);saveGame()}}
  for(const w2 of ['ember','wilds']){const Q=QUESTS_W[w2],qi=s.wq[w2]||0;if(!WORLDS[w2].unlocked()||qi>=Q.length)continue;const q=Q[qi];if(q.o.every(o=>objDone(o[1]))){s.wq[w2]=qi+1;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner(WORLDS[w2].n+' · mission complete',q.t,qi+1<Q.length?'Next: '+Q[qi+1].t:'Story complete!');if(qi+1===Q.length)later(()=>storyDoneW(w2),3);saveGame()}}
- if(s.q<QUESTS.length){}else if(s.iq<QUESTS_ICE.length){const q=QUESTS_ICE[s.iq];if(q.o.every(o=>objDone(o[1]))){s.iq++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Frozen Expanse · mission complete',q.t,s.iq<QUESTS_ICE.length?'Next: '+QUESTS_ICE[s.iq].t:'The endless winter is broken.');if(s.iq===QUESTS_ICE.length)later(storyDoneIce,3);saveGame()}}
+ if(s.q<QUESTS.length){}else if(s.iq<QUESTS_ICE.length){const q=QUESTS_ICE[s.iq];if(q.o.every(o=>objDone(o[1]))){s.iq++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Cryolune · mission complete',q.t,s.iq<QUESTS_ICE.length?'Next: '+QUESTS_ICE[s.iq].t:'The endless winter is broken.');if(s.iq===QUESTS_ICE.length)later(storyDoneIce,3);saveGame()}}
  for(const sq of SIDES){if(s.side[sq.id]||!sideAvail(sq))continue;if(sq.o.every(o=>objDone(o[1]))){s.side[sq.id]=1;addXP(sq.xp);giveRewards(sq.rw);SFX.quest();toast('Side quest complete: '+sq.t,'gold')}}
  const sb=setBonus();if(sb==='iron')s.flags.ironset=1;if(sb==='crystal')s.flags.crystalset=1;
  for(const a of ACH){if(!s.ach.includes(a[0])&&a[3]()){s.ach.push(a[0]);toast('Achievement unlocked: '+a[1],'gold');SFX.discover()}}
@@ -2194,7 +2238,7 @@ function migrate(sv){if(!sv.worlds)sv.worlds={island:{objs:sv.objs||[],floors:sv
  for(const k in sv.eq)if(sv.eq[k]&&!ITEMS[sv.eq[k]])sv.eq[k]=null;
  sv.inv=(sv.inv||[]).map(sl=>sl&&ITEMS[sl.id]?sl:null);while(sv.inv.length<24)sv.inv.push(null);
  sv.v=2;return sv}
-function getWorld(id){if(wcache[id])return wcache[id];const w=id==='ice'?genIce(s.seed+7919):id==='island'?gen(s.seed):WORLDS[id].gen(s.seed+(id==='ember'?3331:5557));const d=s.worlds[id];
+function getWorld(id){if(wcache[id])return wcache[id];const w=id==='ice'?genIce(s.seed+7919):id==='island'?gen(s.seed):WORLDS[id].gen(s.seed+(id==='ember'?3331:id==='sky'?7717:5557));const d=s.worlds[id];
  if(d){w.objs.fill(null);for(const [i,b] of d.objs)w.objs[i]=b;w.floors.fill(null);for(const i of d.floors)w.floors[i]='floor';if(d.exp)w.explored=unrle(d.exp,W*H)}
  ensureWorld(w);for(const r in w.poi.ways||{}){const o=w.objs[w.poi.ways[r]];if(o)o.on=regListW(id)&&waysOf(id).includes(+r)?1:0}buildGround(w);wcache[id]=w;return w}
 function loadFrom(sv){sv=migrate(sv);wcache={};s=sv;
@@ -2202,8 +2246,8 @@ function loadFrom(sv){sv=migrate(sv);wcache={};s=sv;
  world=getWorld(s.wid||'island');p=s.p;p.cd=0;p.act=0;p.inv=0;if(s.pos[world.id]&&false){}}
 /* ================= EXPANSION LOGIC ================= */
 const WORLDS={
- island:{n:'Lost Island',d:'Tropical beaches, jungle, a hidden cave and Ilari ruins.',regn:REGN,regd:REGD,dark:5,noBuild:[5,6],ents:['crab','boar','monkey','fish','bird','butterfly'],cold:0},
- ice:{n:'Frozen Expanse',d:'Snow pines, ice caves, a frozen lake and the Ancient Ice Temple.',regn:IREGN,regd:IREGD,dark:3,noBuild:[3,6],ents:['wolf','hare','yeti','bat','penguin','golem','wisp','fish','owl'],cold:1,coldR:[.4,.32,.55,.42,.5,.22,.4,.65]},
+ island:{n:'Verdara',sub:'Tropical Island',d:'Tropical beaches, jungle, a hidden cave and Ilari ruins.',regn:REGN,regd:REGD,dark:5,noBuild:[5,6],ents:['crab','boar','monkey','fish','bird','butterfly'],cold:0},
+ ice:{n:'Cryolune',sub:'Ice Kingdom',d:'Snow pines, ice caves, a frozen lake and the Ancient Ice Temple.',regn:IREGN,regd:IREGD,dark:3,noBuild:[3,6],ents:['wolf','hare','yeti','bat','penguin','golem','wisp','fish','owl'],cold:1,coldR:[.4,.32,.55,.42,.5,.22,.4,.65]},
 };
 const ENTD={
  crab:{n:'Crab',hp:8,on:[G.SAND],n0:9,spd:1.1,hostile:1,aggro:0,reach:.95,dmg:4,cd:1.8,drops:[['meat',1,1]],xp:6},
@@ -2278,7 +2322,7 @@ function travel(id){if(id===world.id||!WORLDS[id].unlocked()||!atPortal())return
  loadingTo(()=>{s.pos[world.id]={x:p.x,y:p.y};s.worlds[world.id]=packWorld(world);world=getWorld(id);s.wid=id;
   const pt=world.poi.portal,ps=s.pos[id];p.x=ps?ps.x:pt[0]+.5;p.y=ps?ps.y:pt[1]+1.8;if(blocked(p.x,p.y)){p.x=pt[0]+.5;p.y=pt[1]+1.8}if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   ents=[];parts=[];floats=[];proj.length=0;s.weather={k:'clear',until:s.time+240};rainI=0;populate(true);scanEnv();reveal();cam.x=-9999;trackSig='';
-  if(id==='ice'&&!s.flags.iceArrived){s.flags.iceArrived=1;invAdd('potion',2);later(()=>dlg({title:'The Frozen Expanse',body:'<div class="paper"><p>The portal spits you out into knee-deep snow. Your breath freezes in the air.\n\nA thermometer now shows your body heat. Stand near fires, wear fur and drink Cold Resistance Potions to stay warm. If you get too cold, you will start to lose health.\n\nYou find two Cold Resistance Potions tucked into your pack.</p></div>',buttons:[{label:'Brave the cold',primary:1}]}),.4)}
+  if(id==='ice'&&!s.flags.iceArrived){s.flags.iceArrived=1;invAdd('potion',2);later(()=>dlg({title:'The Cryolune',body:'<div class="paper"><p>The portal spits you out into knee-deep snow. Your breath freezes in the air.\n\nA thermometer now shows your body heat. Stand near fires, wear fur and drink Cold Resistance Potions to stay warm. If you get too cold, you will start to lose health.\n\nYou find two Cold Resistance Potions tucked into your pack.</p></div>',buttons:[{label:'Brave the cold',primary:1}]}),.4)}
   else if((id==='ember'||id==='wilds')&&!s.flags['arr_'+id]){s.flags['arr_'+id]=1;if(id==='ember')invAdd('cool',2);later(()=>dlg({title:WORLDS[id].n,body:'<div class="paper"><p>'+(id==='ember'?'Hot, wet air hits you as you step out of the portal. Bamboo creaks in the wind and a volcano smokes on the horizon.\n\nNear the volcano a heat gauge will appear. Cooling Tonics, fireproof gear and water keep you from overheating. Kai, in the bamboo village to the west, can help.\n\nYou find two Cooling Tonics in your pack.':'The portal opens onto a meadow that floats in the open sky. Flowers glow, motes of light drift upward, and far to the north-east, islands hang among the clouds.\n\nElder Oakroot in the Mushroom Forest knows this realm. Look for waystones to travel quickly.')+'</p></div>',buttons:[{label:'Explore',primary:1}]}),.4)}
   else banner('World travel',WORLDS[id].n,WORLDS[id].d);saveGame()},'Traveling to '+WORLDS[id].n)}
 
@@ -2289,9 +2333,9 @@ Object.assign(WORLDS.island,{unlocked:()=>true,darkRegs:[5],col:'#5cbf4a',fx:[nu
 Object.assign(WORLDS.ice,{unlocked:()=>iceUnlocked(),darkRegs:[3],col:'#bfe8ff',fx:[null,null,'wind','glint','glint',null,'glint','glint','drift'],scale:[294,330,349,392,440,523,587]});
 WORLDS.ice.ents.push('caribou','polarbear');WORLDS.ice.coldR.push(.6);ENTD.wolf.regs.push(8);
 Object.assign(WORLDS,{
- ember:{n:'Ember Isles',d:'Bamboo forests, a steaming swamp, a hidden waterfall valley and an angry volcano.',regn:EREGN,regd:EREGD,darkRegs:[7],noBuild:[7],ents:['crab','bird','fish','panda','viper','gator','frog','firefly','deer','hornet','salamander','imp','slime','lavabat'],cold:0,hot:1,hotR:[0,0,0,0,0,.55,1,.8],unlocked:()=>iceUnlocked(),col:'#ff8a3a',
+ ember:{n:'Ignivar',sub:'Fire Kingdom',d:'Bamboo forests, a steaming swamp, a hidden waterfall valley and an angry volcano.',regn:EREGN,regd:EREGD,darkRegs:[7],noBuild:[7],ents:['crab','bird','fish','panda','viper','gator','frog','firefly','deer','hornet','salamander','imp','slime','lavabat'],cold:0,hot:1,hotR:[0,0,0,0,0,.55,1,.8],unlocked:()=>iceUnlocked(),col:'#ff8a3a',
   fx:[null,null,'leaf','firefly','mist','ash','ember','ember'],tint:[null,null,null,'rgba(60,100,40,.12)','rgba(200,240,255,.05)','rgba(255,120,40,.05)','rgba(255,80,20,.13)','rgba(255,60,20,.08)'],scale:[330,370,415,440,494,554,660]},
- wilds:{n:'Enchanted Wilds',d:'A floating realm of glowing forests, fairy gardens, ancient ruins and a kingdom in the clouds.',regn:WREGN,regd:WREGD,darkRegs:[5],dim:{4:.42},noBuild:[5,6,8],ents:['stag','thorn','shroomling','sporebeast','fairy','pixie','shade','swolf','spider','sentinel','harpy','skyray','storm','cloudspirit'],cold:0,unlocked:()=>wildsUnlocked(),col:'#b98cff',
+ wilds:{n:'Faevelia',sub:'Fairy Kingdom',d:'A floating realm of glowing forests, fairy gardens, ancient ruins and a kingdom in the clouds.',regn:WREGN,regd:WREGD,darkRegs:[5],dim:{4:.42},noBuild:[5,6,8],ents:['stag','thorn','shroomling','sporebeast','fairy','pixie','shade','swolf','spider','sentinel','harpy','skyray','storm','cloudspirit'],cold:0,unlocked:()=>wildsUnlocked(),col:'#b98cff',
   fx:[null,'mote','spore','sparkle','wisp','glint','dust','wind','wind'],tint:[null,'rgba(40,200,180,.04)','rgba(140,60,200,.07)','rgba(255,150,220,.06)','rgba(30,0,50,.16)',null,'rgba(200,190,140,.05)','rgba(220,240,255,.06)','rgba(255,255,255,.08)'],scale:[262,294,330,392,440,494,523]},
 });
 WORLDS.island.tint=[];WORLDS.ice.tint=[null,null,null,null,null,null,null,'rgba(150,220,255,.06)','rgba(200,210,180,.05)'];
@@ -2331,8 +2375,8 @@ Object.assign(ENTD,{
  polarbear:{n:'Polar Bear',hp:120,on:[EG.TUNDRA,EG.SNOW],regs:[8],n0:2,spd:.9,hostile:1,aggro:5,chase:2.8,dmg:24,cd:1.6,drops:[['fur',2,3],['meat',2,2]],xp:80,stat:'bear',size:.3,draw:{k:'quad',c:['#f4f4f0','#c8c8c0','#222'],s:1.5}},
 });
 const BOSSD={
- titan:{flag:'titan',need:()=>!!s.flags.mgate,intro:'The Magma Titan rises from the lava!',win:()=>{gain('coins',800);later(()=>gain('fireopal',3),.3);later(()=>gain('phoenix',1),.6);later(()=>gain('starmetal',1),.9);banner('Victory','Magma Titan defeated','The volcano falls quiet. The Ember Isles are safe.')}},
- sking:{flag:'sking',need:()=>!!s.flags.moonlit,intro:'The Shadow King steps out of the dark!',win:()=>{gain('coins',1000);later(()=>gain('sfang',1),.3);later(()=>gain('essence',5),.6);banner('Victory','Shadow King defeated','Light returns to the Enchanted Wilds.')}},
+ titan:{flag:'titan',need:()=>!!s.flags.mgate,intro:'The Magma Titan rises from the lava!',win:()=>{gain('coins',800);later(()=>gain('fireopal',3),.3);later(()=>gain('phoenix',1),.6);later(()=>gain('starmetal',1),.9);banner('Victory','Magma Titan defeated','The volcano falls quiet. The Ignivar are safe.')}},
+ sking:{flag:'sking',need:()=>!!s.flags.moonlit,intro:'The Shadow King steps out of the dark!',win:()=>{gain('coins',1000);later(()=>gain('sfang',1),.3);later(()=>gain('essence',5),.6);banner('Victory','Shadow King defeated','Light returns to the Faevelia.')}},
  roc:{flag:'roc',need:()=>!!s.flags.aurelia,intro:'A Storm Roc screams and dives from the sky!',win:()=>{gain('coins',400);later(()=>gain('feather',6),.3);later(()=>gain('skyore',4),.6);banner('Victory','Storm Roc defeated','The skies calm.')}},
 };
 function bossTick2(){if(dead||!world.poi.arenas)return;for(const a of world.poi.arenas){const B=BOSSD[a.b];if(s.flags[B.flag]||!B.need())continue;const [x0,y0,x1,y1]=a.r;if(p.x>x0&&p.x<x1+1&&p.y>y0&&p.y<y1+1&&!ents.some(e=>e.t===a.b)){const e=mkEnt(a.b,a.at[0],a.at[1]);ents.push(e);banner('Boss',ENTD[a.b].n,B.intro);SFX.roar();shake=.8;emit(e.x*16,(e.y-1)*16,'spark',30)}}}
@@ -2395,7 +2439,14 @@ function npcTalk2(o){const who=o.who;
  if(who==='aurelia'){s.flags.aurelia=1;readNote(17);return}
  npcTalk(o)}
 function fairyRing(o){s.flags.ring=1;SFX.portal();emit(p.x*16,(p.y-.5)*16,'heart',14);fadeTo(()=>{p.x=o.to[0]+.5;p.y=o.to[1]+.9;if(blocked(p.x,p.y))p.y+=1;reveal();cam.x=-9999;emit(p.x*16,(p.y-.5)*16,'heart',14);toast('The fairy ring whisks you away!','good')},'')}
-function storyDoneW(id){dlg({title:id==='ember'?'The volcano sleeps':'The light returns',body:'<div class="paper"><p>'+(id==='ember'?'With the Magma Titan gone, the Ember Isles are calm. Kai is already rebuilding the bamboo village.':'The Shadow King is gone and the Enchanted Wilds glow brighter than ever.')+'\n\nThere is still plenty to do: waystones to attune, buried treasure to dig up, rare gear to forge and other worlds to explore.</p></div>',buttons:[{label:'Keep playing',primary:1}]})}
+function storyDoneW(id){dlg({title:id==='ember'?'The volcano sleeps':'The light returns',body:'<div class="paper"><p>'+(id==='ember'?'With the Magma Titan gone, the Ignivar are calm. Kai is already rebuilding the bamboo village.':'The Shadow King is gone and the Faevelia glow brighter than ever.')+'\n\nThere is still plenty to do: waystones to attune, buried treasure to dig up, rare gear to forge and other worlds to explore.</p></div>',buttons:[{label:'Keep playing',primary:1}]})}
+
+// ===== Aetherion world definition (sky creatures reuse the cloud-kingdom creatures with sky regions) =====
+ENTD.aharpy=Object.assign({},ENTD.harpy,{regs:[2,3]});ENTD.askyray=Object.assign({},ENTD.skyray,{regs:[1,2,3]});
+ENTD.astorm=Object.assign({},ENTD.storm,{regs:[1,4]});ENTD.acloud=Object.assign({},ENTD.cloudspirit,{regs:[4,1]});
+WORLDS.sky={n:'Aetherion',sub:'Sky Kingdom',d:'Floating meadows, cloud plains, starfall isles and the Royal Citadel high above the clouds.',regn:SREGN,regd:SREGD,darkRegs:[],noBuild:[4],
+ ents:['aharpy','askyray','astorm','acloud'],cold:0,unlocked:()=>(s.wq.wilds||0)>=QUESTS_W.wilds.length||!!s.flags.skyOpen,col:'#9fd8ff',gen:genSky,
+ fx:[null,'wind','glint','sparkle','glint'],tint:[null,'rgba(220,240,255,.06)',null,'rgba(255,240,200,.05)','rgba(255,255,255,.08)'],scale:[294,330,370,392,440,494,587]};
 
 /* ================= UPDATE ================= */
 function updWeather(dt){if(s.time>=s.weather.until){const r=Math.random(),ice=world.id==='ice',k=ice?(r<.35?'clear':r<.6?'cloudy':r<.9?'snow':'blizzard'):(r<.45?'clear':r<.72?'cloudy':r<.94?'rain':'storm');if(k!==s.weather.k&&k!=='clear'&&k!=='cloudy')toast({storm:'A storm rolls in. Find shelter!',rain:'It starts to rain. Stay near a fire or shelter to keep your energy.',snow:'Snow begins to fall. It is getting colder.',blizzard:'A blizzard! Get to a fire before you freeze.'}[k]);s.weather={k,until:s.time+120+Math.random()*300}}
@@ -2678,7 +2729,7 @@ function hud(){
  if(isTouch()){$('tX').hidden=!(tb||(target&&target.kind==='floor'));$('tR').hidden=!((build&&ITEMS[build.id].rot)||(tb&&OBJ[target.o.t].rot));$('tA').textContent=build?'Place':fishing&&fishing.st==='bite'?'Reel':'Act'}
  let html='';const wid=world.id;
  if(wid==='island'){if(s.q<QUESTS.length){const q=QUESTS[s.q];html='<h4>'+(s.q+1)+'. '+esc(q.t)+'</h4>'+q.o.map(trackO).join('')}else html='<h4>Island story complete</h4><div class="o"><i></i><span>The Ancient Portal near the shipwreck leads to new worlds.</span></div>'}
- else{const Q=wid==='ice'?QUESTS_ICE:QUESTS_W[wid],qi=wid==='ice'?s.iq:(s.wq[wid]||0);if(qi<Q.length){html='<h4>'+(qi+1)+'. '+esc(Q[qi].t)+'</h4>'+Q[qi].o.map(trackO).join('')}else html='<h4>'+esc(WORLDS[wid].n)+' complete</h4><div class="o d"><i></i><span>Keep exploring, attune waystones and dig up treasure.</span></div>'}
+ else{const Q=wid==='ice'?QUESTS_ICE:QUESTS_W[wid],qi=wid==='ice'?s.iq:(s.wq[wid]||0);if(!Q){const rg=regListW(wid),nb=WORLDS[wid].regn.length-1;html='<h4>Explore '+esc(WORLDS[wid].n)+'</h4><div class="o'+(rg.length>=nb?' d':'')+'"><i></i><span>Biomes discovered '+rg.length+'/'+nb+'</span></div><div class="o"><i></i><span>Open sky chests and mine star shards</span></div>'}else if(qi<Q.length){html='<h4>'+(qi+1)+'. '+esc(Q[qi].t)+'</h4>'+Q[qi].o.map(trackO).join('')}else html='<h4>'+esc(WORLDS[wid].n)+' complete</h4><div class="o d"><i></i><span>Keep exploring, attune waystones and dig up treasure.</span></div>'}
  const sd=activeSides(world.id);if(sd.length)html+='<div class="side">Side: '+sd.slice(0,2).map(q=>esc(q.t)).join(' · ')+'</div>';
  if(html!==trackSig){$('tracker').innerHTML=html;trackSig=html}}
 function trackO(o){const r=o[1](),d=Array.isArray(r)?r[0]>=r[1]:!!r;return '<div class="o'+(d?' d':'')+'"><i></i><span>'+esc(o[0])+(Array.isArray(r)?' ('+Math.min(r[0],r[1])+'/'+r[1]+')':'')+'</span></div>'}
@@ -2741,24 +2792,24 @@ function renderShop(){const S=SHOPS[shopId];if(!S)return '';const st=shopState(s
 function confirmBuy(i){const st=shopState(shopId),[id,pr,stk]=st.items[i],it=ITEMS[id];const bulk=maxStack(id)>1&&stk>=5&&s.coins>=pr*5;
  dlg({title:'Buy '+it.n+'?',body:'<div class="det"><img src="'+iconURL(id)+'" alt=""><div><p>'+esc(it.d||'')+'</p><p>Price '+coinHTML(pr)+' · You have '+coinHTML(s.coins)+'</p></div></div>',buttons:[{label:'Buy for '+pr+' gold',primary:1,fn:()=>{buyItem(shopId,i,1);renderPanel()}}].concat(bulk?[{label:'Buy 5 for '+pr*5,fn:()=>{buyItem(shopId,i,5);renderPanel()}}]:[]).concat([{label:'Cancel'}])})}
 function confirmSell(id){const n=invCount(id),pr=sellPrice(id);dlg({title:'Sell '+ITEMS[id].n+'?',body:'<div class="det"><img src="'+iconURL(id)+'" alt=""><div><p>You have '+n+'. Each sells for '+coinHTML(pr)+'.</p></div></div>',buttons:[{label:'Sell 1 for '+pr,primary:1,fn:()=>{sellItem(id,1);renderPanel()}}].concat(n>1?[{label:'Sell all '+n+' for '+pr*n,fn:()=>{sellItem(id,n);renderPanel()}}]:[]).concat([{label:'Cancel'}])})}
-const WORLD_ORDER=['island','ice','ember','wilds'];
-const WLOCK={island:'',ice:'Complete the Lost Island story to awaken the portal.',ember:'Complete the Lost Island story to awaken the portal.',wilds:'Complete the Frozen Expanse or Ember Isles story.'};
-function storyProg(id){return id==='island'?[Math.min(s.q,QUESTS.length),QUESTS.length]:id==='ice'?[s.iq,QUESTS_ICE.length]:[s.wq[id]||0,QUESTS_W[id].length]}
-function renderWorlds(){const at=atPortal();
- const card=id=>{const Wd=WORLDS[id],cur=world.id===id,un=Wd.unlocked(),regs=regListW(id),sp=storyProg(id),nb=Wd.regn.length-1;
-  return '<div class="wcard'+(un?'':' locked')+(cur?' cur':'')+'" style="--wc:'+Wd.col+'"><canvas class="wthumb" data-thumb="'+id+'" width="96" height="64"></canvas><div><h3>'+esc(Wd.n)+(cur?' <small>You are here</small>':'')+'</h3><p>'+esc(Wd.d)+'</p>'+(un?'<div class="wbar"><span style="width:'+Math.round(regs.length/nb*100)+'%"></span></div><p class="stock">Biomes '+regs.length+'/'+nb+' · Story '+sp[0]+'/'+sp[1]+'</p>':'<p class="stock">Locked: '+WLOCK[id]+'</p>')+(cur?'':'<button class="btn sm" data-travel="'+id+'"'+(un&&at?'':' disabled')+'>'+(!un?'Locked':at?'Travel':'Stand at a portal')+'</button>')+'</div></div>'};
- return '<canvas id="wmap" width="760" height="280"></canvas><div class="wgrid">'+WORLD_ORDER.map(card).join('')+'</div><p style="color:var(--mute);font-size:13px">Your bag, equipment and gold travel with you. Buildings and discoveries stay in each world.</p>'}
-const WPOS={island:[130,160,92,62,['#f2d98b','#5cbf4a','#2f8a3e']],ice:[300,92,78,52,['#a9dcef','#eef4fa','#c9d2dc']],ember:[470,175,82,56,['#f2d98b','#8fbf4a','#5a5250']],wilds:[640,96,80,52,['#7fd07a','#3fae8f','#7a5aa0']]};
+const WORLD_ORDER=['island','ice','ember','wilds','sky'];
+const WLOCK={island:'',ice:'Complete the Verdara story to awaken the portal.',ember:'Complete the Verdara story to awaken the portal.',wilds:'Complete the Cryolune or Ignivar story.',sky:'Complete the Faevelia story.'};
+function storyProg(id){return id==='island'?[Math.min(s.q,QUESTS.length),QUESTS.length]:id==='ice'?[s.iq,QUESTS_ICE.length]:QUESTS_W[id]?[s.wq[id]||0,QUESTS_W[id].length]:null}
+function renderWorlds(){const at=atPortal()||mp.active;
+ const card=id=>{const Wd=WORLDS[id],cur=world.id===id,un=mp.active||Wd.unlocked(),regs=regListW(id),sp=storyProg(id),nb=Wd.regn.length-1;
+  return '<div class="wcard'+(un?'':' locked')+(cur?' cur':'')+'" style="--wc:'+Wd.col+'"><canvas class="wthumb" data-thumb="'+id+'" width="96" height="64"></canvas><div><h3>'+esc(Wd.n)+(cur?' <small>You are here</small>':'')+'</h3><p>'+esc(Wd.d)+'</p>'+(un?'<div class="wbar"><span style="width:'+Math.round(regs.length/nb*100)+'%"></span></div><p class="stock">Biomes '+regs.length+'/'+nb+(sp?' · Story '+sp[0]+'/'+sp[1]:'')+'</p>':'<p class="stock">Locked: '+WLOCK[id]+'</p>')+(mp.active?'<p class="stock">Players here now: '+mpOnlineList().filter(u=>u.w===id).length+'</p>':'')+(cur?'':'<button class="btn sm" data-travel="'+id+'"'+(un&&at?'':' disabled')+'>'+(!un?'Locked':at?'Travel':'Stand at a portal')+'</button>')+'</div></div>'};
+ return '<canvas id="wmap" width="760" height="280"></canvas><div class="wgrid">'+WORLD_ORDER.map(card).join('')+'</div><p style="color:var(--mute);font-size:13px">'+(mp.active?'On this server every world is open and you can travel from anywhere. Everyone who travels to the same world meets in the same shared world. ':'')+'Your bag, equipment and gold travel with you. Buildings and discoveries stay in each world.</p>'}
+const WPOS={island:[130,160,92,62,['#f2d98b','#5cbf4a','#2f8a3e']],ice:[300,92,78,52,['#a9dcef','#eef4fa','#c9d2dc']],ember:[470,175,82,56,['#f2d98b','#8fbf4a','#5a5250']],wilds:[640,96,80,52,['#7fd07a','#3fae8f','#7a5aa0']],sky:[520,44,56,22,['#ffffff','#dff2ff','#a8d8f0']]};
 function worldBlob(x,cx,cy,rx,ry,cols,seed,step){step=step||4;for(let y=-ry;y<=ry;y+=step)for(let xx=-rx;xx<=rx;xx+=step){const d=(xx/rx)**2+(y/ry)**2+(hash(xx,y,seed)-.5)*.25;if(d<1){x.fillStyle=d>.8?cols[0]:d>.5?cols[1]:cols[2];x.fillRect(cx+xx,cy+y,step,step)}}}
 function drawWorldMap(){const c=$('wmap');if(!c)return;const x=c.getContext('2d');x.imageSmoothingEnabled=false;
  const gr=x.createLinearGradient(0,0,0,280);gr.addColorStop(0,'#0b3f5c');gr.addColorStop(1,'#0e5d74');x.fillStyle=gr;x.fillRect(0,0,760,280);for(let k2=0;k2<80;k2++){x.fillStyle='rgba(255,255,255,'+(.08+hash(k2,3,9)*.1).toFixed(2)+')';x.fillRect(hash(k2,1,9)*760|0,hash(k2,2,9)*280|0,4+(k2%3)*2,1)}
- for(const id of ['ice','ember','wilds']){const [ax,ay]=WPOS.island,[bx,by]=WPOS[id],un=WORLDS[id].unlocked();x.strokeStyle=un?'rgba(191,244,255,.9)':'rgba(255,255,255,.25)';x.setLineDash([8,8]);x.lineWidth=3;x.beginPath();x.moveTo(ax,ay);x.quadraticCurveTo((ax+bx)/2,Math.min(ay,by)-60,bx,by);x.stroke()}x.setLineDash([]);
- WORLD_ORDER.forEach((id,n)=>{const [cx,cy,rx,ry,cols]=WPOS[id],un=WORLDS[id].unlocked();if(id==='wilds'){x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(cx,cy+ry+18,rx*.8,8,0,0,6.3);x.fill();x.fillStyle='#6b5a4a';for(let k2=-rx+10;k2<rx-10;k2+=6)x.fillRect(cx+k2,cy+ry-6,6,10+(hash(k2,4,4)*14|0))}
+ for(const id of ['ice','ember','wilds','sky']){const [ax,ay]=WPOS.island,[bx,by]=WPOS[id],un=(mp.active||WORLDS[id].unlocked());x.strokeStyle=un?'rgba(191,244,255,.9)':'rgba(255,255,255,.25)';x.setLineDash([8,8]);x.lineWidth=3;x.beginPath();x.moveTo(ax,ay);x.quadraticCurveTo((ax+bx)/2,Math.min(ay,by)-60,bx,by);x.stroke()}x.setLineDash([]);
+ WORLD_ORDER.forEach((id,n)=>{const [cx,cy,rx,ry,cols]=WPOS[id],un=(mp.active||WORLDS[id].unlocked());if(id==='wilds'){x.fillStyle='rgba(0,0,0,.25)';x.beginPath();x.ellipse(cx,cy+ry+18,rx*.8,8,0,0,6.3);x.fill();x.fillStyle='#6b5a4a';for(let k2=-rx+10;k2<rx-10;k2+=6)x.fillRect(cx+k2,cy+ry-6,6,10+(hash(k2,4,4)*14|0))}
   worldBlob(x,cx,cy,rx,ry,cols,n*7+3);if(id==='ember'){x.fillStyle='#3a3030';x.beginPath();x.moveTo(cx+20,cy-4);x.lineTo(cx+44,cy-40);x.lineTo(cx+68,cy-4);x.fill();x.fillStyle='#ff6a1f';x.fillRect(cx+40,cy-42,8,5)}
   if(!un){x.fillStyle='rgba(4,20,30,.7)';x.beginPath();x.ellipse(cx,cy,rx+6,ry+6,0,0,6.3);x.fill();x.fillStyle='#c9a55a';x.fillRect(cx-8,cy-2,16,12);x.strokeStyle='#c9a55a';x.lineWidth=3;x.beginPath();x.arc(cx,cy-2,6,Math.PI,0);x.stroke()}
   x.font='600 17px "Pixelify Sans",sans-serif';x.textAlign='center';x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.65)';const t=un?WORLDS[id].n:'Locked';x.strokeText(t,cx,cy-ry-10);x.fillStyle='#fff6d8';x.fillText(t,cx,cy-ry-10)});
  const [mx,my]=WPOS[world.id];x.fillStyle=Math.floor(performance.now()/300)%2?'#ff5d5d':'#ffffff';x.fillRect(mx-6,my-6,12,12);x.textAlign='left';
- document.querySelectorAll('canvas[data-thumb]').forEach(cv2=>{const id=cv2.dataset.thumb,c2=cv2.getContext('2d'),[,,rx,ry,cols]=WPOS[id];c2.fillStyle=id==='wilds'?'#9fd8ff':'#0e5d74';c2.fillRect(0,0,96,64);worldBlob(c2,48,32,rx*.5,ry*.5,cols,9,3);if(!WORLDS[id].unlocked()){c2.fillStyle='rgba(4,20,30,.6)';c2.fillRect(0,0,96,64)}})}
+ document.querySelectorAll('canvas[data-thumb]').forEach(cv2=>{const id=cv2.dataset.thumb,c2=cv2.getContext('2d'),[,,rx,ry,cols]=WPOS[id];c2.fillStyle=id==='wilds'?'#9fd8ff':'#0e5d74';c2.fillRect(0,0,96,64);worldBlob(c2,48,32,rx*.5,ry*.5,cols,9,3);if(!(mp.active||WORLDS[id].unlocked())){c2.fillStyle='rgba(4,20,30,.6)';c2.fillRect(0,0,96,64)}})}
 function progTxt(o){const r=o[1](),d=Array.isArray(r)?r[0]>=r[1]:!!r;return '<div class="ob'+(d?' d':'')+'"><i></i>'+esc(o[0])+(Array.isArray(r)?' ('+Math.min(r[0],r[1])+'/'+r[1]+')':'')+'</div>'}
 const rwTxt=(q)=>'<div class="rw">Reward: '+q.xp+' XP'+(q.rw?Object.entries(q.rw).map(([id,n])=>' · '+n+' '+(id==='coins'?'gold':esc(ITEMS[id].n))).join(''):'')+'</div>';
 function renderQuests(){let h='<div class="two"><div>';
@@ -2786,7 +2837,7 @@ function drawMap(){const c=$('mapCv');if(!c)return;const x=c.getContext('2d');x.
  for(let i=0;i<W*H;i++){const o=world.objs[i];if(o&&(o.t==='shelter'||o.t==='campfire'||o.t==='smelter')&&world.explored[i])mark([i%W,(i/W)|0],o.t==='shelter'?'#ff7a59':'#ff9a2a',o.t==='shelter'?'Home':'')}
  const N=WD().regn;x.font='700 15px "Pixelify Sans",sans-serif';x.textAlign='center';for(const r of regList()){const cpt=world.cen[r];if(!cpt)continue;x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.65)';x.strokeText(N[r],cpt[0]*4,cpt[1]*4);x.fillStyle='#fff6d8';x.fillText(N[r],cpt[0]*4,cpt[1]*4)}x.textAlign='left';
  const blink=Math.floor(performance.now()/300)%2;x.fillStyle='#000';x.fillRect(p.x*4-6,p.y*4-6,12,12);x.fillStyle=blink?'#ffffff':'#ff5d5d';x.fillRect(p.x*4-4,p.y*4-4,8,8)}
-function renderChar(){const pt=Math.floor(s.play/60);const st=[['Health',Math.ceil(p.hp)+'/'+maxHp()],['Hunger',Math.ceil(p.hunger)+'/100'],['Energy',Math.ceil(p.energy)+'/'+maxEn()],['Attack',attackP()],['Defense',defense()],['Warmth',warmth()],['Gold',s.coins.toLocaleString()],['Days survived',dayNum()],['Play time',Math.floor(pt/60)+'h '+(pt%60)+'m'],['Island explored',s.expl+'%'],['Biomes found',s.regs.length+s.iregs.length+(s.wregs.ember||[]).length+(s.wregs.wilds||[]).length+'/30'],['Waystones',Object.values(s.ways||{}).reduce((a,b)=>a+b.length,0)],['Fish caught',s.stats.fish],['Enemies defeated',(s.stats.boar||0)+(s.stats.wolf||0)+(s.stats.yeti||0)],['Meals cooked',s.stats.cook],['Chests opened',s.stats.chest],['Items bought',s.stats.bought||0],['Items sold',s.stats.sold||0]];
+function renderChar(){const pt=Math.floor(s.play/60);const st=[['Health',Math.ceil(p.hp)+'/'+maxHp()],['Hunger',Math.ceil(p.hunger)+'/100'],['Energy',Math.ceil(p.energy)+'/'+maxEn()],['Attack',attackP()],['Defense',defense()],['Warmth',warmth()],['Gold',s.coins.toLocaleString()],['Days survived',dayNum()],['Play time',Math.floor(pt/60)+'h '+(pt%60)+'m'],['Island explored',s.expl+'%'],['Biomes found',s.regs.length+s.iregs.length+(s.wregs.ember||[]).length+(s.wregs.wilds||[]).length+(s.wregs.sky||[]).length+'/'+WORLD_ORDER.reduce((a,id)=>a+WORLDS[id].regn.length-1,0)],['Waystones',Object.values(s.ways||{}).reduce((a,b)=>a+b.length,0)],['Fish caught',s.stats.fish],['Enemies defeated',(s.stats.boar||0)+(s.stats.wolf||0)+(s.stats.yeti||0)],['Meals cooked',s.stats.cook],['Chests opened',s.stats.chest],['Items bought',s.stats.bought||0],['Items sold',s.stats.sold||0]];
  const allA=ARTS.concat('fheart');
  return '<div class="two"><div><div class="card" style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div class="prev" style="min-height:0;width:96px;height:110px;flex:none"><canvas id="chPrev" width="16" height="20" style="width:64px;height:80px;image-rendering:pixelated"></canvas></div><div><h3 style="font-size:22px">'+esc(s.name)+'</h3><p style="margin:2px 0 8px">Level '+s.lvl+' · '+s.xp+'/'+xpNeed(s.lvl)+' XP</p><button class="btn sm alt" id="chLook">Change appearance</button></div></div>'+
   '<div class="stt">'+st.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+'</div><div class="card" style="margin-top:12px"><h3>Artifacts · '+allA.filter(a=>s.arts.includes(a)).length+'/'+allA.length+'</h3><div class="arts">'+allA.map(a=>'<div class="'+(s.arts.includes(a)?'':'miss')+'" title="'+(s.arts.includes(a)?esc(ITEMS[a].n):'Undiscovered')+'"><img src="'+iconURL(a)+'" alt="'+(s.arts.includes(a)?esc(ITEMS[a].n):'Undiscovered artifact')+'"></div>').join('')+'</div>'+(iceUnlocked()?'<h3 style="margin-top:12px">Frozen Relics · '+s.relics.length+'/7</h3><div class="arts">'+[0,1,2,3,4,5,6].map(k2=>'<div class="'+(s.relics.includes(k2)?'':'miss')+'" title="'+IREGN[k2+1]+'"><img src="'+iconURL('relic')+'" alt="Relic of the '+IREGN[k2+1]+'"></div>').join('')+'</div>':'')+'</div></div>'+
@@ -2821,7 +2872,7 @@ function dlg({title,body,buttons,noEsc}){$('dTitle').textContent=title;$('dBody'
  (buttons||[{label:'OK',primary:1}]).forEach(bt=>{const e=document.createElement('button');e.className='btn'+(bt.primary?'':bt.danger?' coral':' alt');e.textContent=bt.label;e.disabled=!!bt.disabled;e.onclick=()=>{SFX.click();closeDlg();if(bt.fn)bt.fn()};b.appendChild(e)});
  $('dialog').hidden=false;actHeld=false;setTimeout(()=>{const f=b.querySelector('button:not(:disabled)');if(f)f.focus()},40)}
 function closeDlg(){$('dialog').hidden=true}
-const HELP='<div class="keys"><kbd>WASD / Arrows</kbd><span>Move · hold <b>Shift</b> to run</span><kbd>E / Space / Click</kbd><span>Interact, gather, attack, fish (hold to repeat)</span><kbd>I</kbd><span>Inventory · <b>G</b> Armor · <b>C</b> Crafting · <b>J</b> Quests · <b>M</b> Map · <b>O</b> Worlds · <b>K</b> Character</span><kbd>F</kbd><span>Eat your best food</span><kbd>X / R</kbd><span>Pick up or rotate a building you built</span><kbd>Esc</kbd><span>Pause, close menus, cancel building</span><kbd>Touch</kbd><span>Drag the left side to move. Act, Run, Eat, Take and Turn buttons appear on the right.</span></div><p style="margin-top:14px">Watch your <b>health</b>, <b>hunger</b> and <b>energy</b>. Cook raw food at a campfire. Rest by a fire or sleep in a shelter to recover. Boars get bolder at night, and rain drains energy unless you are near shelter. Follow the mission tracker to uncover the island\'s secret. Trade at the Trading Post near the wreck, smelt gold ore into coins at a Smelter, and forge armour. Finishing the island story awakens a portal to the Frozen Expanse, where you must also keep your body temperature up.</p>';
+const HELP='<div class="keys"><kbd>WASD / Arrows</kbd><span>Move · hold <b>Shift</b> to run</span><kbd>E / Space / Click</kbd><span>Interact, gather, attack, fish (hold to repeat)</span><kbd>I</kbd><span>Inventory · <b>G</b> Armor · <b>C</b> Crafting · <b>J</b> Quests · <b>M</b> Map · <b>O</b> Worlds · <b>K</b> Character</span><kbd>F</kbd><span>Eat your best food</span><kbd>X / R</kbd><span>Pick up or rotate a building you built</span><kbd>Esc</kbd><span>Pause, close menus, cancel building</span><kbd>Touch</kbd><span>Drag the left side to move. Act, Run, Eat, Take and Turn buttons appear on the right.</span></div><p style="margin-top:14px">Watch your <b>health</b>, <b>hunger</b> and <b>energy</b>. Cook raw food at a campfire. Rest by a fire or sleep in a shelter to recover. Boars get bolder at night, and rain drains energy unless you are near shelter. Follow the mission tracker to uncover the island\'s secret. Trade at the Trading Post near the wreck, smelt gold ore into coins at a Smelter, and forge armour. Finishing the island story awakens a portal to the Cryolune, where you must also keep your body temperature up.</p>';
 function showHelp(){dlg({title:'How to play',body:HELP})}
 function openCreate(edit){mode==='play'||($('menu').hidden=true);$('create').hidden=false;$('create').dataset.edit=edit?'1':'';$('crTitle').textContent=edit?'Change appearance':'Create your castaway';$('crGo').textContent=edit?'Save look':'Wash ashore';$('crName').value=edit?s.name:'';crApp=edit?Object.assign({},s.app):crApp;buildSwatches()}
 let crApp={skin:1,hair:0,style:0,shirt:0,pants:0};
@@ -2829,7 +2880,7 @@ function buildSwatches(){const O={skin:SKIN,hair:HAIR,shirt:SHIRT,pants:PANTS,st
 function drawPreview(){const c=$('crCv'),x=c.getContext('2d');const dir=[0,2,3,1][Math.floor(T/1.6)%4];x.clearRect(0,0,16,20);x.drawImage(charSprite(crApp,dir,Math.floor(T*6)%4),0,0)}
 $('crGo').onclick=()=>{auInit();const name=($('crName').value.trim()||'Castaway').slice(0,16);$('create').hidden=true;if($('create').dataset.edit){s.app=Object.assign({},crApp);s.name=name;saveGame();openPanel('char')}else startNew(name,Object.assign({},crApp))};
 $('crBack').onclick=()=>{$('create').hidden=true;if($('create').dataset.edit)openPanel('char');else $('menu').hidden=false};
-function refreshMenu(){const sv=readSave();{const un={island:1,ice:sv&&sv.q>=7,ember:sv&&sv.q>=7,wilds:sv&&(sv.iq>=6||(sv.wq&&sv.wq.ember>=5))};$('mWorlds').innerHTML=['island','ice','ember','wilds'].map(id=>'<span class="wchip'+(un[id]?'':' lock')+'"><i style="background:'+WORLDS[id].col+'"></i>'+(un[id]?esc(WORLDS[id].n):'Locked world')+'</span>').join('')}$('mContinue').disabled=!sv;$('mMeta').textContent=sv?(sv.name+' · Day '+(Math.floor(sv.time/1440)+1)+' · Level '+sv.lvl+(sv.wid==='ice'?' · Frozen Expanse':'')):'No saved island yet'}
+function refreshMenu(){const sv=readSave();{const un={island:1,ice:sv&&sv.q>=7,ember:sv&&sv.q>=7,wilds:sv&&(sv.iq>=6||(sv.wq&&sv.wq.ember>=5)),sky:sv&&sv.wq&&sv.wq.wilds>=QUESTS_W.wilds.length};$('mWorlds').innerHTML=['island','ice','ember','wilds','sky'].map(id=>'<span class="wchip'+(un[id]?'':' lock')+'"><i style="background:'+WORLDS[id].col+'"></i>'+(un[id]?esc(WORLDS[id].n):'Locked world')+'</span>').join('')}$('mContinue').disabled=!sv;$('mMeta').textContent=sv?(sv.name+' · Day '+(Math.floor(sv.time/1440)+1)+' · Level '+sv.lvl+(sv.wid==='ice'?' · Cryolune':'')):'No saved island yet'}
 function showHud(on){$('hud').hidden=!on;$('touch').hidden=!(on&&isTouch());document.body.classList.toggle('mobile',isTouch())}
 function beginPlay(){mode='play';ents=[];proj.length=0;parts=[];floats=[];populate(true);scanEnv();reveal();cam.x=p.x*16;cam.y=p.y*16;cam.x=-9999;$('menu').hidden=true;showHud(true);trackSig='';uiDirty();hud()}
 function startNew(name,app){if(!world||world.used||world.id!=='island'){world=gen(Math.floor(Math.random()*1e9));buildGround(world)}world.used=1;wcache={island:world};ensureWorld(world);world.explored=new Uint8Array(W*H);s=freshState(world,name,app);p=s.p;beginPlay();saveGame();
@@ -3122,7 +3173,10 @@ const MPURL=ACFG&&ACFG.databaseURL;
 const mp={on:!!(acct.on&&MPURL),db:null,rid:null,meta:null,active:false,leaving:false,others:{},unsub:[],conn:true,off:0,
  lastSend:0,lastBeat:0,lastSent:'',lastDiff:0,lastPos:0,lastChar:0,snapO:null,snapF:null,chat:[],muted:{},trades:{},tradeId:null,name:null,view:'create',mode:'mp',created:null,mgRid:null};
 let fbD=null;
-const MPW=['island','ice','ember','wilds'];
+const MPW=['island','ice','ember','wilds','sky'];
+// shared-world edits for each world of a server. The starting world keeps the original rooms/{id}/obj path, so existing builds stay.
+const mpWBase=wid=>'rooms/'+mp.rid+'/'+(!mp.meta||wid===mp.meta.world?'':'w/'+wid+'/');
+const wName=id=>(WORLDS[id]?WORLDS[id].n:id);
 const MP_STALE=120000;
 const mpNow=()=>Date.now()+mp.off;
 // ref(db) is the database root. Firebase rejects ref(db,'') because child() only accepts non-empty paths.
@@ -3145,7 +3199,7 @@ async function mpLib(){if(fbD&&mp.db)return;if(!acct.app)throw {code:'mp/load'};
  mp.db=fbD.getDatabase(acct.app,MPURL);
  fbD.onValue(RR('.info/serverTimeOffset'),sn=>{mp.off=sn.val()||0});
  fbD.onValue(RR('.info/connected'),sn=>{const was=mp.conn;mp.conn=!!sn.val();if(!mp.conn)mp.onlineReady=false;mpConnUI();if(mp.conn&&mp.active&&!was)mpOnlineSet()})}
-async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpIdentity()}
+async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpIdentity();await kingInit()}
 // Player names come from the Firestore account registry (usernames/{name} -> uid, profiles/{uid}.username),
 // which is unique and enforced by firestore.rules. Every name shown in multiplayer is looked up there by UID,
 // so a player can never appear under someone else's username, and stale realtime-database records can't block anyone.
@@ -3202,30 +3256,36 @@ async function mpEnter(rid,meta){
  if(mode==='play'&&!mp.active)saveGame(); // keep the single-player island safe first
  closeMP();showLoading('Joining '+meta.name,25);
  try{const base='rooms/'+rid+'/';
-  const [oS,fS,pS,ch]=await Promise.all([fbD.get(RR(base+'obj')),fbD.get(RR(base+'flr')),fbD.get(RR(base+'pos/'+acct.user.uid)),mpLoadChar()]);setLoad(60);
+  const pS=await step(fbD.get(RR(base+'pos/'+acct.user.uid)),'reading your last position');const ps0=pS.val();
+  const wid=ps0&&ps0.w&&MPW.includes(ps0.w)?ps0.w:meta.world;const wb=base+(wid===meta.world?'':'w/'+wid+'/');
+  const [oS,fS,ch]=await Promise.all([step(fbD.get(RR(wb+'obj')),'loading the shared world'),step(fbD.get(RR(wb+'flr')),'loading the shared world'),mpLoadChar()]);setLoad(60);
   mp.rid=rid;mp.meta=meta;mp.onlineReady=false;mp.others={};mp.chat=[];mp.trades={};mp.tradeId=null;mp.leaving=false;
   wcache={};const blank=freshState({seed:meta.seed,spawn:{x:0,y:0}},mp.name,mpStartApp());
   s=ch?migrate(ch):blank;for(const k in blank)if(s[k]===undefined)s[k]=blank[k];for(const k in blank.stats)if(s.stats[k]===undefined)s.stats[k]=blank.stats[k];
-  s.name=mp.name;s.seed=meta.seed;s.worlds={};s.pos={};s.spawns={};s.wid=meta.world;
+  s.name=mp.name;s.seed=meta.seed;s.worlds={};s.pos={};s.spawns={};s.wid=wid;
   mp.active=true;
-  world=getWorld(meta.world);world.used=1;
+  world=getWorld(wid);world.used=1;
   const ov=oS.val()||{},fv=fS.val()||{};
   for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
   mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
-  p=s.p;const ps=pS.val();const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
+  p=s.p;const ps=ps0&&(ps0.w||meta.world)===wid?ps0:null;const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
   mpSyncTime();beginPlay();setLoad(100);hideLoading();
-  mpSubscribe();await mpOnlineSet();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);
+  mpSubscribe();await mpOnlineSet();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(kingMe()){banner('Royal arrival','Welcome, Your Majesty','Everyone on '+meta.name+' has been told of your arrival.');mpSys('You entered as the King of Lost Island.')}
   if(meta.kind!=='everyone'&&meta.owner===acct.user.uid&&!mp.welcomed){mp.welcomed=1;toast('Share code '+meta.code+' so friends can join.','good')}
  }catch(e){console.error(e);mp.active=false;mp.rid=null;hideLoading();mpCleanup();if(mode!=='play'){$('menu').hidden=false;refreshMenu()}dlg({title:'Couldn\'t join',body:'<p>'+esc(mpErr(e))+'</p>',buttons:[{label:'OK',primary:1}]})}}
+function mpSubWorld(wid){mpUnsubWorld();const base=mpWBase(wid),L=(fn,...a)=>mp.wunsub.push(fn(...a,er=>console.warn('mp world listen',er)));
+ const only=f=>sn=>{if(mp.active&&world.id===wid)f(sn)};
+ L(fbD.onChildAdded,RR(base+'obj'),only(sn=>mpApplyObj(sn.key,sn.val())));
+ L(fbD.onChildChanged,RR(base+'obj'),only(sn=>mpApplyObj(sn.key,sn.val())));
+ L(fbD.onChildAdded,RR(base+'flr'),only(sn=>mpApplyFlr(sn.key,sn.val())));
+ L(fbD.onChildChanged,RR(base+'flr'),only(sn=>mpApplyFlr(sn.key,sn.val())))}
+function mpUnsubWorld(){for(const u of mp.wunsub||[]){try{u()}catch(e){}}mp.wunsub=[]}
 function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,...a)=>mp.unsub.push(fn(...a,er=>console.warn('mp listen',er)));
  L(fbD.onChildAdded,RR(base+'online'),sn=>mpOther(sn.key,sn.val()));
  L(fbD.onChildChanged,RR(base+'online'),sn=>mpOther(sn.key,sn.val()));
  L(fbD.onChildRemoved,RR(base+'online'),sn=>{const o=mp.others[sn.key];if(o&&sn.key!==uid)mpSys(o.n+' left the server.');delete mp.others[sn.key];mpCountUI()});
- L(fbD.onChildAdded,RR(base+'obj'),sn=>mpApplyObj(sn.key,sn.val()));
- L(fbD.onChildChanged,RR(base+'obj'),sn=>mpApplyObj(sn.key,sn.val()));
- L(fbD.onChildAdded,RR(base+'flr'),sn=>mpApplyFlr(sn.key,sn.val()));
- L(fbD.onChildChanged,RR(base+'flr'),sn=>mpApplyFlr(sn.key,sn.val()));
+ mpSubWorld(world.id);
  L(fbD.onChildAdded,fbD.query(RR(base+'chat'),fbD.limitToLast(30)),sn=>mpChatIn(sn.val()));
  L(fbD.onValue,RR(base+'meta'),sn=>{const m=sn.val();if(!mp.active)return;if(!m){mpKicked('This server was deleted by its owner.');return}
   const oldOwner=mp.meta.owner;mp.meta=m;mpBarUI();if(m.status!=='open'&&m.owner!==uid){mpKicked('The owner closed this server. Your character and the world are saved.');return}
@@ -3234,7 +3294,7 @@ function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,..
  L(fbD.onValue,RR(base+'bans/'+uid),sn=>{if(mp.active&&sn.exists())mpKicked('You were banned from this server by its owner.')});
  L(fbD.onChildAdded,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()));
  L(fbD.onChildChanged,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()))}
-const mpPresence=()=>({n:mp.name,x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
+const mpPresence=()=>({n:mp.name,w:world.id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
 async function mpOnlineSet(){if(!mp.active)return;mp.onlineReady=false;const r=RR('rooms/'+mp.rid+'/online/'+acct.user.uid);
  try{await fbD.onDisconnect(r).remove();await fbD.set(r,mpPresence());mp.lastBeat=Date.now();mp.onlineReady=true}catch(e){console.warn('presence',e)}}
 
@@ -3247,45 +3307,46 @@ function mpDiff(cx,cy,r){if(!mp.active||!mp.snapO||!mp.conn)return;const up={};l
  for(let y=Math.max(0,Math.floor(cy)-r);y<=Math.min(H-1,Math.floor(cy)+r);y++)for(let x=Math.max(0,Math.floor(cx)-r);x<=Math.min(W-1,Math.floor(cx)+r);x++){const i=I(x,y);
   const str=mpStr(world.objs[i]);if(str!==mp.snapO[i]){mp.snapO[i]=str;if(str.length<=1000){up['obj/'+i]=str||'0';n++}}
   const f=world.floors[i]?1:0;if(f!==mp.snapF[i]){mp.snapF[i]=f;up['flr/'+i]=f;n++}}
- if(n)fbD.update(RR('rooms/'+mp.rid),up).catch(e=>{console.warn('world sync',e);toast('A change could not be shared with the server.','bad')})}
+ if(n)fbD.update(RR(mpWBase(world.id).replace(/\/$/,'')),up).catch(e=>{console.warn('world sync',e);toast('A change could not be shared with the server.','bad')})}
 // first player to open a chest gets the loot: claim it atomically on the server before opening locally
 const CLAIM={chest:1,gchest:1,bchest:1,ichest:1,cchest:1,relic:1,buried:1};
 function mpNeedsClaim(o){if(!o||!CLAIM[o.t])return false;if(o.t==='relic')return true;if(o.t==='buried')return (o.hp??3)-(bestTier('pick')?2:1)<=0;if(o.open)return false;if(o.t==='cchest'&&!s.flags.levers)return false;return true}
 async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried';
- const res=await fbD.runTransaction(RR('rooms/'+mp.rid+'/obj/'+i),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
+ const res=await fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+i),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
   return remove?'0':mpStr(Object.assign({},o,{open:1}))},{applyLocally:false});
  return res.committed}
 
 // ---------- remote players ----------
 function mpOther(uid,v){if(!v||uid===acct.user.uid)return;let o=mp.others[uid];const isNew=!o;
- if(!o)o=mp.others[uid]={x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
+ if(!o)o=mp.others[uid]={uid,x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
+ const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;if(ow&&ow!==nw){o.x=v.x;o.y=v.y;if(isLiveOnline(v))vnameGet(uid).then(n=>{mpSys((isKing(uid)?'The King, ':'')+(n||'A player')+' traveled to '+wName(nw)+'.');if(isKing(uid)&&nw===world.id)banner('Royal arrival','The King has arrived in '+wName(nw),'')})}
  o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
  if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
  if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
- vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v))mpSys((q?q.n:n||'A player')+' joined the server.');if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
-function mpList(list,x0,x1,y0,y1){if(!mp.active||mode!=='play')return;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o))continue;if(o.x>x0-2&&o.x<x1+2&&o.y>y0-2&&o.y<y1+3)list.push([o.y,3,o])}}
+ vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v)){const nm=q?q.n:n||'A player';if(isKing(uid)){mpSys('The King of Lost Island, '+nm+', has entered the server!');banner('Royal arrival','The King has arrived',nm+' rules over all five worlds of Lost Island.');SFX.lvl()}else mpSys(nm+' joined the server.')}if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
+function mpList(list,x0,x1,y0,y1){if(!mp.active||mode!=='play')return;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o)||o.w!==world.id)continue;if(o.x>x0-2&&o.x<x1+2&&o.y>y0-2&&o.y<y1+3)list.push([o.y,3,o])}}
 function mpDrawOther(c,o){const moving=Math.hypot(o.tx-o.x,o.ty-o.y)>.02||o.m;const sp=charSprite(o.app,o.d,moving?Math.floor(o.anim)%4:0,o.arm),x=Math.round(o.x*16),y=Math.round(o.y*16);
  EL(c,x,y,5,2,'rgba(0,0,0,.25)');c.drawImage(sp,x-sp.width/2,y-sp.height+1);nameTag(c,x,y-27,o.n)}
-function mpTick(dt){if(!mp.active||mp.leaving)return;const now=Date.now();mpSyncTime();
+function mpTick(dt){if(!mp.active||mp.leaving||mp.traveling)return;const now=Date.now();mpSyncTime();
  for(const u in mp.others){const o=mp.others[u];const dx=o.tx-o.x,dy=o.ty-o.y,d=Math.hypot(dx,dy);if(d>6){o.x=o.tx;o.y=o.ty}else{const k=Math.min(1,dt*12);o.x+=dx*k;o.y+=dy*k}if(d>.02||o.m)o.anim+=dt*8}
  const moving=Math.hypot(p.x-(mp.px??p.x),p.y-(mp.py??p.y))>1e-4;mp.px=p.x;mp.py=p.y;if(!mp.conn)return;
  const sig=p.x.toFixed(2)+','+p.y.toFixed(2)+','+p.dir;
  if(mp.onlineReady&&((sig!==mp.lastSent&&now-mp.lastSend>110)||now-mp.lastBeat>20000)){mp.lastSent=sig;mp.lastSend=now;mp.lastBeat=now;
   fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:moving?1:0,h:(Math.max(0,Math.round(p.hp))||0),t:TSV()}).catch(e=>console.warn('move',e))}
  if(now-mp.lastDiff>700){mp.lastDiff=now;mpDiff(p.x,p.y,7)}
- if(now-mp.lastPos>15000){mp.lastPos=now;fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{})}
+ if(now-mp.lastPos>15000){mp.lastPos=now;fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),w:world.id}).catch(()=>{})}
  if(now-mp.lastChar>60000)mpSaveChar(true);
  if(Math.floor(now/1000)!==mp.lastCountSec){mp.lastCountSec=Math.floor(now/1000);mpCountUI()}}
 // everyone on a server shares one clock: game time comes from the server's creation time
 function mpSyncTime(){if(!mp.meta)return;const t=420+Math.max(0,(mpNow()-(mp.meta.created||mpNow()))/1000*3);s.time=t;s.day=dayNum()}
 
 // ---------- leaving ----------
-function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
+function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mpUnsubWorld();mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
  ['mpPlayers','mpTrade'].forEach(id=>$(id).hidden=true)}
 const _tmMP=toMenu;
-async function mpLeave(msg){if(!mp.active)return;mp.leaving=true;const rid=mp.rid,uid=acct.user.uid;
+async function mpLeave(msg){if(!mp.active)return;mp.leaving=true;if(mp.traveling){hideLoading();frozen=false;mp.traveling=false}const rid=mp.rid,uid=acct.user.uid;
  mpSaveChar(true);
- try{if(mp.conn){await Promise.race([Promise.all([msg?Promise.resolve():fbD.set(RR('rooms/'+rid+'/pos/'+uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)}).catch(()=>{}),fbD.remove(RR('rooms/'+rid+'/online/'+uid)).catch(()=>{}),fbD.onDisconnect(RR('rooms/'+rid+'/online/'+uid)).cancel().catch(()=>{})]),new Promise(r=>setTimeout(r,2500))])}}catch(e){}
+ try{if(mp.conn){await Promise.race([Promise.all([msg?Promise.resolve():fbD.set(RR('rooms/'+rid+'/pos/'+uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),w:world.id}).catch(()=>{}),fbD.remove(RR('rooms/'+rid+'/online/'+uid)).catch(()=>{}),fbD.onDisconnect(RR('rooms/'+rid+'/online/'+uid)).cancel().catch(()=>{})]),new Promise(r=>setTimeout(r,2500))])}}catch(e){}
  mpCleanup();_tmMP();spOpen(false);mp.active=false;mp.rid=null;mp.meta=null;wcache={};mp.leaving=false;
  if(msg)dlg({title:'Left the server',body:'<p>'+esc(msg)+'</p>',buttons:[{label:'OK',primary:1}]})}
 function mpKicked(msg){if(!mp.active||mp.leaving)return;mpLeave(msg)}
@@ -3299,18 +3360,43 @@ $('psMenu').onclick=()=>toMenu();
 {const _pu=pickUp;pickUp=function(){_pu();if(mp.active)mpDiff(p.x,p.y,4)};$('tX').onclick=()=>pickUp()}
 {const _ia=interact;interact=function(t){if(!mp.active||!mpNeedsClaim(t.o))return _ia(t);
   p.cd=.6;mpClaim(t).then(ok=>{if(!mp.active)return;if(ok){world.objs[t.i]=t.o;_ia(t);mpDiff(t.x,t.y,1)}else toast('Another player got there first.','bad')}).catch(e=>{console.warn(e);toast('Couldn\'t reach the server. Try again.','bad')})}}
-{const _tr=travel;travel=function(id){if(mp.active){toast('Portal travel is off on multiplayer servers. Each server is one shared world.');return}return _tr(id)}}
+{const _tr=travel;travel=function(id){if(mp.active){mpTravel(id);return}return _tr(id)}}
+async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]||!MPW.includes(id))return;if(id===world.id){closePanel();return}
+ mp.traveling=true;closePanel();exitBuild();fishing=null;SFX.portal();frozen=true;showLoading('Traveling to '+wName(id),15);
+ const prev={world,wid:s.wid,x:p.x,y:p.y,snapO:mp.snapO,snapF:mp.snapF};let swapped=false;
+ try{mpDiff(p.x,p.y,7);
+  const base=mpWBase(id);
+  const [oS,fS]=await Promise.all([step(fbD.get(RR(base+'obj')),'loading '+wName(id)),step(fbD.get(RR(base+'flr')),'loading '+wName(id))]);setLoad(60);
+  if(!mp.active)throw {message:'You left the server.'};
+  delete wcache[id];const nw=getWorld(id);nw.used=1;
+  const ov=oS.val()||{},fv=fS.val()||{};swapped=true;world=nw;s.wid=id;mpUnsubWorld();
+  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
+  mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
+  const pt=world.poi.portal;p.x=pt?pt[0]+.5:world.spawn.x;p.y=pt?pt[1]+1.8:world.spawn.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
+  ents=[];parts=[];floats=[];proj.length=0;s.weather={k:'clear',until:s.time+240};rainI=0;populate(true);scanEnv();reveal();cam.x=-9999;trackSig='';
+  mpSubWorld(id);
+  await step(fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),t:TSV()}),'announcing your arrival');
+  fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),w:id}).catch(()=>{});
+  mp.lastSent='';mp.px=p.x;mp.py=p.y;setLoad(100);hideLoading();frozen=false;mpBarUI();mpCountUI();
+  banner('World travel',wName(id)+(WORLDS[id].sub?' · '+WORLDS[id].sub:''),WORLDS[id].d);mpSys('You traveled to '+wName(id)+'.');mpSaveChar(false)}
+ catch(e){console.error(e);
+  if(swapped){world=prev.world;s.wid=prev.wid;mp.snapO=prev.snapO;mp.snapF=prev.snapF;try{mpSubWorld(prev.world.id)}catch(e2){}
+   fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:prev.world.id,x:+prev.x.toFixed(2),y:+prev.y.toFixed(2),t:TSV()}).catch(()=>{});
+   ents=[];parts=[];floats=[];proj.length=0;populate(true);scanEnv();cam.x=-9999}
+  p.x=prev.x;p.y=prev.y;hideLoading();frozen=false;
+  dlg({title:'Travel failed',body:'<p>'+esc(mpErr(e))+'</p><p>You are still in '+esc(wName(world.id))+'.</p>',buttons:[{label:'OK',primary:1}]})}
+ mp.traveling=false}
 {const _ts=trySleep;trySleep=function(t){if(mp.active){toast('Time is shared on this server, so you can\'t sleep through the night. Rest a moment instead.');p.energy=Math.min(100,p.energy+25);return}return _ts(t)}}
 {const _up=update;update=function(dt){_up(dt);if(mp.active&&mode==='play')mpTick(dt)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&mp.active)mpSaveChar(true)});
-addEventListener('beforeunload',()=>{if(mp.active){mpSaveChar(false);try{fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2)})}catch(e){}}});
+addEventListener('beforeunload',()=>{if(mp.active){mpSaveChar(false);try{fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),w:world.id})}catch(e){}}});
 
 {const _ps=$('psSave').onclick;$('psSave').onclick=e=>{if(mp.active){mpSaveChar(true);$('pause').hidden=true;toast('Character saved. The shared world saves automatically.','good');return}return _ps(e)}}
 // ---------- chat ----------
 function mpSys(t){mpLogAdd({sys:1,m:t,t:Date.now()})}
 function mpChatIn(v){if(!v||typeof v.m!=='string')return;mp.chatQ=(mp.chatQ||Promise.resolve()).then(()=>vnameGet(v.u)).then(n=>{if(!mp.active||mp.muted[v.u])return;mpLogAdd({n:n||((v.n||'Player')+'?'),m:v.m,t:v.t,u:v.u})})}
 function mpLogAdd(e){mp.chat.push(e);if(mp.chat.length>60)mp.chat.shift();const L=$('mpLog');const d=document.createElement('div');d.className='cm'+(e.sys?' sys':'');
- if(e.sys)d.textContent=e.m;else{const b=document.createElement('b');b.textContent=e.n+': ';d.append(b,document.createTextNode(e.m))}
+ if(e.sys)d.textContent=e.m;else{const b=document.createElement('b');b.textContent=(isKing(e.u)?'KING ':'')+e.n+': ';if(isKing(e.u))d.classList.add('king');d.append(b,document.createTextNode(e.m))}
  L.append(d);while(L.children.length>8)L.firstChild.remove();setTimeout(()=>d.classList.add('fade'),9000)}
 function mpChatOpen(){if(!mp.active)return;$('mpChatForm').hidden=false;$('mpLog').classList.add('open');keys={};setTimeout(()=>$('mpChatIn').focus(),20)}
 function mpChatClose(){$('mpChatForm').hidden=true;$('mpLog').classList.remove('open');$('mpChatIn').blur()}
@@ -3326,11 +3412,12 @@ addEventListener('keydown',e=>{if(!mp.active||mode!=='play'||e.target.tagName===
 
 // ---------- in-game HUD ----------
 function mpHudShow(on){$('mpHud').hidden=!on;if(on){mpBarUI();mpCountUI();mpConnUI()}else{$('mpLog').innerHTML='';mpChatClose()}}
-function mpBarUI(){if(!mp.meta)return;$('mpSrv').textContent=mp.meta.name;$('mpCode').textContent=mp.meta.kind==='everyone'?'Public':mp.meta.code;$('mpCode').title=mp.meta.kind==='everyone'?'Public world':'Copy invitation code'}
-function mpOnlineList(){const out=[{uid:acct.user.uid,n:mp.name,me:1}];for(const u in mp.others)if(isLiveOnline(mp.others[u]))out.push({uid:u,n:mp.others[u].n});return out}
+function mpBarUI(){if(!mp.meta)return;$('mpSrv').textContent=mp.meta.name;$('mpWorld').textContent=wName(world.id);$('mpWorld').style.setProperty('--wc',WCOL(world.id));$('mpCode').textContent=mp.meta.kind==='everyone'?'Public':mp.meta.code;$('mpCode').title=mp.meta.kind==='everyone'?'Public world':'Copy invitation code'}
+function mpOnlineList(){const out=[{uid:acct.user.uid,n:mp.name,me:1,w:world.id}];for(const u in mp.others)if(isLiveOnline(mp.others[u]))out.push({uid:u,n:mp.others[u].n,w:mp.others[u].w});return out}
 function mpCountUI(){if(!mp.active)return;$('mpCount').textContent=mpOnlineList().length}
 function mpConnUI(){if(!mp.active)return;$('mpConn').hidden=mp.conn;$('mpDot').classList.toggle('bad',!mp.conn)}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied '+t,'good')}catch(e){dlg({title:'Invitation code',body:'<p class="bigcode"><span>'+esc(t)+'</span></p><p>Copy this code and send it to your friends.</p>',buttons:[{label:'OK',primary:1}]})}}
+$('mpWorld').onclick=()=>{if(mp.active&&!mp.traveling)openPanel('worlds')};
 $('mpCode').onclick=()=>{if(mp.meta&&mp.meta.kind!=='everyone')copyText(mp.meta.code)};
 $('mpCopy2').onclick=()=>{if(mp.meta)copyText(mp.meta.code)};
 $('mpPlayersBtn').onclick=()=>{mpPlayersUI();$('mpPlayers').hidden=false};
@@ -3340,7 +3427,7 @@ $('mpManage').onclick=()=>{$('mpPlayers').hidden=true;openMP('manage',mp.rid)};
 function mpPlayersUI(){const m=mp.meta,me=acct.user.uid,own=m.owner===me&&m.kind!=='everyone';
  $('mpPT').textContent=m.name;$('mpPInfo').textContent=(m.kind==='everyone'?'Public world':'Owner: '+vname(m.owner,m.ownerName))+' · '+mpOnlineList().length+' of '+m.max+' online'+(m.kind==='everyone'?'':' · Code '+m.code);
  $('mpManage').hidden=!own;$('mpCopy2').hidden=m.kind==='everyone';
- $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow"><div class="si"><b>'+esc(u.n)+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>Online now</small></div>'+
+ $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow'+(isKing(u.uid)?' kingrow':'')+'"><div class="si"><b>'+esc(u.n)+(isKing(u.uid)?' <span class="pill king">KING</span>'+(king.protect?' <span class="pill on">Protected</span>':''):'')+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>In '+esc(wName(u.w))+(u.w===world.id&&!u.me?' · near you':'')+'</small></div>'+
   (u.me?'':'<button class="btn sm" data-trade="'+u.uid+'">Trade</button><button class="btn alt sm" data-mute="'+u.uid+'">'+(mp.muted[u.uid]?'Unmute':'Mute')+'</button>'+(own?'<button class="btn alt sm" data-kick="'+u.uid+'">Remove</button><button class="btn coral sm" data-ban="'+u.uid+'">Ban</button>':''))+'</div>').join('')}
 $('mpPList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.trade){$('mpPlayers').hidden=true;mpTradeStart(b.dataset.trade)}
@@ -3426,7 +3513,7 @@ async function mpManageUI(rid){mp.mgRid=rid;mpBusy('Loading server settings…')
   mpShowV('manage');$('mgCode').textContent=m.code;$('mgName').value=m.name;$('mgMax').value=m.max;$('mgPub').checked=!!m.pub;
   $('mgClose').textContent=m.status==='open'?'Save and close server':'Server is closed (join to reopen)';$('mgClose').disabled=m.status!=='open';
   const uid=acct.user.uid;
-  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
+  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(isKing(u)?' <span class="pill king">KING</span>':'')+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
   $('mgBans').innerHTML=Object.keys(bv).map(u=>'<div class="srow"><div class="si"><b>'+esc(VN[u]||(mp.mgMembers[u]&&mp.mgMembers[u].n)||'Banned player')+'</b><small>'+esc(u)+'</small></div><button class="btn alt sm" data-unban="'+u+'">Unban</button></div>').join('')||'<div class="empty">Nobody is banned.</div>'}
  catch(e){mpFail('mine',e)}}
 async function mpManageSave(){const rid=mp.mgRid,m=mp.mgMeta,name=$('mgName').value.trim().slice(0,32),max=+$('mgMax').value,pub=$('mgPub').checked;
@@ -3481,7 +3568,48 @@ function drawEvArt(){const c=$('evArt').getContext('2d');c.fillStyle='#2cc1d6';c
  const sv=readSave(),a=(sv&&sv.app)||DEF_APP;for(let k=0;k<4;k++){try{const sp=charSprite({...a,shirt:(a.shirt+k*2)%6,hair:(a.hair+k)%6,skin:(a.skin+k)%4},k%4,0,{});c.drawImage(sp,40+k*22,26+(k%2)*6)}catch(e){}}}
 {const _rm=refreshMenu;refreshMenu=function(){_rm();try{drawModeIcons()}catch(e){}if(!$('mSP').hidden&&mode==='menu'){}const sv=readSave();$('mSPsub').textContent=sv?'Continue your island: day '+(Math.floor((sv.time||0)/1440)+1)+', level '+(sv.lvl||1):'Start your own island adventure'}}
 try{drawModeIcons();refreshMenu()}catch(e){}
-window.__LImp=mp;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,get fbD(){return fbD}};
+// ================= THE KING OF LOST ISLAND =================
+// Who the King is comes ONLY from the Realtime Database value config/king (a Firebase Auth UID). No player can write it:
+// the security rules make config read-only for everyone, so it can only be set by the project owner in the Firebase console.
+// The protection switch lives at king/protect, and the rules let only that UID change it.
+const king={uid:null,protect:false,loaded:false,forUid:null,unsub:null,unsubUid:null,ready:false};
+const isKing=uid=>!!(uid&&king.uid&&uid===king.uid);
+const kingMe=()=>!!(acct.user&&isKing(acct.user.uid));
+const kingSafe=()=>kingMe()&&king.protect===true;
+async function kingInit(){if(king.loaded||!acct.user||!acct.on||!MPURL)return;king.loaded=true;
+ try{await mpLib();const c=await fbD.get(RR('config/king'));king.uid=c.exists()&&typeof c.val()==='string'?c.val():null;
+  if(king.unsubUid)king.unsubUid();king.unsubUid=fbD.onValue(RR('config/king'),sn=>{king.uid=sn.exists()&&typeof sn.val()==='string'?sn.val():null;kingUI();if(mp.active&&!$('mpPlayers').hidden)mpPlayersUI()},e=>console.warn('config/king',e));
+  if(king.unsub)king.unsub();king.ready=false;
+  king.unsub=fbD.onValue(RR('king/protect'),sn=>{const was=king.protect;king.protect=sn.val()===true;if(king.ready&&was!==king.protect)kingProtectChanged();king.ready=true;kingUI()},e=>console.warn('king/protect',e));
+  kingUI()}catch(e){console.warn('king init',e);king.loaded=false}}
+setInterval(()=>{const u=acct.user?acct.user.uid:null;if(u!==king.forUid){king.forUid=u;king.loaded=false;king.uid=null;king.protect=false;if(king.unsub){try{king.unsub()}catch(e){}king.unsub=null}if(king.unsubUid){try{king.unsubUid()}catch(e){}king.unsubUid=null}if(u)kingInit();kingUI()}},800);
+function kingUI(){const show=mode==='play'&&kingMe();$('kingHud').hidden=!show;if(!show)return;$('kingState').textContent=king.protect?'ON':'OFF';$('kingHud').classList.toggle('on',king.protect)}
+setInterval(kingUI,600);
+function kingProtectChanged(){const on=king.protect;
+ if(kingMe()){banner('Royal decree','KING PROTECTION: '+(on?'ON':'OFF'),on?'No creature or hazard can harm you.':'You can be hurt again like everyone else.');toast('KING PROTECTION: '+(on?'ON':'OFF'),on?'good':'');SFX.lvl()}
+ else if(mp.active&&king.uid&&(mp.others[king.uid]))mpSys('The King\'s protection is now '+(on?'ON':'OFF')+'.')}
+async function kingToggle(){if(!kingMe())return;$('kingBtn').disabled=true;
+ try{await fbD.set(RR('king/protect'),!king.protect)}catch(e){toast(mpErr(Object.assign(e,{step:'changing King protection'})),'bad')}
+ $('kingBtn').disabled=false}
+$('kingBtn').onclick=kingToggle;
+// protection: while ON, the King's health never goes down (creatures, bosses, cold, heat, hunger) and the King can't die.
+{const _h=hurtPlayer;hurtPlayer=function(d,e){if(kingSafe()){if(p.inv<=0){floatText(p.x*16,(p.y-1.4)*16,'Protected','#ffd34a');p.inv=.6}return}return _h(d,e)}}
+{const _d=die;die=function(){if(kingSafe()){p.hp=Math.max(1,p.hp);return}return _d()}}
+{const _up=update;update=function(dt){const hp0=p?p.hp:0;_up(dt);if(p&&kingSafe()&&p.hp<hp0)p.hp=hp0}}
+// royal look: aura, crown, KING title and the golden shield
+function kingAura(c,x,y){const t=T;c.save();const g=c.createRadialGradient(x,y-8,2,x,y-8,20);g.addColorStop(0,'rgba(255,214,80,.28)');g.addColorStop(1,'rgba(255,214,80,0)');c.fillStyle=g;c.fillRect(x-22,y-30,44,44);
+ for(let k=0;k<8;k++){const a=t*1.6+k*Math.PI/4,r=9+Math.sin(t*3+k)*1.5;c.fillStyle=k%2?'#ffe9a0':'#ffc93a';c.fillRect(Math.round(x+Math.cos(a)*r)-1,Math.round(y-2+Math.sin(a)*r*.45)-1,2,2)}c.restore()}
+function kingCrown(c,x,y){const P=[[0,4,10,2,'#c98a12'],[0,2,10,2,'#ffcf3a'],[0,0,2,2,'#ffcf3a'],[4,-1,2,3,'#ffcf3a'],[8,0,2,2,'#ffcf3a'],[4,3,2,1,'#e0303a'],[1,3,1,1,'#3a8ae0'],[8,3,1,1,'#3a8ae0'],[1,0,1,1,'#fff6c8'],[5,-1,1,1,'#fff6c8'],[9,0,1,1,'#fff6c8']];
+ for(const [a,b,w2,h2,col] of P){c.fillStyle=col;c.fillRect(x-5+a,y+b,w2,h2)}}
+function kingTitle(c,x,y){c.save();c.font='700 5px Nunito, sans-serif';c.textAlign='center';c.textBaseline='middle';const w2=c.measureText('KING').width+8;
+ c.fillStyle='#5a3a06';c.fillRect(x-w2/2-1,y-4,w2+2,8);c.fillStyle='#ffcf3a';c.fillRect(x-w2/2,y-3,w2,6);c.fillStyle='#4a2a00';c.fillText('KING',x,y+.4);c.restore()}
+function kingShield(c,x,y){c.save();const pulse=.55+Math.sin(T*4)*.15;c.globalAlpha=pulse;c.strokeStyle='#ffd34a';c.lineWidth=1.2;c.beginPath();c.ellipse(x,y-10,11,15,0,0,Math.PI*2);c.stroke();
+ c.globalAlpha=.12;c.fillStyle='#ffe58a';c.fill();c.globalAlpha=pulse*.8;c.fillStyle='#fff6c8';const a=T*2;c.fillRect(Math.round(x+Math.cos(a)*11),Math.round(y-10+Math.sin(a)*15),2,2);c.restore()}
+function kingDecor(c,x,y,named,protect){kingCrown(c,x,y-22);kingTitle(c,x,named?y-37:y-31);if(protect)kingShield(c,x,y)}
+{const _dp=drawPlayer;drawPlayer=function(c){const me=kingMe(),x=Math.round(p.x*16),y=Math.round(p.y*16);if(me)kingAura(c,x,y);_dp(c);if(me)kingDecor(c,x,y,settings.showName!==false&&!!(acct.profile&&acct.profile.username),king.protect)}}
+{const _do=mpDrawOther;mpDrawOther=function(c,o){const k=isKing(o.uid),x=Math.round(o.x*16),y=Math.round(o.y*16);if(k)kingAura(c,x,y);_do(c,o);if(k)kingDecor(c,x,y,true,king.protect)}}
+{const _rp=renderProfile;renderProfile=function(){_rp();if(kingMe())$('pName').insertAdjacentHTML('beforeend',' <span class="pill king">KING</span>')}}
+window.__LImp=mp;window.__LIking=king;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,hurt:d=>hurtPlayer(d),get fbD(){return fbD}};
 }
 </script>
 </body>

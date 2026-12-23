@@ -61,7 +61,7 @@
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
         },
         "world": {
-          ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds)$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
         },
         "max": {
           ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 20"
@@ -100,7 +100,7 @@
             ".validate": "newData.isString() && newData.val().length <= 16"
           },
           "world": {
-            ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds)$/) && (!data.exists() || newData.val() == data.val())"
+            ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/) && (!data.exists() || newData.val() == data.val())"
           },
           "seed": {
             ".validate": "newData.isNumber() && (!data.exists() || newData.val() == data.val())"
@@ -181,6 +181,9 @@
             },
             "$other": {
               ".validate": false
+            },
+            "w": {
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
             }
           }
         },
@@ -197,6 +200,9 @@
             },
             "$other": {
               ".validate": false
+            },
+            "w": {
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
             }
           }
         },
@@ -301,7 +307,42 @@
         },
         "$other": {
           ".validate": false
+        },
+        "w": {
+          "$wid": {
+            ".validate": "$wid.matches(/^(island|ice|ember|wilds|sky)$/)",
+            "obj": {
+              ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
+              "$i": {
+                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
+                ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 1000"
+              }
+            },
+            "flr": {
+              ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
+              "$i": {
+                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
+                ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
+      }
+    },
+    "config": {
+      ".read": "auth != null"
+    },
+    "king": {
+      ".read": "auth != null",
+      "protect": {
+        ".write": "auth != null && root.child('config/king').val() == auth.uid",
+        ".validate": "newData.isBoolean()"
+      },
+      "$other": {
+        ".validate": false
       }
     }
   }

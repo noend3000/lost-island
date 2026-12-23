@@ -1,6 +1,6 @@
 # Lost Island
 
-A 2D pixel-art survival adventure game that runs in the browser. You wash ashore on a mysterious island. Survive, craft, build a home, and explore four worlds with 30 biomes: Lost Island, the Frozen Expanse, the Ember Isles and the Enchanted Wilds.
+A 2D pixel-art survival adventure game that runs in the browser. You wash ashore on a mysterious island. Survive, craft, build a home, and explore five worlds with 34 biomes: Verdara (Tropical Island), Cryolune (Ice Kingdom), Ignivar (Fire Kingdom), Faevelia (Fairy Kingdom) and Aetherion (Sky Kingdom). In single player, Aetherion opens after the Faevelia story.
 
 The home screen has three modes:
 
@@ -109,7 +109,8 @@ With the CLI instead: `firebase deploy --only database,firestore:rules`.
 
 ### How it works
 
-- **Servers**: each server has a fixed world seed, so every player generates the same island. Only changes (chopped trees, mined rocks, buildings, floors, chests, storage) are stored and shared, under `rooms/{id}/obj` and `rooms/{id}/flr`.
+- **Servers**: each server has a fixed world seed, so every player generates the same worlds. Only changes (chopped trees, mined rocks, buildings, floors, chests, storage) are stored and shared. The server's starting world uses `rooms/{id}/obj` and `rooms/{id}/flr`; the other worlds use `rooms/{id}/w/{world}/obj` and `.../flr`.
+- **World travel**: on a server all five worlds are open. Use a portal or the world button on the multiplayer bar. Everyone who travels to the same world on the same server meets in the same shared world. Your character (bag, gear, health, level, look) travels with you. The players list shows which world each player is in. If travel fails, you stay where you were. When you rejoin, you return to the world you were last in.
 - **Chests** are claimed with a server transaction, so only the first player to open a chest gets its loot.
 - **Time** comes from the server, so everyone shares the same day and night. Sleeping through the night is turned off on servers.
 - **Your character**: multiplayer uses a separate character per account (inventory, gear, level) that travels with you between servers. It's saved in the browser and in Firestore `mpchars/{uid}`. Your single-player island is never changed by multiplayer.
@@ -125,10 +126,31 @@ With the CLI instead: `firebase deploy --only database,firestore:rules`.
 - **Your own data:** players can only write their own position, messages and trade offers.
 - **Names:** usernames are unique, enforced by Firestore (`usernames/{name}` belongs to exactly one account, and `profiles/{uid}.username` can never change). Every name shown in multiplayer, on characters, in chat, in trades, player lists and server owners, is looked up from that registry by the player's account ID. A modified client can't appear under someone else's name. The older `unames` and `names` records in the Realtime Database are no longer used and are left untouched.
 - **Chat:** messages are limited to 200 characters, with a short cooldown between messages.
+- **The King:** `config/king` can't be written by anyone from the game. `king/protect` can only be changed by that UID.
+- **Worlds:** world data is only accepted for the five real worlds.
 - **Size and format:** world edits, trades and positions are size- and format-checked.
 
 **Limits to be aware of.** There are no Cloud Functions on the free plan, so the game logic runs in the players' browsers. The rules stop players from changing other players' data or settings. They can't stop someone with a modified browser from giving their own character items, or from editing world objects on a server they belong to. Trades are honoured by both players' games. Server capacity is checked when joining. Hostile creatures and bosses are still separate for each player: you can fight side by side, but each player sees their own creatures.
 
-### Usage on the free (Spark) plan
+### The King of Lost Island
+
+One account, the game creator's, is the King. The King is identified **only** by a Firebase Authentication UID stored at `config/king` in the Realtime Database. The rules make `config` read-only for everyone, including the King, so it can only be set in the Firebase console. Usernames play no part, so nobody can copy or claim the role.
+
+To set it (one time):
+
+1. In the game, log in with the creator account and open the account page (top-right badge). Copy the **Player ID**. You can also find it in Firebase console → Authentication → Users, in the User UID column.
+2. In Firebase console → **Realtime Database → Data**, hover the database root, click **+**, enter the key `config`, click **+** again on `config`, enter the key `king` and paste the UID as the value (a string). Click **Add**.
+
+The King gets:
+
+- a golden crown, a KING title above the name, and a royal aura
+- a KING badge in player lists and chat
+- a royal announcement when entering a server or another player's world
+
+The **King protection** switch (shown only to the King, under the health bars) is stored at `king/protect`, and the rules allow only the `config/king` UID to change it. While it's ON, the King's health can't go down: not from creatures, bosses, cold, heat or hunger, and the King can't die. Everyone sees a golden shield and a *Protected* badge. Turning it OFF restores normal damage.
+
+Lost Island has no player-versus-player combat: no player can ever damage another player. Damage from creatures and the environment is calculated in each player's own game. The server decides who the King is and whether protection is on, and no other account can change either.
+
+## Usage on the free (Spark) plan
 
 The Realtime Database free tier allows 100 simultaneous connections and 10 GB of downloads a month. A few friends playing for hours stay well inside this. Busy public worlds use more, so watch **Realtime Database → Usage**.
