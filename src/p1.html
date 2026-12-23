@@ -479,8 +479,9 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   </div>
  </div>
 </div>
+<div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt">King protection <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
 <div id="mpHud" hidden>
- <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
+ <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpbtn mpworld" id="mpWorld" title="Travel to another world"></button><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
  <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
  <div id="mpLog" aria-live="polite"></div>
  <form id="mpChatForm" hidden><input id="mpChatIn" maxlength="200" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off"><button class="btn sm" type="submit">Send</button></form>
@@ -681,5 +682,16 @@ select.inp{appearance:auto}
  .mpbar{top:auto;bottom:calc(env(safe-area-inset-bottom) + 178px);left:10px;transform:none;font-size:12px;gap:5px;padding:5px 6px}.mpbar b{max-width:90px;font-size:13px}.mpbtn kbd{display:none}
  #mpLog{left:10px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 270px);width:66vw;max-height:28vh;overflow:hidden;justify-content:flex-end}.cm{font-size:12.5px;padding:4px 7px}#mpChatForm{top:auto;bottom:calc(env(safe-area-inset-bottom) + 222px)}#mpConn{top:auto;bottom:240px}
  .evhero canvas{display:none}.bigcode span{font-size:26px}}
+</style>
+<style>
+/* ===== world travel + King ===== */
+.mpworld{display:inline-flex;align-items:center;gap:6px}.mpworld::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--wc,#5cbf4a);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.pill.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00;box-shadow:0 0 0 1px #8a5a06}
+.srow.kingrow{border-color:#c99a2a;background:linear-gradient(90deg,rgba(255,207,58,.14),rgba(10,47,55,1) 60%)}
+.cm.king b{color:#ffd34a}.cm.king{box-shadow:inset 3px 0 0 #ffcf3a}
+#kingHud{position:fixed;top:120px;left:12px;z-index:8;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 10px;border-radius:12px;background:linear-gradient(#3a2a08,#241a04);border:2px solid #8a6a2a;box-shadow:0 0 0 2px rgba(255,207,58,.35),0 8px 18px rgba(0,0,0,.35);color:#ffe9a0;font-size:14px;font-weight:700}
+#kingHud.on{box-shadow:0 0 0 2px #ffcf3a,0 0 18px rgba(255,207,58,.55)}#kingHud b{color:#ff9a7a}#kingHud.on b{color:#b8f0a0}
+.kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}
+@media(max-width:680px){#kingHud{top:auto;bottom:calc(env(safe-area-inset-bottom) + 330px);left:10px;transform:none;font-size:12px;padding:4px 6px}}
 </style>
 <div id="fade"></div>

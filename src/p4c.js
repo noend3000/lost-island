@@ -6,9 +6,9 @@ Object.assign(WORLDS.island,{unlocked:()=>true,darkRegs:[5],col:'#5cbf4a',fx:[nu
 Object.assign(WORLDS.ice,{unlocked:()=>iceUnlocked(),darkRegs:[3],col:'#bfe8ff',fx:[null,null,'wind','glint','glint',null,'glint','glint','drift'],scale:[294,330,349,392,440,523,587]});
 WORLDS.ice.ents.push('caribou','polarbear');WORLDS.ice.coldR.push(.6);ENTD.wolf.regs.push(8);
 Object.assign(WORLDS,{
- ember:{n:'Ember Isles',d:'Bamboo forests, a steaming swamp, a hidden waterfall valley and an angry volcano.',regn:EREGN,regd:EREGD,darkRegs:[7],noBuild:[7],ents:['crab','bird','fish','panda','viper','gator','frog','firefly','deer','hornet','salamander','imp','slime','lavabat'],cold:0,hot:1,hotR:[0,0,0,0,0,.55,1,.8],unlocked:()=>iceUnlocked(),col:'#ff8a3a',
+ ember:{n:'Ignivar',sub:'Fire Kingdom',d:'Bamboo forests, a steaming swamp, a hidden waterfall valley and an angry volcano.',regn:EREGN,regd:EREGD,darkRegs:[7],noBuild:[7],ents:['crab','bird','fish','panda','viper','gator','frog','firefly','deer','hornet','salamander','imp','slime','lavabat'],cold:0,hot:1,hotR:[0,0,0,0,0,.55,1,.8],unlocked:()=>iceUnlocked(),col:'#ff8a3a',
   fx:[null,null,'leaf','firefly','mist','ash','ember','ember'],tint:[null,null,null,'rgba(60,100,40,.12)','rgba(200,240,255,.05)','rgba(255,120,40,.05)','rgba(255,80,20,.13)','rgba(255,60,20,.08)'],scale:[330,370,415,440,494,554,660]},
- wilds:{n:'Enchanted Wilds',d:'A floating realm of glowing forests, fairy gardens, ancient ruins and a kingdom in the clouds.',regn:WREGN,regd:WREGD,darkRegs:[5],dim:{4:.42},noBuild:[5,6,8],ents:['stag','thorn','shroomling','sporebeast','fairy','pixie','shade','swolf','spider','sentinel','harpy','skyray','storm','cloudspirit'],cold:0,unlocked:()=>wildsUnlocked(),col:'#b98cff',
+ wilds:{n:'Faevelia',sub:'Fairy Kingdom',d:'A floating realm of glowing forests, fairy gardens, ancient ruins and a kingdom in the clouds.',regn:WREGN,regd:WREGD,darkRegs:[5],dim:{4:.42},noBuild:[5,6,8],ents:['stag','thorn','shroomling','sporebeast','fairy','pixie','shade','swolf','spider','sentinel','harpy','skyray','storm','cloudspirit'],cold:0,unlocked:()=>wildsUnlocked(),col:'#b98cff',
   fx:[null,'mote','spore','sparkle','wisp','glint','dust','wind','wind'],tint:[null,'rgba(40,200,180,.04)','rgba(140,60,200,.07)','rgba(255,150,220,.06)','rgba(30,0,50,.16)',null,'rgba(200,190,140,.05)','rgba(220,240,255,.06)','rgba(255,255,255,.08)'],scale:[262,294,330,392,440,494,523]},
 });
 WORLDS.island.tint=[];WORLDS.ice.tint=[null,null,null,null,null,null,null,'rgba(150,220,255,.06)','rgba(200,210,180,.05)'];
@@ -48,8 +48,8 @@ Object.assign(ENTD,{
  polarbear:{n:'Polar Bear',hp:120,on:[EG.TUNDRA,EG.SNOW],regs:[8],n0:2,spd:.9,hostile:1,aggro:5,chase:2.8,dmg:24,cd:1.6,drops:[['fur',2,3],['meat',2,2]],xp:80,stat:'bear',size:.3,draw:{k:'quad',c:['#f4f4f0','#c8c8c0','#222'],s:1.5}},
 });
 const BOSSD={
- titan:{flag:'titan',need:()=>!!s.flags.mgate,intro:'The Magma Titan rises from the lava!',win:()=>{gain('coins',800);later(()=>gain('fireopal',3),.3);later(()=>gain('phoenix',1),.6);later(()=>gain('starmetal',1),.9);banner('Victory','Magma Titan defeated','The volcano falls quiet. The Ember Isles are safe.')}},
- sking:{flag:'sking',need:()=>!!s.flags.moonlit,intro:'The Shadow King steps out of the dark!',win:()=>{gain('coins',1000);later(()=>gain('sfang',1),.3);later(()=>gain('essence',5),.6);banner('Victory','Shadow King defeated','Light returns to the Enchanted Wilds.')}},
+ titan:{flag:'titan',need:()=>!!s.flags.mgate,intro:'The Magma Titan rises from the lava!',win:()=>{gain('coins',800);later(()=>gain('fireopal',3),.3);later(()=>gain('phoenix',1),.6);later(()=>gain('starmetal',1),.9);banner('Victory','Magma Titan defeated','The volcano falls quiet. The Ignivar are safe.')}},
+ sking:{flag:'sking',need:()=>!!s.flags.moonlit,intro:'The Shadow King steps out of the dark!',win:()=>{gain('coins',1000);later(()=>gain('sfang',1),.3);later(()=>gain('essence',5),.6);banner('Victory','Shadow King defeated','Light returns to the Faevelia.')}},
  roc:{flag:'roc',need:()=>!!s.flags.aurelia,intro:'A Storm Roc screams and dives from the sky!',win:()=>{gain('coins',400);later(()=>gain('feather',6),.3);later(()=>gain('skyore',4),.6);banner('Victory','Storm Roc defeated','The skies calm.')}},
 };
 function bossTick2(){if(dead||!world.poi.arenas)return;for(const a of world.poi.arenas){const B=BOSSD[a.b];if(s.flags[B.flag]||!B.need())continue;const [x0,y0,x1,y1]=a.r;if(p.x>x0&&p.x<x1+1&&p.y>y0&&p.y<y1+1&&!ents.some(e=>e.t===a.b)){const e=mkEnt(a.b,a.at[0],a.at[1]);ents.push(e);banner('Boss',ENTD[a.b].n,B.intro);SFX.roar();shake=.8;emit(e.x*16,(e.y-1)*16,'spark',30)}}}
@@ -112,4 +112,11 @@ function npcTalk2(o){const who=o.who;
  if(who==='aurelia'){s.flags.aurelia=1;readNote(17);return}
  npcTalk(o)}
 function fairyRing(o){s.flags.ring=1;SFX.portal();emit(p.x*16,(p.y-.5)*16,'heart',14);fadeTo(()=>{p.x=o.to[0]+.5;p.y=o.to[1]+.9;if(blocked(p.x,p.y))p.y+=1;reveal();cam.x=-9999;emit(p.x*16,(p.y-.5)*16,'heart',14);toast('The fairy ring whisks you away!','good')},'')}
-function storyDoneW(id){dlg({title:id==='ember'?'The volcano sleeps':'The light returns',body:'<div class="paper"><p>'+(id==='ember'?'With the Magma Titan gone, the Ember Isles are calm. Kai is already rebuilding the bamboo village.':'The Shadow King is gone and the Enchanted Wilds glow brighter than ever.')+'\n\nThere is still plenty to do: waystones to attune, buried treasure to dig up, rare gear to forge and other worlds to explore.</p></div>',buttons:[{label:'Keep playing',primary:1}]})}
+function storyDoneW(id){dlg({title:id==='ember'?'The volcano sleeps':'The light returns',body:'<div class="paper"><p>'+(id==='ember'?'With the Magma Titan gone, the Ignivar are calm. Kai is already rebuilding the bamboo village.':'The Shadow King is gone and the Faevelia glow brighter than ever.')+'\n\nThere is still plenty to do: waystones to attune, buried treasure to dig up, rare gear to forge and other worlds to explore.</p></div>',buttons:[{label:'Keep playing',primary:1}]})}
+
+// ===== Aetherion world definition (sky creatures reuse the cloud-kingdom creatures with sky regions) =====
+ENTD.aharpy=Object.assign({},ENTD.harpy,{regs:[2,3]});ENTD.askyray=Object.assign({},ENTD.skyray,{regs:[1,2,3]});
+ENTD.astorm=Object.assign({},ENTD.storm,{regs:[1,4]});ENTD.acloud=Object.assign({},ENTD.cloudspirit,{regs:[4,1]});
+WORLDS.sky={n:'Aetherion',sub:'Sky Kingdom',d:'Floating meadows, cloud plains, starfall isles and the Royal Citadel high above the clouds.',regn:SREGN,regd:SREGD,darkRegs:[],noBuild:[4],
+ ents:['aharpy','askyray','astorm','acloud'],cold:0,unlocked:()=>(s.wq.wilds||0)>=QUESTS_W.wilds.length||!!s.flags.skyOpen,col:'#9fd8ff',gen:genSky,
+ fx:[null,'wind','glint','sparkle','glint'],tint:[null,'rgba(220,240,255,.06)',null,'rgba(255,240,200,.05)','rgba(255,255,255,.08)'],scale:[294,330,370,392,440,494,587]};

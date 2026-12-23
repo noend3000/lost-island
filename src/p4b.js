@@ -1,8 +1,8 @@
 
 /* ================= EXPANSION LOGIC ================= */
 const WORLDS={
- island:{n:'Lost Island',d:'Tropical beaches, jungle, a hidden cave and Ilari ruins.',regn:REGN,regd:REGD,dark:5,noBuild:[5,6],ents:['crab','boar','monkey','fish','bird','butterfly'],cold:0},
- ice:{n:'Frozen Expanse',d:'Snow pines, ice caves, a frozen lake and the Ancient Ice Temple.',regn:IREGN,regd:IREGD,dark:3,noBuild:[3,6],ents:['wolf','hare','yeti','bat','penguin','golem','wisp','fish','owl'],cold:1,coldR:[.4,.32,.55,.42,.5,.22,.4,.65]},
+ island:{n:'Verdara',sub:'Tropical Island',d:'Tropical beaches, jungle, a hidden cave and Ilari ruins.',regn:REGN,regd:REGD,dark:5,noBuild:[5,6],ents:['crab','boar','monkey','fish','bird','butterfly'],cold:0},
+ ice:{n:'Cryolune',sub:'Ice Kingdom',d:'Snow pines, ice caves, a frozen lake and the Ancient Ice Temple.',regn:IREGN,regd:IREGD,dark:3,noBuild:[3,6],ents:['wolf','hare','yeti','bat','penguin','golem','wisp','fish','owl'],cold:1,coldR:[.4,.32,.55,.42,.5,.22,.4,.65]},
 };
 const ENTD={
  crab:{n:'Crab',hp:8,on:[G.SAND],n0:9,spd:1.1,hostile:1,aggro:0,reach:.95,dmg:4,cd:1.8,drops:[['meat',1,1]],xp:6},
@@ -77,6 +77,6 @@ function travel(id){if(id===world.id||!WORLDS[id].unlocked()||!atPortal())return
  loadingTo(()=>{s.pos[world.id]={x:p.x,y:p.y};s.worlds[world.id]=packWorld(world);world=getWorld(id);s.wid=id;
   const pt=world.poi.portal,ps=s.pos[id];p.x=ps?ps.x:pt[0]+.5;p.y=ps?ps.y:pt[1]+1.8;if(blocked(p.x,p.y)){p.x=pt[0]+.5;p.y=pt[1]+1.8}if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   ents=[];parts=[];floats=[];proj.length=0;s.weather={k:'clear',until:s.time+240};rainI=0;populate(true);scanEnv();reveal();cam.x=-9999;trackSig='';
-  if(id==='ice'&&!s.flags.iceArrived){s.flags.iceArrived=1;invAdd('potion',2);later(()=>dlg({title:'The Frozen Expanse',body:'<div class="paper"><p>The portal spits you out into knee-deep snow. Your breath freezes in the air.\n\nA thermometer now shows your body heat. Stand near fires, wear fur and drink Cold Resistance Potions to stay warm. If you get too cold, you will start to lose health.\n\nYou find two Cold Resistance Potions tucked into your pack.</p></div>',buttons:[{label:'Brave the cold',primary:1}]}),.4)}
+  if(id==='ice'&&!s.flags.iceArrived){s.flags.iceArrived=1;invAdd('potion',2);later(()=>dlg({title:'The Cryolune',body:'<div class="paper"><p>The portal spits you out into knee-deep snow. Your breath freezes in the air.\n\nA thermometer now shows your body heat. Stand near fires, wear fur and drink Cold Resistance Potions to stay warm. If you get too cold, you will start to lose health.\n\nYou find two Cold Resistance Potions tucked into your pack.</p></div>',buttons:[{label:'Brave the cold',primary:1}]}),.4)}
   else if((id==='ember'||id==='wilds')&&!s.flags['arr_'+id]){s.flags['arr_'+id]=1;if(id==='ember')invAdd('cool',2);later(()=>dlg({title:WORLDS[id].n,body:'<div class="paper"><p>'+(id==='ember'?'Hot, wet air hits you as you step out of the portal. Bamboo creaks in the wind and a volcano smokes on the horizon.\n\nNear the volcano a heat gauge will appear. Cooling Tonics, fireproof gear and water keep you from overheating. Kai, in the bamboo village to the west, can help.\n\nYou find two Cooling Tonics in your pack.':'The portal opens onto a meadow that floats in the open sky. Flowers glow, motes of light drift upward, and far to the north-east, islands hang among the clouds.\n\nElder Oakroot in the Mushroom Forest knows this realm. Look for waystones to travel quickly.')+'</p></div>',buttons:[{label:'Explore',primary:1}]}),.4)}
   else banner('World travel',WORLDS[id].n,WORLDS[id].d);saveGame()},'Traveling to '+WORLDS[id].n)}

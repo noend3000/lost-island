@@ -135,3 +135,31 @@ function ensureWaystones(w){const n=WORLDS[w.id].regn.length;const have={};for(l
 function ensureIce(w){let f=0;for(let i=0;i<W*H;i++)if(w.objs[i]&&w.objs[i].t==='fossil')f++;
  if(!f){for(const [x,y] of [[92,80],[100,88],[114,86]])placeNear(w.g,w.reg,w.objs,x,y,{t:'fossil'},8);placeNear(w.g,w.reg,w.objs,96,84,{t:'note',n:18},8);placeNear(w.g,w.reg,w.objs,106,90,{t:'bchest',w:'ice',loot:'tr',v:8},8,1)}}
 function ensureWorld(w){if(w.id==='island')ensureIsland(w);if(w.id==='ice')ensureIce(w);ensureWaystones(w)}
+
+// ===== Aetherion: floating meadows, cloud plains, starfall isles and the Royal Citadel =====
+function genSky(seed){const g=new Uint8Array(W*H).fill(G.VOID),reg=new Uint8Array(W*H),objs=new Array(W*H).fill(null);
+ const blob=(cx,cy,rx,ry,gg,n)=>{for(let y=Math.floor(cy-ry-2);y<=cy+ry+2;y++)for(let x=Math.floor(cx-rx-2);x<=cx+rx+2;x++){if(!inb(x,y)||x<3||y<3||x>W-4||y>H-4)continue;const d=((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2;if(d<1+(fbm(x*.15,y*.15,seed+n)-.5)*.6)g[I(x,y)]=gg}};
+ const meadow=[46,66,24,16],plains=[96,56,22,13],cit=[64,20,22,11],isles=[[104,86,5],[124,70,4],[126,42,5],[18,30,5],[22,88,4]];
+ blob(meadow[0],meadow[1],meadow[2],meadow[3],G.SKYG,1);blob(plains[0],plains[1],plains[2],plains[3],G.CLOUD,2);blob(cit[0],cit[1],cit[2],cit[3],G.CLOUD,3);
+ isles.forEach(([x,y,r],k)=>blob(x,y,r,r*.8,G.SKYG,10+k));
+ const br=(x0,y0,x1,y1)=>{const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let k=0;k<=n;k++){const x=Math.round(x0+(x1-x0)*k/n),y=Math.round(y0+(y1-y0)*k/n);for(const [ax,ay] of [[0,0],[1,0],[0,1]])if(inb(x+ax,y+ay)&&g[I(x+ax,y+ay)]===G.VOID)g[I(x+ax,y+ay)]=G.CLOUD}};
+ br(68,62,76,58);br(60,52,62,30);br(100,68,104,82);br(116,58,122,68);br(114,50,122,44);br(28,58,20,34);br(30,76,24,84);
+ // castle walls with a south gate
+ for(let y=12;y<=27;y++)for(let x=52;x<=76;x++)if(y===12||y===27||x===52||x===76)g[I(x,y)]=G.CASTLEW;else g[I(x,y)]=G.CLOUD;
+ for(const x of [63,64,65])g[I(x,27)]=G.CLOUD;for(let y=28;y<=31;y++)for(const x of [63,64,65])if(g[I(x,y)]===G.VOID)g[I(x,y)]=G.CLOUD;
+ const inCit=(x,y)=>x>=52&&x<=76&&y>=12&&y<=27,isle=(x,y)=>isles.some(([cx,cy,r])=>(x-cx)**2+(y-cy)**2<(r+2)**2);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=I(x,y),gg=g[i];let r=0;
+  if(gg===G.VOID)r=0;else if(inCit(x,y)||(((x+.5-cit[0])/cit[2])**2+((y+.5-cit[1])/cit[3])**2<1))r=4;else if(gg===G.SKYG&&isle(x,y))r=3;else if(gg===G.SKYG)r=2;else r=1;reg[i]=r}
+ scatterBy(g,reg,objs,seed,(gg,r,x,y)=>{
+  if(r===4&&gg===G.CLOUD&&!inCit(x,y))return [['cloudsilkp',.05]];
+  if(r===2)return [['tree',.035],['flower',.07],['tallgrass',.07],['skyorenode',.03],['bush',.02],['pebble',.015]];
+  if(r===3)return [['starnode',.03],['skyorenode',.05],['flower',.05],['crystal',.012]];
+  if(r===1)return [['cloudsilkp',.05],['starnode',.004]];return null});
+ const put=(x,y,o)=>{objs[I(x,y)]=o},clr=(cx,cy,rr)=>{for(let y=cy-rr;y<=cy+rr;y++)for(let x=cx-rr;x<=cx+rr;x++)if(inb(x,y))objs[I(x,y)]=null};
+ const poi={};
+ for(let y=13;y<=26;y++)for(let x=53;x<=75;x++)objs[I(x,y)]=null;for(let y=27;y<=32;y++)for(const x of [63,64,65])objs[I(x,y)]=null;
+ put(58,16,{t:'cbanner'});put(70,16,{t:'cbanner'});put(64,20,{t:'cfountain'});put(56,23,{t:'merchant',shop:'sky'});put(72,14,{t:'bchest',w:'sky',loot:'cloud'});poi.citadel=[64,22];
+ let sy=H-1;while(sy>0&&g[I(46,sy)]===G.VOID)sy--;const spawn={x:46.5,y:sy-2.5};clr(46,sy-3,3);put(48,sy-5,{t:'portal'});objs[I(48,sy-4)]=null;poi.portal=[48,sy-5];
+ for(const [x,y,r] of [[34,62,2],[104,86,3],[126,42,3],[18,30,3],[100,52,1]])placeNear(g,reg,objs,x,y,{t:'bchest',w:'sky',loot:'tr',v:r},r,1);
+ poi.digs=[];
+ return finishWorld('sky',seed,g,reg,objs,spawn,poi)}

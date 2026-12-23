@@ -116,7 +116,7 @@ Object.assign(NOTES,{
 QUESTS_ICE[3].o[0][0]='Discover Glacier Valley';
 const QUESTS_W={
  ember:[
-  {t:'Smoke on the Horizon',d:'The Ember Isles are wild and hot. Find people, or what is left of them.',o:[['Explore the Bamboo Forest',()=>wr('ember',2)],['Talk to Kai in the bamboo village',()=>!!s.flags.kai],['Gather bamboo',()=>[s.stats.bamboo||0,10]]],xp:200,rw:{cool:2,coins:120}},
+  {t:'Smoke on the Horizon',d:'The Ignivar are wild and hot. Find people, or what is left of them.',o:[['Explore the Bamboo Forest',()=>wr('ember',2)],['Talk to Kai in the bamboo village',()=>!!s.flags.kai],['Gather bamboo',()=>[s.stats.bamboo||0,10]]],xp:200,rw:{cool:2,coins:120}},
   {t:'The Drowned Swamp',d:'Kai needs swamp herbs to brew Cooling Tonics. The swamp lies to the south-east.',o:[['Explore the Tropical Swamp',()=>wr('ember',3)],['Gather swamp herbs',()=>[s.stats.herb||0,5]],['Brew a Cooling Tonic at a fire',()=>!!s.stats.cr.cool]],xp:240,rw:{coins:150}},
   {t:'Behind the Falls',d:'An Ember Key is said to rest in a grotto behind the great waterfall in the north-west.',o:[['Find the Hidden Waterfall Valley',()=>wr('ember',4)],['Recover the Ember Key',()=>!!s.flags.ekey]],xp:280,rw:{coins:180,tmap:1}},
   {t:'Into the Fire',d:'Brave the volcano. You will need obsidian and something to keep the heat away.',o:[['Reach Volcanic Island',()=>wr('ember',5)],['Cross into the Firelands',()=>wr('ember',6)],['Mine obsidian',()=>[s.stats.obsidian||0,5]]],xp:320,rw:{coins:220}},
@@ -143,8 +143,8 @@ SIDES.push(
  {id:'roc',w:'wilds',t:'Storm Chaser',d:'A Storm Roc nests at the edge of the Cloud Kingdom. Defeat it.',o:[['Defeat the Storm Roc',()=>!!s.flags.roc]],xp:500,after:3,rw:{scompass:1,coins:300}},
 );
 ACH.push(
- ['ember','Island Hopper','Visit the Ember Isles',()=>(s.wregs.ember||[]).length>0],
- ['wilds','Dreamwalker','Visit the Enchanted Wilds',()=>(s.wregs.wilds||[]).length>0],
+ ['ember','Island Hopper','Visit the Ignivar',()=>(s.wregs.ember||[]).length>0],
+ ['wilds','Dreamwalker','Visit the Faevelia',()=>(s.wregs.wilds||[]).length>0],
  ['titan','Volcano Tamer','Defeat the Magma Titan',()=>!!s.flags.titan],
  ['sking','Lightbringer','Defeat the Shadow King',()=>!!s.flags.sking],
  ['roc','Storm Chaser','Defeat the Storm Roc',()=>!!s.flags.roc],
@@ -287,5 +287,9 @@ Object.assign(SP,{
 const _crackSp=SP.crack;SP.crack=o=>o.w==='ember'?['crackE',16,24,c=>{R(c,0,0,16,8,'#2e2422');R(c,0,8,16,16,'#4a3a36');for(const [x,y] of [[7,6],[8,8],[7,10],[9,12],[8,14],[10,16],[6,13]])R(c,x,y,2,1,'#ff6a2a')}]:o.w==='wilds'?SP.crack2(o):_crackSp(o);
 
 OBJ.bchest={n:'Hidden Chest',solid:1,act:'Open'};
-{const BCC={ember:['#6a3020','#a4523a','#ffcf6a'],wilds:['#3a2a6a','#6a52a8','#e6c8ff'],ice:['#4f6f98','#7aa0c8','#cfe8ff'],island:['#8a5a2b','#b07a3f','#e9c46a']};
+{const BCC={ember:['#6a3020','#a4523a','#ffcf6a'],wilds:['#3a2a6a','#6a52a8','#e6c8ff'],ice:['#4f6f98','#7aa0c8','#cfe8ff'],island:['#8a5a2b','#b07a3f','#e9c46a'],sky:['#6a7fae','#a8c0e8','#fff4c0']};
  SP.bchest=o=>{const c3=BCC[o.w]||BCC.island;return ['bch'+(o.w||'')+(o.open?1:0),16,16,c=>chestDraw(c,o.open,c3[0],c3[1],c3[2])]}}
+
+// ===== Aetherion, the Sky Kingdom (5th world) =====
+const SREGN=['Open Sky','Cloud Plains','Aether Meadows','Starfall Isles','Royal Citadel'];
+const SREGD=['','Soft white plains of cloud, rich in cloud silk and drifting storms.','Sunlit floating meadows with sky ore and wildflowers.','Tiny islands scattered among the stars, where star shards fall.','The castle of the Sky Kingdom, guarded by gentle cloud spirits.'];
