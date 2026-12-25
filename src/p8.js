@@ -89,7 +89,10 @@ async function mpEnter(rid,meta){
  closeMP();showLoading('Joining '+meta.name,25);
  try{const base='rooms/'+rid+'/';
   const pS=await step(fbD.get(RR(base+'pos/'+acct.user.uid)),'reading your last position');const ps0=pS.val();
-  const wid=ps0&&ps0.w&&MPW.includes(ps0.w)?ps0.w:meta.world;const wb=base+(wid===meta.world?'':'w/'+wid+'/');
+  const stS=await step(fbD.get(RR(base+'story')),'reading the server story');const st0=stS.val()||{};mp.story={m:st0.m||{},done:st0.done||null};
+  const wOpen=w=>w==='island'||w===meta.world||!!mp.story.done;
+  const stranded=ps0&&ps0.w&&MPW.includes(ps0.w)&&!wOpen(ps0.w)?ps0.w:null;
+  const wid=ps0&&ps0.w&&MPW.includes(ps0.w)&&wOpen(ps0.w)?ps0.w:meta.world;const wb=base+(wid===meta.world?'':'w/'+wid+'/');
   const [oS,fS,ch]=await Promise.all([step(fbD.get(RR(wb+'obj')),'loading the shared world'),step(fbD.get(RR(wb+'flr')),'loading the shared world'),mpLoadChar()]);setLoad(60);
   mp.rid=rid;mp.meta=meta;mp.onlineReady=false;mp.others={};mp.chat=[];mp.trades={};mp.tradeId=null;mp.leaving=false;
   wcache={};const blank=freshState({seed:meta.seed,spawn:{x:0,y:0}},mp.name,mpStartApp());
@@ -104,6 +107,8 @@ async function mpEnter(rid,meta){
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
   mpSyncTime();beginPlay();setLoad(100);hideLoading();
   mpSubscribe();await mpOnlineSet();pvpSubscribe();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(kingMe()){banner('Royal arrival','👑 '+mp.name.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!','Everyone on '+meta.name+' has been told of your arrival.');mpSys('👑 '+mp.name.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!')}
+  if(stranded)toast(wName(stranded)+' is locked on this server until someone finishes the Verdara story. You are back in '+wName(wid)+'.');
+  if(mp.story.done)mpSys('🌀 The Ancient Portal is awake on this server: every world is open.');else mpSys('The Ancient Portal is dormant. When any player finishes the Verdara story, every world opens for everyone.');
   if(meta.kind!=='everyone'&&meta.owner===acct.user.uid&&!mp.welcomed){mp.welcomed=1;toast('Share code '+meta.code+' so friends can join.','good')}
  }catch(e){console.error(e);mp.active=false;mp.rid=null;hideLoading();mpCleanup();if(mode!=='play'){$('menu').hidden=false;refreshMenu()}dlg({title:'Couldn\'t join',body:'<p>'+esc(mpErr(e))+'</p>',buttons:[{label:'OK',primary:1}]})}}
 function mpSubWorld(wid){mpUnsubWorld();const base=mpWBase(wid),L=(fn,...a)=>mp.wunsub.push(fn(...a,er=>console.warn('mp world listen',er)));
@@ -124,6 +129,7 @@ function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,..
   if(oldOwner!==m.owner)vnameGet(m.owner).then(n=>mpSys((m.owner===uid?'You are':(n||m.ownerName)+' is')+' now the server owner.'));if(!$('mpPlayers').hidden)mpPlayersUI()});
  L(fbD.onValue,RR(base+'members/'+uid),sn=>{if(mp.active&&!mp.leaving&&!sn.exists()){mp.onlineReady=false;fbD.get(RR(base+'bans/'+uid)).then(b=>mpKicked(b.exists()?'You were banned from this server by its owner.':'You were removed from this server by its owner.')).catch(()=>mpKicked('You were removed from this server by its owner.'))}});
  L(fbD.onValue,RR(base+'bans/'+uid),sn=>{if(mp.active&&sn.exists())mpKicked('You were banned from this server by its owner.')});
+ L(fbD.onValue,RR(base+'story'),sn=>{if(mp.active)mpStoryIn(sn.val())});
  L(fbD.onChildAdded,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()));
  L(fbD.onChildChanged,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()))}
 const mpPresence=()=>({n:mp.name,w:world.id,mh:maxHp(),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
@@ -173,7 +179,7 @@ function mpTick(dt){if(!mp.active||mp.leaving||mp.traveling)return;const now=Dat
 function mpSyncTime(){if(!mp.meta)return;const t=420+Math.max(0,(mpNow()-(mp.meta.created||mpNow()))/1000*3);s.time=t;s.day=dayNum()}
 
 // ---------- leaving ----------
-function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mpUnsubWorld();pvpUnsub();mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
+function mpCleanup(){mp.story={m:{},done:null};for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mpUnsubWorld();pvpUnsub();mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
  ['mpPlayers','mpTrade'].forEach(id=>$(id).hidden=true)}
 const _tmMP=toMenu;
 async function mpLeave(msg){if(!mp.active)return;mp.leaving=true;if(mp.traveling){hideLoading();frozen=false;mp.traveling=false}const rid=mp.rid,uid=acct.user.uid;
@@ -194,6 +200,7 @@ $('psMenu').onclick=()=>toMenu();
   p.cd=.6;mpClaim(t).then(ok=>{if(!mp.active)return;if(ok){world.objs[t.i]=t.o;_ia(t);mpDiff(t.x,t.y,1)}else toast('Another player got there first.','bad')}).catch(e=>{console.warn(e);toast('Couldn\'t reach the server. Try again.','bad')})}}
 {const _tr=travel;travel=function(id){if(mp.active){mpTravel(id);return}return _tr(id)}}
 async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]||!MPW.includes(id))return;if(id===world.id){closePanel();return}
+ if(!mpWorldOpen(id)){toast(wName(id)+' is locked. Any player on this server must finish the Verdara story first.','bad');SFX.error();return}
  mp.traveling=true;closePanel();exitBuild();fishing=null;SFX.portal();frozen=true;showLoading('Traveling to '+wName(id),15);
  const prev={world,wid:s.wid,x:p.x,y:p.y,snapO:mp.snapO,snapF:mp.snapF};let swapped=false;
  try{mpDiff(p.x,p.y,7);
@@ -503,7 +510,39 @@ function pvpHud(){if(!mp.active)return;const now=Date.now();PVP.target=pvpTarget
   '<p style="margin:8px 0 0;font-size:13px;color:var(--mute)">'+(on?'No player, creature, boss, hazard, hunger or cold can hurt you, and you cannot die.':'You take normal damage from players, creatures, bosses and hazards.')+'</p></div>'+html}}
 $('pBody').addEventListener('click',e=>{if(e.target.closest('#kingSwitch'))kingToggle()});
 {const _kc=kingProtectChanged;kingProtectChanged=function(){_kc();if(!$('panel').hidden&&panelTab==='char')renderPanel()}}
-window.__LImp=mp;window.__LIking=king;window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
+
+// ---------- shared server story ----------
+// Any one player who finishes every Verdara main mission opens all worlds for the whole server.
+// Each finished mission is recorded at rooms/{rid}/story/m/{uid}/q0..q6 (in order, one at a time);
+// rooms/{rid}/story/done is accepted by the database only when one player's q0..q6 all exist,
+// and the database refuses travel into a locked world, so changing a variable in the browser opens nothing.
+const STORY_N=QUESTS.length,STORY_GAP=5000; // must match q0..q6 and the 5000 ms gap in database.rules.json
+mp.story={m:{},done:null};
+function mpStoryDone(){return !!(mp.active&&mp.story&&mp.story.done)}
+function mpWorldOpen(id){if(!mp.active)return false;return id==='island'||(!!mp.meta&&id===mp.meta.world)||mpStoryDone()}
+mpStoryOpen=()=>mpStoryDone();
+mpPortalAwake=()=>MPW.some(id=>id!==world.id&&mpWorldOpen(id));
+for(const id of MPW){const u=WORLDS[id].unlocked;WORLDS[id].unlocked=()=>mp.active?mpWorldOpen(id):u()}
+const mpStoryCount=r=>{let n=0;r=r||{};while(n<STORY_N&&r['q'+n])n++;return n};
+function mpStoryBest(){let n=0,uid=null;for(const u in mp.story.m){const k=mpStoryCount(mp.story.m[u]);if(k>n){n=k;uid=u}}return {n,uid}}
+function mpStoryIn(v){const was=mpStoryDone();v=v||{};mp.story={m:v.m||{},done:v.done||null};
+ if(!was&&mpStoryDone()){const by=mp.story.done.by,me=by===acct.user.uid;
+  vnameGet(by).then(n=>{if(!mp.active)return;const who=me?'You':(n||'A player');
+   banner('The Ancient Portal awakens',who+' completed the Verdara story!','Every world is now open to everyone on '+mp.meta.name+'.');
+   mpSys('🌀 '+who+' completed the Verdara story. The Ancient Portal is awake: every world is open to everyone on this server.');SFX.discover()})}
+ if(!$('panel').hidden&&panelTab==='worlds')renderPanel()}
+function mpStorySync(){if(!mp.active||mp.leaving||mp.traveling||mp.storyBusy||!mp.onlineReady||!s)return;const now=Date.now();if(now<(mp.storyT||0))return;mp.storyT=now+1000;
+ const me=acct.user.uid,r=mp.story.m[me]||{},n=mpStoryCount(r),mine=Math.min(s.q|0,STORY_N);let path=null,val=null;
+ if(n<mine){if(n>0&&mpNow()-(+r['q'+(n-1)]||0)<STORY_GAP+400)return;path='story/m/'+me+'/q'+n;val=TSV()}
+ else if(!mp.story.done){const by=mpStoryCount(r)>=STORY_N?me:Object.keys(mp.story.m).find(u=>mpStoryCount(mp.story.m[u])>=STORY_N);if(by){path='story/done';val={by,t:TSV()}}}
+ if(!path)return;mp.storyBusy=true;
+ fbD.set(RR('rooms/'+mp.rid+'/'+path),val).catch(e=>{console.warn('story',path,e);mp.storyT=Date.now()+5000}).finally(()=>{mp.storyBusy=false})}
+function mpStoryHTML(){const name=esc(mp.meta?mp.meta.name:'this server');
+ if(mpStoryDone())return '<div class="card mpstory done"><h3>🌀 Server story complete</h3><p>'+esc(vname(mp.story.done.by))+' finished the Verdara story, so every world is open to everyone on '+name+', including players who join later.</p></div>';
+ const b=mpStoryBest();
+ return '<div class="card mpstory"><h3>Server story · '+b.n+'/'+STORY_N+' Verdara missions</h3><p>'+(b.uid?'Furthest so far: '+esc(vname(b.uid))+'. ':'')+'When any one player finishes all '+STORY_N+' Verdara missions, the Ancient Portal opens every world for everyone on '+name+'. Nobody else needs to repeat them.</p></div>'}
+setInterval(()=>{try{mpStorySync()}catch(e){console.warn('story sync',e)}},1000); // own timer: keeps working while a dialog pauses the game
+window.__LImp=mp;window.__LIking=king;window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,mpWorldOpen,storyHTML:()=>mpStoryHTML(),hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
 }
 </script>
 </body>

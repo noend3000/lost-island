@@ -35,7 +35,8 @@ const spawnPt=()=>s.spawns[world.id]||(world.id==='island'?s.spawn:null)||world.
 function setSpawn(x,y){s.spawns[world.id]={x,y};if(world.id==='island')s.spawn={x,y}}
 const tierName=t=>t>2?'Frost':t>1?'Iron':'Stone';
 const NPCN={maren:'Elder Maren',lia:'Hunter Lia'};
-const iceUnlocked=()=>s.q>=QUESTS.length;
+let mpStoryOpen=()=>false,mpPortalAwake=()=>true; // set by the multiplayer module
+const iceUnlocked=()=>s.q>=QUESTS.length||mpStoryOpen();
 /* ===== inventory ===== */
 function maxStack(id){const k=ITEMS[id].k;return (k==='tool'||(k==='eq'&&id!=='torch'))?1:99}
 function invAdd(id,n,dur){let left=n;const mx=maxStack(id);
@@ -89,7 +90,7 @@ function promptFor(t){if(!t)return '';
  if(o.t==='pedestal'&&o.lit)return '';
  if(o.t==='merchant')return 'Trade with '+SHOPS[o.shop].n;
  if(o.t==='npc')return 'Talk to '+NPCN[o.who];
- if(o.t==='portal')return (mp.active||iceUnlocked())?'Use the Ancient Portal':'Ancient Portal (dormant)';
+ if(o.t==='portal')return (mp.active?mpPortalAwake():iceUnlocked())?'Use the Ancient Portal':'Ancient Portal (dormant)';
  if(o.t==='crop')return cropStage(o)>=3?'Harvest sweet potatoes':'Crop growing ('+Math.round(cropStage(o)/3*100)+'%)';
  if(d.tool==='pick'&&bestTier('pick')<(d.tier||1))return d.n+' · needs '+tierName(d.tier||1)+' Pickaxe';
  if(d.act)return d.act+' '+d.n;
@@ -134,7 +135,7 @@ function interact(t){const o=t.o,d=OBJ[o.t],i=t.i;p.cd=.4;
  case 'smelter':openPanel('craft','Smelting');return;
  case 'merchant':openShop(o.shop);return;
  case 'npc':npcTalk2(o);return;
- case 'portal':if(!mp.active&&!iceUnlocked()){toast('The portal is dormant. Its runes match the temple glyphs. Finish the island story to awaken it.');SFX.error();return}openPanel('worlds');return;
+ case 'portal':if(mp.active&&!mpPortalAwake()){toast('The portal is dormant. When any player on this server finishes the Verdara story, it awakens for everyone.');SFX.error();openPanel('worlds');return}if(!mp.active&&!iceUnlocked()){toast('The portal is dormant. Its runes match the temple glyphs. Finish the island story to awaken it.');SFX.error();return}openPanel('worlds');return;
  case 'relic':if(!s.relics.includes(o.k))s.relics.push(o.k);world.objs[i]=null;SFX.chest();emit((t.x+.5)*16,(t.y+.5)*16,'crystal',14);banner('Frozen Relic',s.relics.length+' of 7 found',ITEMS.relic.d);gain('coins',25,t.x,t.y);addXP(30);return;
  case 'pedestal':pedestal(o);return;
  case 'igate':if(s.flags.gkey){world.objs[i]=null;s.flags.igate=1;SFX.unlock();shake=.6;emit((t.x+.5)*16,(t.y+.5)*16,'crystal',26);toast('The Glacier Key turns. The frozen gate cracks open!','gold');addXP(40)}else{toast('A frozen gate. The keyhole is shaped like a glacier.');SFX.error()}return;
@@ -263,7 +264,7 @@ function giveRewards(rw){if(!rw)return;let k=0;for(const [id,n] of Object.entrie
 function checkQuests(){
  if(s.q<QUESTS.length){const q=QUESTS[s.q];if(q.o.every(o=>objDone(o[1]))){s.q++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Mission complete',q.t,s.q<QUESTS.length?'Next: '+QUESTS[s.q].t:'You uncovered the secret of Lost Island.');if(s.q===QUESTS.length)later(storyDoneIsland,3);saveGame()}}
  for(const w2 of ['ember','wilds']){const Q=QUESTS_W[w2],qi=s.wq[w2]||0;if(!WORLDS[w2].unlocked()||qi>=Q.length)continue;const q=Q[qi];if(q.o.every(o=>objDone(o[1]))){s.wq[w2]=qi+1;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner(WORLDS[w2].n+' · mission complete',q.t,qi+1<Q.length?'Next: '+Q[qi+1].t:'Story complete!');if(qi+1===Q.length)later(()=>storyDoneW(w2),3);saveGame()}}
- if(s.q<QUESTS.length){}else if(s.iq<QUESTS_ICE.length){const q=QUESTS_ICE[s.iq];if(q.o.every(o=>objDone(o[1]))){s.iq++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Cryolune · mission complete',q.t,s.iq<QUESTS_ICE.length?'Next: '+QUESTS_ICE[s.iq].t:'The endless winter is broken.');if(s.iq===QUESTS_ICE.length)later(storyDoneIce,3);saveGame()}}
+ if(!iceUnlocked()){}else if(s.iq<QUESTS_ICE.length){const q=QUESTS_ICE[s.iq];if(q.o.every(o=>objDone(o[1]))){s.iq++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Cryolune · mission complete',q.t,s.iq<QUESTS_ICE.length?'Next: '+QUESTS_ICE[s.iq].t:'The endless winter is broken.');if(s.iq===QUESTS_ICE.length)later(storyDoneIce,3);saveGame()}}
  for(const sq of SIDES){if(s.side[sq.id]||!sideAvail(sq))continue;if(sq.o.every(o=>objDone(o[1]))){s.side[sq.id]=1;addXP(sq.xp);giveRewards(sq.rw);SFX.quest();toast('Side quest complete: '+sq.t,'gold')}}
  const sb=setBonus();if(sb==='iron')s.flags.ironset=1;if(sb==='crystal')s.flags.crystalset=1;
  for(const a of ACH){if(!s.ach.includes(a[0])&&a[3]()){s.ach.push(a[0]);toast('Achievement unlocked: '+a[1],'gold');SFX.discover()}}
