@@ -1,412 +1,123 @@
-{
-  "rules": {
-    ".read": false,
-    ".write": false,
-    "config": {
-      ".read": "auth != null",
-      ".write": false,
-      "king": {
-        ".validate": "newData.isString() && newData.val().length >= 6 && newData.val().length <= 128"
-      },
-      "$other": {
-        ".validate": false
-      }
-    },
-    "king": {
-      ".read": "auth != null",
-      ".write": false,
-      "protect": {
-        ".write": "auth != null && root.child('config').child('king').exists() && root.child('config').child('king').val() == auth.uid",
-        ".validate": "newData.isBoolean()"
-      },
-      "$other": {
-        ".validate": false
-      }
-    },
-    "names": {
-      "$uid": {
-        ".read": "auth != null",
-        ".write": "auth != null && auth.uid == $uid && !data.exists()",
-        ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && newData.parent().parent().child('unames').child(newData.val().toLowerCase()).val() == auth.uid"
-      }
-    },
-    "unames": {
-      "$name": {
-        ".read": "auth != null",
-        ".write": "auth != null && (!data.exists() || data.val() == auth.uid) && newData.val() == auth.uid",
-        ".validate": "$name.matches(/^[a-z0-9_]{3,16}$/)"
-      }
-    },
-    "users": {
-      "$uid": {
-        ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid",
-        "rooms": {
-          "$rid": {
-            ".validate": "newData.hasChildren(['n','c','t'])",
-            "n": {
-              ".validate": "newData.isString() && newData.val().length <= 32"
-            },
-            "c": {
-              ".validate": "newData.isString() && newData.val().length <= 11"
-            },
-            "t": {
-              ".validate": "newData.isNumber()"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "$other": {
-          ".validate": false
-        }
-      }
-    },
-    "codes": {
-      "$code": {
-        ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.isString() && newData.parent().parent().child('rooms').child(newData.val()).child('meta/owner').val() == auth.uid && newData.parent().parent().child('rooms').child(newData.val()).child('meta/code').val() == $code) || (data.exists() && !newData.exists() && root.child('rooms').child(data.val()).child('meta/owner').val() == auth.uid))",
-        ".validate": "$code.matches(/^ISLAND-[A-Z0-9]{4}$/)"
-      }
-    },
-    "lobby": {
-      ".read": "auth != null",
-      ".indexOn": [
-        "kind"
-      ],
-      "$rid": {
-        ".write": "auth != null && ((newData.exists() && newData.parent().parent().child('rooms').child($rid).child('meta/owner').val() == auth.uid && (newData.parent().parent().child('rooms').child($rid).child('meta/kind').val() == 'private' || !data.exists())) || (!newData.exists() && root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private'))",
-        ".validate": "newData.hasChildren(['name','world','max','kind','ownerName'])",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
-        },
-        "world": {
-          ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
-        },
-        "max": {
-          ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 20"
-        },
-        "kind": {
-          ".validate": "newData.val() == newData.parent().parent().parent().child('rooms').child($rid).child('meta/kind').val()"
-        },
-        "ownerName": {
-          ".validate": "newData.isString() && newData.val().length <= 16"
-        },
-        "$other": {
-          ".validate": false
-        },
-        "owner": {
-          ".validate": "newData.isString() && newData.val() == newData.parent().parent().parent().child('rooms').child($rid).child('meta/owner').val()"
-        }
-      }
-    },
-    "rooms": {
-      "$rid": {
-        ".write": "auth != null && !newData.exists() && data.child('meta/owner').val() == auth.uid && data.child('meta/kind').val() == 'private'",
-        "meta": {
-          ".read": "auth != null",
-          ".write": "auth != null && ((!data.exists() && newData.child('owner').val() == auth.uid && newData.child('status').val() == 'open') || (data.exists() && newData.exists() && data.child('owner').val() == auth.uid && data.child('kind').val() == 'private'))",
-          ".validate": "newData.hasChildren(['name','code','owner','ownerName','world','seed','max','pub','kind','status','created'])",
-          "name": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
-          },
-          "code": {
-            ".validate": "newData.isString() && newData.val().matches(/^ISLAND-[A-Z0-9]{4}$/) && (!data.exists() || newData.val() == data.val())"
-          },
-          "owner": {
-            ".validate": "newData.isString() && (!data.exists() || newData.val() == data.val() || newData.parent().parent().child('members').child(newData.val()).exists())"
-          },
-          "ownerName": {
-            ".validate": "newData.isString() && newData.val().length <= 16"
-          },
-          "world": {
-            ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/) && (!data.exists() || newData.val() == data.val())"
-          },
-          "seed": {
-            ".validate": "newData.isNumber() && (!data.exists() || newData.val() == data.val())"
-          },
-          "max": {
-            ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 20"
-          },
-          "pub": {
-            ".validate": "newData.isBoolean()"
-          },
-          "kind": {
-            ".validate": "(newData.val() == 'private' || newData.val() == 'everyone') && (!data.exists() || newData.val() == data.val())"
-          },
-          "status": {
-            ".validate": "newData.val() == 'open' || newData.val() == 'closed'"
-          },
-          "created": {
-            ".validate": "newData.isNumber() && ((!data.exists() && newData.val() == now) || (data.exists() && newData.val() == data.val()))"
-          },
-          "$other": {
-            ".validate": false
-          }
-        },
-        "members": {
-          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-          "$uid": {
-            ".write": "auth != null && ((auth.uid == $uid && newData.exists() && !root.child('rooms').child($rid).child('bans').child($uid).exists() && (newData.parent().parent().child('meta/status').val() == 'open' || newData.parent().parent().child('meta/owner').val() == auth.uid)) || (auth.uid == $uid && !newData.exists()) || (!newData.exists() && (root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private')))",
-            ".validate": "newData.hasChildren(['n','j']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('j').val() == now",
-            "n": {
-              ".validate": "newData.isString()"
-            },
-            "j": {
-              ".validate": "newData.isNumber()"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "bans": {
-          ".read": "auth != null",
-          "$uid": {
-            ".write": "auth != null && (root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private') && $uid != auth.uid",
-            ".validate": "newData.isBoolean()"
-          }
-        },
-        "online": {
-          ".read": "auth != null && ((root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) || root.child('rooms').child($rid).child('meta/kind').val() == 'everyone' || root.child('rooms').child($rid).child('meta/pub').val() == true)",
-          "$uid": {
-            ".write": "auth != null && ((auth.uid == $uid && (!newData.exists() || ((root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'))) || (!newData.exists() && (root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private')))",
-            ".validate": "newData.hasChildren(['n','x','y','d','t']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16",
-            "n": {
-              ".validate": "newData.isString()"
-            },
-            "x": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 140"
-            },
-            "y": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
-            },
-            "d": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
-            },
-            "m": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
-            },
-            "h": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000"
-            },
-            "t": {
-              ".validate": "newData.val() == now"
-            },
-            "a": {
-              ".validate": "newData.isString() && newData.val().length <= 160"
-            },
-            "e": {
-              ".validate": "newData.isString() && newData.val().length <= 120"
-            },
-            "$other": {
-              ".validate": false
-            },
-            "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
-            },
-            "mh": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5000"
-            },
-            "sp": {
-              ".validate": "newData.isNumber() && newData.val() <= now"
-            }
-          }
-        },
-        "pos": {
-          "$uid": {
-            ".read": "auth != null && auth.uid == $uid",
-            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-            ".validate": "newData.hasChildren(['x','y'])",
-            "x": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 140"
-            },
-            "y": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
-            },
-            "$other": {
-              ".validate": false
-            },
-            "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
-            }
-          }
-        },
-        "obj": {
-          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-          "$i": {
-            ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-            ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 1000"
-          }
-        },
-        "flr": {
-          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-          "$i": {
-            ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-            ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
-          }
-        },
-        "chat": {
-          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-          "$mid": {
-            ".write": "auth != null && !data.exists() && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-            ".validate": "newData.hasChildren(['u','n','m','t']) && newData.child('u').val() == auth.uid && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 16 && newData.child('t').val() == now && newData.parent().parent().child('rl').child(auth.uid).val() == now",
-            "u": {
-              ".validate": "newData.isString()"
-            },
-            "n": {
-              ".validate": "newData.isString()"
-            },
-            "m": {
-              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
-            },
-            "t": {
-              ".validate": "newData.isNumber()"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "rl": {
-          "$uid": {
-            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-            ".validate": "newData.val() == now && (!data.exists() || now - data.val() >= 700)"
-          }
-        },
-        "trades": {
-          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-          "$tid": {
-            ".write": "auth != null && !data.exists() && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && newData.child('a').val() == auth.uid",
-            ".validate": "newData.hasChildren(['a','an','b','bn','st','t'])",
-            "a": {
-              ".validate": "newData.isString()"
-            },
-            "b": {
-              ".validate": "newData.isString() && newData.val() != newData.parent().child('a').val() && newData.parent().parent().parent().child('members').child(newData.val()).exists()"
-            },
-            "an": {
-              ".validate": "newData.isString() && newData.val().length <= 16"
-            },
-            "bn": {
-              ".validate": "newData.isString() && newData.val().length <= 16"
-            },
-            "t": {
-              ".validate": "newData.isNumber() && (data.exists() || newData.val() == now)"
-            },
-            "st": {
-              ".write": "auth != null && (data.parent().child('a').val() == auth.uid || data.parent().child('b').val() == auth.uid)",
-              ".validate": "newData.isString() && newData.val().matches(/^(ask|open|done|cancel)$/)"
-            },
-            "ao": {
-              ".write": "auth != null && data.parent().child('a').val() == auth.uid",
-              "$item": {
-                ".validate": "$item.matches(/^[a-z0-9_]{1,24}$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
-              }
-            },
-            "bo": {
-              ".write": "auth != null && data.parent().child('b').val() == auth.uid",
-              "$item": {
-                ".validate": "$item.matches(/^[a-z0-9_]{1,24}$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
-              }
-            },
-            "ar": {
-              ".write": "auth != null && data.parent().child('a').val() == auth.uid",
-              ".validate": "newData.isString() && newData.val().length <= 600"
-            },
-            "br": {
-              ".write": "auth != null && data.parent().child('b').val() == auth.uid",
-              ".validate": "newData.isString() && newData.val().length <= 600"
-            },
-            "ad": {
-              ".write": "auth != null && data.parent().child('a').val() == auth.uid",
-              ".validate": "newData.isBoolean()"
-            },
-            "bd": {
-              ".write": "auth != null && data.parent().child('b').val() == auth.uid",
-              ".validate": "newData.isBoolean()"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "w": {
-          "$wid": {
-            ".validate": "$wid.matches(/^(island|ice|ember|wilds|sky)$/)",
-            "obj": {
-              ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-              "$i": {
-                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-                ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 1000"
-              }
-            },
-            "flr": {
-              ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-              "$i": {
-                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-                ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
-              }
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "hits": {
-          "$victim": {
-            ".read": "auth != null && auth.uid == $victim",
-            "$att": {
-              ".write": "auth != null && auth.uid == $att && $victim != $att && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && root.child('rooms').child($rid).child('members').child($victim).exists() && root.child('rooms').child($rid).child('online').child($att).exists() && root.child('rooms').child($rid).child('online').child($victim).exists() && root.child('rooms').child($rid).child('online').child($att).child('w').val() == root.child('rooms').child($rid).child('online').child($victim).child('w').val() && root.child('rooms').child($rid).child('online').child($att).child('x').val() - root.child('rooms').child($rid).child('online').child($victim).child('x').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($victim).child('x').val() - root.child('rooms').child($rid).child('online').child($att).child('x').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($att).child('y').val() - root.child('rooms').child($rid).child('online').child($victim).child('y').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($victim).child('y').val() - root.child('rooms').child($rid).child('online').child($att).child('y').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($victim).child('h').val() > 0 && (!root.child('rooms').child($rid).child('online').child($victim).child('sp').exists() || now - root.child('rooms').child($rid).child('online').child($victim).child('sp').val() > 3000) && !(root.child('config').child('king').val() == $victim && root.child('king').child('protect').val() == true)",
-              ".validate": "newData.hasChildren(['d','t','w']) && newData.parent().parent().parent().child('acd').child(auth.uid).val() == now",
-              "d": {
-                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
-              },
-              "t": {
-                ".validate": "newData.val() == now"
-              },
-              "w": {
-                ".validate": "newData.isString() && newData.val() == root.child('rooms').child($rid).child('online').child($att).child('w').val()"
-              },
-              "$other": {
-                ".validate": false
-              }
-            }
-          }
-        },
-        "acd": {
-          "$uid": {
-            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-            ".validate": "newData.val() == now && (!data.exists() || now - data.val() >= 450)"
-          }
-        },
-        "kills": {
-          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-          "$kid": {
-            ".write": "auth != null && !data.exists() && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
-            ".validate": "newData.hasChildren(['k','v','t','w']) && newData.child('v').val() == auth.uid && newData.child('k').val() != auth.uid && newData.child('t').val() == now && root.child('rooms').child($rid).child('hits').child(auth.uid).child(newData.child('k').val()).exists()",
-            "k": {
-              ".validate": "newData.isString()"
-            },
-            "v": {
-              ".validate": "newData.isString()"
-            },
-            "t": {
-              ".validate": "newData.isNumber()"
-            },
-            "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
-            },
-            "$other": {
-              ".validate": false
-            }
-          }
-        },
-        "$other": {
-          ".validate": false
-        }
-      }
-    }
-  }
-}
+Lost Island
+A 2D pixel-art survival adventure game that runs in the browser. You wash ashore on a mysterious island. Survive, craft, build a home, and explore five worlds with 34 biomes: Verdara (Tropical Island), Cryolune (Ice Kingdom), Ignivar (Fire Kingdom), Faevelia (Fairy Kingdom) and Aetherion (Sky Kingdom). In single player, Aetherion opens after the Faevelia story.
+The home screen has three modes:
+Single Player: your own island. Works as a guest or with an account.
+Multiplayer: create a private server, share its invitation code (like `ISLAND-7K3P`), and play in the same world with friends.
+World for Everyone: public worlds anyone with an account can join. Players are placed in a world with space, and a new one opens when they're all full.
+What's in this repository
+Path	What it is
+`index.html`	The complete game. HTML, CSS and JavaScript in one file. This is what GitHub Pages serves.
+`src/`	The same game split into source parts, for easier editing.
+`tools/build.sh`	Joins `src/` back into `index.html`.
+`firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
+`database.rules.json`	Security rules for the Realtime Database (multiplayer servers, live positions, shared world, chat, trades).
+`firebase.json`, `firestore.indexes.json`	Optional: lets you deploy both rule files with the Firebase CLI.
+`.nojekyll`	Tells GitHub Pages to serve the files as they are.
+There are no image, sound or font files to manage:
+Sprites, icons, maps and the logo are all drawn in code at runtime.
+Music and sound effects are made with the Web Audio API.
+Fonts (Pixelify Sans and Nunito) load from Google Fonts. If they can't load, the game falls back to system fonts.
+The Firebase SDK (v13.5.1) loads from Google's CDN only when accounts are switched on.
+Play it locally
+Because the game is one file, you can open `index.html` directly in a browser to play as a guest.
+To test accounts, serve the folder over HTTP instead (Firebase sign-in doesn't work from `file://`). In the repository folder, run:
+```bash
+python3 -m http.server 8000
+```
+Then open http://localhost:8000. If you're using Firebase, add `localhost` to your Authorized domains (it's usually there already).
+Publish on GitHub Pages
+Upload all files in this folder to the root of the `noend3000/lost-island` repository. `index.html` must be at the top level, not inside a subfolder. Include the hidden `.nojekyll` file.
+In the repository, go to Settings → Pages.
+Under Build and deployment, set Source to Deploy from a branch, choose the main branch and the / (root) folder, then click Save.
+After a minute or two the game is live at https://noend3000.github.io/lost-island/.
+All paths are relative or full URLs, so the game works inside the `/lost-island/` subpath with no changes.
+Turn on accounts and cloud saves (Firebase)
+The config is already in place. Steps 4 to 6 still need doing once in the Firebase console. If Firebase can't be reached, the game falls back to guest mode with saves kept in the browser.
+Go to https://console.firebase.google.com and create a project. The free Spark plan is enough.
+In the project, click Add app → Web. Copy the `firebaseConfig` object it shows.
+The game is already connected to the lost-island-fad95 project: the config is set near the top of `index.html` (and `src/p1.html`) as `window.LI_FIREBASE_CONFIG`. To switch projects, replace that object with another project's web config.
+The web config is meant to be public. Your players' data is protected by the security rules. Never put a service account key, private key or Admin SDK credentials in this project.
+In Authentication → Sign-in method, enable Email/Password.
+In Authentication → Settings → Authorized domains, add `noend3000.github.io`.
+In Firestore Database, create a database. Then open the Rules tab, paste the contents of `firestore.rules` and click Publish.
+Or use the Firebase CLI: run `npm i -g firebase-tools`, then `firebase login`, then `firebase use --add` (choose your project), then `firebase deploy --only firestore:rules`.
+Commit the updated `index.html`. Players can now create accounts, log in, reset passwords and keep their progress across devices.
+Username login
+`window.LI_ACCOUNT_OPTIONS = { usernameLogin: true }` lets players log in with their username. To make this work, the account email is stored in the public username lookup, so anyone who knows a username could find that player's email. Set it to `false` for email-only login, and emails won't be stored there.
+What is stored in Firestore
+Collection	Contents	Who can read
+`usernames/{name}`	Username, user ID (and email if username login is on)	Anyone, one document at a time
+`profiles/{uid}`	Username, level, avatar, playtime, number of achievements	Signed-in players
+`saves/{uid}`	The full game save and settings	Only that player
+`savemeta/{uid}`	Time of the last save and which device made it (stops an older device overwriting newer progress)	Only that player
+Editing the game
+Edit the files in `src/`, then run:
+```bash
+bash tools/build.sh
+```
+This rebuilds `index.html`. You can also edit `index.html` directly. If you do, `src/` will be out of date, so pick one way of working and stick to it.
+Saves
+Guest saves are stored in the browser's localStorage under `lost-island-save-v1`.
+When a player is logged in, the save is stored under `lost-island-save-v1:<user id>` and also synced to Firestore.
+Older saves from earlier versions of the game are migrated automatically.
+Multiplayer
+Multiplayer is real: every character you see is another signed-in player connected through your Firebase Realtime Database. There are no bots and no fake player counts. Until the Realtime Database is set up, the Multiplayer and World for Everyone buttons say that online play isn't switched on yet.
+Switch it on (one time)
+In the Firebase console (project lost-island-fad95), open Build → Realtime Database and click Create Database. Pick the location closest to your players, and start in locked mode.
+At the top of the Data tab, copy the database URL, for example `https://lost-island-fad95-default-rtdb.asia-southeast1.firebasedatabase.app`.
+In `index.html` (and `src/p1.html`), paste it into the config: `databaseURL: "https://..."`.
+Open the Rules tab of the Realtime Database, replace everything with the contents of `database.rules.json`, and click Publish.
+In Firestore Database → Rules, publish the updated `firestore.rules` (it adds the `mpchars` collection for multiplayer characters).
+Commit the new files to GitHub.
+With the CLI instead: `firebase deploy --only database,firestore:rules`.
+How it works
+Servers: each server has a fixed world seed, so every player generates the same worlds. Only changes (chopped trees, mined rocks, buildings, floors, chests, storage) are stored and shared. The server's starting world uses `rooms/{id}/obj` and `rooms/{id}/flr`; the other worlds use `rooms/{id}/w/{world}/obj` and `.../flr`.
+World travel: on a server all five worlds are open. Use a portal or the world button on the multiplayer bar. Everyone who travels to the same world on the same server meets in the same shared world. Your character (bag, gear, health, level, look) travels with you. The players list shows which world each player is in. If travel fails, you stay where you were. When you rejoin, you return to the world you were last in.
+Chests are claimed with a server transaction, so only the first player to open a chest gets its loot.
+Time comes from the server, so everyone shares the same day and night. Sleeping through the night is turned off on servers.
+Your character: multiplayer uses a separate character per account (inventory, gear, level) that travels with you between servers. It's saved in the browser and in Firestore `mpchars/{uid}`. Your single-player island is never changed by multiplayer.
+Presence: positions update about 8 times a second while moving. When a player closes the game or loses connection, the database removes them automatically. The game reconnects by itself after a short drop.
+Owners can rename the server, change the player limit, list it publicly, remove or ban players, transfer ownership, close the server (the world is saved and can be reopened) or delete it. World for Everyone servers have no owner powers.
+Security
+`database.rules.json` makes the server enforce:
+Members: only members who aren't banned can read or change a server's world, chat or trades.
+Owners: only the owner can change settings, remove or ban players, close or delete the server. A banned player can't rejoin.
+Your own data: players can only write their own position, messages and trade offers.
+Names: usernames are unique, enforced by Firestore (`usernames/{name}` belongs to exactly one account, and `profiles/{uid}.username` can never change). Every name shown in multiplayer, on characters, in chat, in trades, player lists and server owners, is looked up from that registry by the player's account ID. A modified client can't appear under someone else's name. The older `unames` and `names` records in the Realtime Database are no longer used and are left untouched.
+Chat: messages are limited to 200 characters, with a short cooldown between messages.
+The King: `config/king` can't be written by anyone from the game. `king/protect` can only be changed by that UID.
+PvP: every attack is checked by the rules (membership, world, distance, cooldown, damage cap, spawn protection, King protection).
+Worlds: world data is only accepted for the five real worlds.
+Size and format: world edits, trades and positions are size- and format-checked.
+Limits to be aware of. There are no Cloud Functions on the free plan, so the game logic runs in the players' browsers. The rules stop players from changing other players' data or settings. They can't stop someone with a modified browser from giving their own character items, or from editing world objects on a server they belong to. Trades are honoured by both players' games. Server capacity is checked when joining. Hostile creatures and bosses are still separate for each player: you can fight side by side, but each player sees their own creatures.
+The King of Lost Island
+One account, the game creator's, is the King. The King is identified only by a Firebase Authentication UID stored at `config/king` in the Realtime Database. The rules make `config` read-only for everyone, including the King, so it can only be set in the Firebase console. Usernames play no part, so nobody can copy or claim the role.
+To set it (one time, after publishing `database.rules.json`):
+Get your UID. Firebase console → Authentication → Users, find your creator account and copy its User UID. You can also copy the Player ID from the account page in the game; it's the same value.
+Store it at `/config/king`. Firebase console → Realtime Database → Data. Hover the top line (the database URL) and click +. Enter the key `config` and click + next to it to add a child. Enter the key `king`, paste the UID as the value, and click Add. The result should show `config` → `king: "your UID"`.
+Or with the Firebase CLI: `firebase database:set /config/king --data '"YOUR_UID"'` (note the double quotes inside the single quotes, so it's stored as text).
+Check it: log in with the creator account and start a game. The King protection switch appears under your health bars, and your character wears the crown.
+The console and CLI use your owner access, which security rules don't restrict. No one using the game, including you, can create, change or delete `/config/king`. To change the King later, edit or delete the value in the console the same way.
+The King gets:
+a golden crown, a KING title above the name, and a royal aura
+a KING badge in player lists and chat
+a royal announcement when entering a server or another player's world
+The King protection switch (shown only to the King, under the health bars) is stored at `king/protect`, and the rules allow only the `config/king` UID to change it. While it's ON, the King's health can't go down: not from creatures, bosses, cold, heat or hunger, and the King can't die. Everyone sees a golden shield and a Protected badge. Turning it OFF restores normal damage.
+The switch is also in the Character panel (key K), shown only to the King. While protection is ON, the server refuses every PvP attack on the King. Creature, boss, hazard, hunger and cold damage are calculated in the King's own game, which reads the protection state from the server. The protection setting is the same on every server and in every world, and stays on after travelling or reconnecting.
+PvP (multiplayer only)
+On every multiplayer server, private and World for Everyone, in all five worlds, players can fight each other with the normal attack key (E or the Act button). The attack goes to whatever is closest in front of you: a creature or another player. Single player never has PvP.
+Interface: health bars above every player, damage numbers, hit flashes, a red arrow over the player you'd hit, a PvP badge, an In combat status, a Nearby chip showing the closest player and distance, combat notifications, "Defeated by…" and "Victory" messages, and defeat announcements in chat.
+Fair-play rules: 0.5 s between attacks, 3 seconds of protection after respawning or arriving in a world, a small knockback, and armour reduces damage as it does against creatures. Being defeated works like any collapse: you wake up at camp and lose 30% of carried resources and food.
+How attacks are checked
+Each attack is written to `rooms/{id}/hits/{victim}/{attacker}`. `database.rules.json` accepts it only if:
+the attacker is the signed-in account and a member of the server, and isn't banned
+both players are online and alive, in the same world, and within 2.5 tiles
+at least 0.45 s has passed since the attacker's last attack
+the damage is between 1 and 60 (the game's real maximum is 55)
+the target respawned more than 3 seconds ago
+the target is not the Creator King with protection ON
+Only the hit player can read their hits. Defeat records (`rooms/{id}/kills`) can only be written by the defeated player and must name someone who actually hit them.
+Limits on the free (Spark) plan
+The rules stop illegal attacks, but each player's health still lives in their own browser. A modified game could ignore hits it legitimately received, or report a false health value. Making health fully server-owned needs Cloud Functions, which require the pay-as-you-go Blaze plan.
+Usage on the free (Spark) plan
+The Realtime Database free tier allows 100 simultaneous connections and 10 GB of downloads a month. A few friends playing for hours stay well inside this. Busy public worlds use more, so watch Realtime Database → Usage.
