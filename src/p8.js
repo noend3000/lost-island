@@ -103,7 +103,7 @@ async function mpEnter(rid,meta){
   p=s.p;const ps=ps0&&(ps0.w||meta.world)===wid?ps0:null;const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
   mpSyncTime();beginPlay();setLoad(100);hideLoading();
-  mpSubscribe();await mpOnlineSet();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(kingMe()){banner('Royal arrival','Welcome, Your Majesty','Everyone on '+meta.name+' has been told of your arrival.');mpSys('You entered as the King of Lost Island.')}
+  mpSubscribe();await mpOnlineSet();pvpSubscribe();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(kingMe()){banner('Royal arrival','👑 '+mp.name.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!','Everyone on '+meta.name+' has been told of your arrival.');mpSys('👑 '+mp.name.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!')}
   if(meta.kind!=='everyone'&&meta.owner===acct.user.uid&&!mp.welcomed){mp.welcomed=1;toast('Share code '+meta.code+' so friends can join.','good')}
  }catch(e){console.error(e);mp.active=false;mp.rid=null;hideLoading();mpCleanup();if(mode!=='play'){$('menu').hidden=false;refreshMenu()}dlg({title:'Couldn\'t join',body:'<p>'+esc(mpErr(e))+'</p>',buttons:[{label:'OK',primary:1}]})}}
 function mpSubWorld(wid){mpUnsubWorld();const base=mpWBase(wid),L=(fn,...a)=>mp.wunsub.push(fn(...a,er=>console.warn('mp world listen',er)));
@@ -126,7 +126,7 @@ function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,..
  L(fbD.onValue,RR(base+'bans/'+uid),sn=>{if(mp.active&&sn.exists())mpKicked('You were banned from this server by its owner.')});
  L(fbD.onChildAdded,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()));
  L(fbD.onChildChanged,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()))}
-const mpPresence=()=>({n:mp.name,w:world.id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
+const mpPresence=()=>({n:mp.name,w:world.id,mh:maxHp(),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
 async function mpOnlineSet(){if(!mp.active)return;mp.onlineReady=false;const r=RR('rooms/'+mp.rid+'/online/'+acct.user.uid);
  try{await fbD.onDisconnect(r).remove();await fbD.set(r,mpPresence());mp.lastBeat=Date.now();mp.onlineReady=true}catch(e){console.warn('presence',e)}}
 
@@ -151,11 +151,11 @@ async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried'
 // ---------- remote players ----------
 function mpOther(uid,v){if(!v||uid===acct.user.uid)return;let o=mp.others[uid];const isNew=!o;
  if(!o)o=mp.others[uid]={uid,x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
- const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;if(ow&&ow!==nw){o.x=v.x;o.y=v.y;if(isLiveOnline(v))vnameGet(uid).then(n=>{mpSys((isKing(uid)?'The King, ':'')+(n||'A player')+' traveled to '+wName(nw)+'.');if(isKing(uid)&&nw===world.id)banner('Royal arrival','The King has arrived in '+wName(nw),'')})}
- o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
+ const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;if(ow&&ow!==nw){o.x=v.x;o.y=v.y;if(isLiveOnline(v))vnameGet(uid).then(n=>{if(isKing(uid)&&nw===world.id){const t='👑 '+(n||'The King').toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!';mpSys(t);banner('Royal arrival',t,wName(nw))}else mpSys((isKing(uid)?'The Creator King, ':'')+(n||'A player')+' traveled to '+wName(nw)+'.')})}
+ o.mh=v.mh;o.sp=v.sp;o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
  if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
  if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
- vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v)){const nm=q?q.n:n||'A player';if(isKing(uid)){mpSys('The King of Lost Island, '+nm+', has entered the server!');banner('Royal arrival','The King has arrived',nm+' rules over all five worlds of Lost Island.');SFX.lvl()}else mpSys(nm+' joined the server.')}if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
+ vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v)){const nm=q?q.n:n||'A player';if(isKing(uid)){mpSys('👑 '+nm.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!');banner('Royal arrival','👑 '+nm.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!','');SFX.lvl()}else mpSys(nm+' joined the server.')}if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
 function mpList(list,x0,x1,y0,y1){if(!mp.active||mode!=='play')return;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o)||o.w!==world.id)continue;if(o.x>x0-2&&o.x<x1+2&&o.y>y0-2&&o.y<y1+3)list.push([o.y,3,o])}}
 function mpDrawOther(c,o){const moving=Math.hypot(o.tx-o.x,o.ty-o.y)>.02||o.m;const sp=charSprite(o.app,o.d,moving?Math.floor(o.anim)%4:0,o.arm),x=Math.round(o.x*16),y=Math.round(o.y*16);
  EL(c,x,y,5,2,'rgba(0,0,0,.25)');c.drawImage(sp,x-sp.width/2,y-sp.height+1);nameTag(c,x,y-27,o.n)}
@@ -173,7 +173,7 @@ function mpTick(dt){if(!mp.active||mp.leaving||mp.traveling)return;const now=Dat
 function mpSyncTime(){if(!mp.meta)return;const t=420+Math.max(0,(mpNow()-(mp.meta.created||mpNow()))/1000*3);s.time=t;s.day=dayNum()}
 
 // ---------- leaving ----------
-function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mpUnsubWorld();mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
+function mpCleanup(){for(const u of mp.unsub){try{u()}catch(e){}}mp.unsub=[];mpUnsubWorld();pvpUnsub();mp.others={};mp.snapO=null;mp.snapF=null;mpHudShow(false);
  ['mpPlayers','mpTrade'].forEach(id=>$(id).hidden=true)}
 const _tmMP=toMenu;
 async function mpLeave(msg){if(!mp.active)return;mp.leaving=true;if(mp.traveling){hideLoading();frozen=false;mp.traveling=false}const rid=mp.rid,uid=acct.user.uid;
@@ -207,7 +207,7 @@ async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]
   const pt=world.poi.portal;p.x=pt?pt[0]+.5:world.spawn.x;p.y=pt?pt[1]+1.8:world.spawn.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   ents=[];parts=[];floats=[];proj.length=0;s.weather={k:'clear',until:s.time+240};rainI=0;populate(true);scanEnv();reveal();cam.x=-9999;trackSig='';
   mpSubWorld(id);
-  await step(fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),t:TSV()}),'announcing your arrival');
+  await step(fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),sp:TSV(),t:TSV()}),'announcing your arrival');
   fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),w:id}).catch(()=>{});
   mp.lastSent='';mp.px=p.x;mp.py=p.y;setLoad(100);hideLoading();frozen=false;mpBarUI();mpCountUI();
   banner('World travel',wName(id)+(WORLDS[id].sub?' · '+WORLDS[id].sub:''),WORLDS[id].d);mpSys('You traveled to '+wName(id)+'.');mpSaveChar(false)}
@@ -259,7 +259,7 @@ $('mpManage').onclick=()=>{$('mpPlayers').hidden=true;openMP('manage',mp.rid)};
 function mpPlayersUI(){const m=mp.meta,me=acct.user.uid,own=m.owner===me&&m.kind!=='everyone';
  $('mpPT').textContent=m.name;$('mpPInfo').textContent=(m.kind==='everyone'?'Public world':'Owner: '+vname(m.owner,m.ownerName))+' · '+mpOnlineList().length+' of '+m.max+' online'+(m.kind==='everyone'?'':' · Code '+m.code);
  $('mpManage').hidden=!own;$('mpCopy2').hidden=m.kind==='everyone';
- $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow'+(isKing(u.uid)?' kingrow':'')+'"><div class="si"><b>'+esc(u.n)+(isKing(u.uid)?' <span class="pill king">KING</span>'+(king.protect?' <span class="pill on">Protected</span>':''):'')+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>In '+esc(wName(u.w))+(u.w===world.id&&!u.me?' · near you':'')+'</small></div>'+
+ $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow'+(isKing(u.uid)?' kingrow':'')+'"><div class="si"><b>'+esc(u.n)+(isKing(u.uid)?' <span class="pill king">CREATOR KING</span>'+(king.protect?' <span class="pill on">Protected</span>':''):'')+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>In '+esc(wName(u.w))+(u.w===world.id&&!u.me?' · near you':'')+'</small></div>'+
   (u.me?'':'<button class="btn sm" data-trade="'+u.uid+'">Trade</button><button class="btn alt sm" data-mute="'+u.uid+'">'+(mp.muted[u.uid]?'Unmute':'Mute')+'</button>'+(own?'<button class="btn alt sm" data-kick="'+u.uid+'">Remove</button><button class="btn coral sm" data-ban="'+u.uid+'">Ban</button>':''))+'</div>').join('')}
 $('mpPList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.trade){$('mpPlayers').hidden=true;mpTradeStart(b.dataset.trade)}
@@ -345,7 +345,7 @@ async function mpManageUI(rid){mp.mgRid=rid;mpBusy('Loading server settings…')
   mpShowV('manage');$('mgCode').textContent=m.code;$('mgName').value=m.name;$('mgMax').value=m.max;$('mgPub').checked=!!m.pub;
   $('mgClose').textContent=m.status==='open'?'Save and close server':'Server is closed (join to reopen)';$('mgClose').disabled=m.status!=='open';
   const uid=acct.user.uid;
-  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(isKing(u)?' <span class="pill king">KING</span>':'')+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
+  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(isKing(u)?' <span class="pill king">CREATOR KING</span>':'')+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
   $('mgBans').innerHTML=Object.keys(bv).map(u=>'<div class="srow"><div class="si"><b>'+esc(VN[u]||(mp.mgMembers[u]&&mp.mgMembers[u].n)||'Banned player')+'</b><small>'+esc(u)+'</small></div><button class="btn alt sm" data-unban="'+u+'">Unban</button></div>').join('')||'<div class="empty">Nobody is banned.</div>'}
  catch(e){mpFail('mine',e)}}
 async function mpManageSave(){const rid=mp.mgRid,m=mp.mgMeta,name=$('mgName').value.trim().slice(0,32),max=+$('mgMax').value,pub=$('mgPub').checked;
@@ -437,11 +437,73 @@ function kingTitle(c,x,y){c.save();c.font='700 5px Nunito, sans-serif';c.textAli
  c.fillStyle='#5a3a06';c.fillRect(x-w2/2-1,y-4,w2+2,8);c.fillStyle='#ffcf3a';c.fillRect(x-w2/2,y-3,w2,6);c.fillStyle='#4a2a00';c.fillText('KING',x,y+.4);c.restore()}
 function kingShield(c,x,y){c.save();const pulse=.55+Math.sin(T*4)*.15;c.globalAlpha=pulse;c.strokeStyle='#ffd34a';c.lineWidth=1.2;c.beginPath();c.ellipse(x,y-10,11,15,0,0,Math.PI*2);c.stroke();
  c.globalAlpha=.12;c.fillStyle='#ffe58a';c.fill();c.globalAlpha=pulse*.8;c.fillStyle='#fff6c8';const a=T*2;c.fillRect(Math.round(x+Math.cos(a)*11),Math.round(y-10+Math.sin(a)*15),2,2);c.restore()}
-function kingDecor(c,x,y,named,protect){kingCrown(c,x,y-22);kingTitle(c,x,named?y-37:y-31);if(protect)kingShield(c,x,y)}
+function kingDecor(c,x,y,named,protect,bar){kingCrown(c,x,y-22);kingTitle(c,x,bar?y-42:named?y-37:y-31);if(protect)kingShield(c,x,y)}
 {const _dp=drawPlayer;drawPlayer=function(c){const me=kingMe(),x=Math.round(p.x*16),y=Math.round(p.y*16);if(me)kingAura(c,x,y);_dp(c);if(me)kingDecor(c,x,y,settings.showName!==false&&!!(acct.profile&&acct.profile.username),king.protect)}}
-{const _do=mpDrawOther;mpDrawOther=function(c,o){const k=isKing(o.uid),x=Math.round(o.x*16),y=Math.round(o.y*16);if(k)kingAura(c,x,y);_do(c,o);if(k)kingDecor(c,x,y,true,king.protect)}}
-{const _rp=renderProfile;renderProfile=function(){_rp();if(kingMe())$('pName').insertAdjacentHTML('beforeend',' <span class="pill king">KING</span>')}}
-window.__LImp=mp;window.__LIking=king;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,hurt:d=>hurtPlayer(d),get fbD(){return fbD}};
+{const _do=mpDrawOther;mpDrawOther=function(c,o){const k=isKing(o.uid),x=Math.round(o.x*16),y=Math.round(o.y*16);if(k)kingAura(c,x,y);_do(c,o);if(k)kingDecor(c,x,y,true,king.protect,true)}}
+{const _rp=renderProfile;renderProfile=function(){_rp();if(kingMe())$('pName').insertAdjacentHTML('beforeend',' <span class="pill king">CREATOR KING</span>')}}
+// ================= PvP (multiplayer only; never in single player) =================
+// An attack is a write to rooms/{id}/hits/{victim}/{attacker}. The database rules accept it only if both players are
+// members, online, alive and in the same world, close enough, the attacker isn't attacking too fast, the damage is
+// within the game's maximum, the victim isn't just respawned, and the victim isn't the King with protection ON.
+const PVP={range:1.6,cd:.5,maxDmg:60,lastCombat:0,lastHitBy:null,lastHitAt:0,target:null,joinT:0,lastToast:0,unsub:[]};
+const pvpOn=()=>mp.active&&mode==='play'&&!dead&&!mp.traveling&&!mp.leaving;
+const pvpSafeUntil=o=>(o.sp||0)+3000;
+function pvpTarget(){if(!pvpOn())return null;const [fx,fy]=DIRS[p.dir|0]||[0,1];let best=null,bd=PVP.range;
+ for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o)||o.w!==world.id||!(o.h>0))continue;if(mpNow()<pvpSafeUntil(o))continue;
+  const dx=o.x-p.x,dy=o.y-p.y,d=Math.hypot(dx,dy);if(d>bd)continue;if(d>.35&&(dx*fx+dy*fy)/d<-.2)continue;best=o;bd=d}return best}
+async function pvpAttack(o){const me=acct.user.uid;swingAnim('weapon');p.cd=PVP.cd;SFX.swing();
+ const dmg=Math.max(1,Math.min(PVP.maxDmg,attackP()+rnd(0,3)));PVP.lastCombat=Date.now();
+ try{await fbD.update(RR('rooms/'+mp.rid),{['hits/'+o.uid+'/'+me]:{d:dmg,t:TSV(),w:world.id},['acd/'+me]:TSV()});
+  o.hitFx=.3;SFX.hit();emit(o.x*16,(o.y-.6)*16,'spark',10);floatText(o.x*16,(o.y-1.7)*16,'-'+dmg,'#ffd34a')}
+ catch(e){const prot=isKing(o.uid)&&king.protect;floatText(o.x*16,(o.y-1.7)*16,prot?'Protected':'Blocked','#ffe58a');
+  if(Date.now()-PVP.lastToast>2500){PVP.lastToast=Date.now();toast(prot?'The Creator King is protected. Your attack has no effect.':'That attack was blocked (too far, too fast, or the player just respawned).','bad')}}}
+{const _da=doAction;doAction=function(){if(pvpOn()&&p.cd<=0){const t=pvpTarget();if(t){const ct=target,td=Math.hypot(t.x-p.x,t.y-p.y);
+   const cd2=ct?(ct.kind==='ent'?Math.hypot(ct.e.x-p.x,ct.e.y-p.y):Math.hypot(ct.x+.5-p.x,ct.y+.5-p.y)):9;if(td<=cd2){pvpAttack(t);return}}}_da()}}
+function pvpSubscribe(){pvpUnsub();if(!mp.active)return;const me=acct.user.uid,base='rooms/'+mp.rid+'/';PVP.joinT=mpNow();
+ const onHit=sn=>{const v=sn.val();if(v&&typeof v.d==='number')pvpHit(sn.key,v)};
+ PVP.unsub.push(fbD.onChildAdded(RR(base+'hits/'+me),onHit,e=>console.warn('hits',e)),fbD.onChildChanged(RR(base+'hits/'+me),onHit,e=>console.warn('hits',e)),
+  fbD.onChildAdded(fbD.query(RR(base+'kills'),fbD.limitToLast(10)),sn=>pvpKill(sn.val()),e=>console.warn('kills',e)))}
+function pvpUnsub(){for(const u of PVP.unsub){try{u()}catch(e){}}PVP.unsub=[]}
+function pvpHit(att,v){if(!pvpOn()||v.w!==world.id)return;const age=mpNow()-(v.t||0);if(age>4000||(v.t||0)<PVP.joinT-500)return;
+ const key=att+':'+v.t;if(PVP.seen===key)return;PVP.seen=key;
+ const o=mp.others[att],nm=o?o.n:'A player';PVP.lastCombat=Date.now();
+ if(kingSafe()){floatText(p.x*16,(p.y-1.4)*16,'Protected','#ffd34a');return}
+ PVP.lastHitBy=att;PVP.lastHitAt=Date.now();const hp0=p.hp;p.inv=0;hurtPlayer(Math.min(PVP.maxDmg,v.d));
+ if(o){const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy)||1;const nx=p.x+dx/d*.45,ny=p.y+dy/d*.45;if(!blocked(nx,ny)){p.x=nx;p.y=ny}}
+ if(p.hp<hp0&&Date.now()-PVP.lastToast>1200){PVP.lastToast=Date.now();toast(nm+' hit you for '+Math.round(hp0-p.hp)+'!','bad')}
+ mpSendHp()}
+function mpSendHp(){if(!mp.active||!mp.onlineReady)return;mp.lastH=Math.round(p.hp);fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{h:Math.max(0,Math.round(p.hp)||0),t:TSV()}).catch(()=>{})}
+function pvpKill(v){if(!v||!mp.active||mpNow()-(v.t||0)>10000)return;const me=acct.user.uid;
+ Promise.all([vnameGet(v.k),vnameGet(v.v)]).then(([kn,vn])=>{kn=kn||'A player';vn=vn||'a player';
+  mpSys('⚔ '+kn+' defeated '+vn+(v.w?' in '+wName(v.w):'')+'.');
+  if(v.k===me){banner('Victory','You defeated '+vn,'');SFX.lvl()}})}
+// defeat by another player: same penalty as any collapse, but the dialog says who won, and the defeat is announced
+{const _d=die;die=function(){const pvpKiller=mp.active&&PVP.lastHitBy&&Date.now()-PVP.lastHitAt<6000?PVP.lastHitBy:null;_d();
+  if(mp.active){mpSendHp();if(pvpKiller&&dead){const kn=(mp.others[pvpKiller]&&mp.others[pvpKiller].n)||'another player';PVP.lastHitBy=null;
+    fbD.set(fbD.push(RR('rooms/'+mp.rid+'/kills')),{k:pvpKiller,v:acct.user.uid,t:TSV(),w:world.id}).catch(e=>console.warn('kill report',e));
+    $('dTitle').textContent='Defeated by '+kn;$('dBody').innerHTML='<p>'+esc(kn)+' defeated you in '+esc(wName(world.id))+'. You will wake up at camp with 3 seconds of protection.</p><p>Tip: better weapons and armour make a big difference in PvP.</p>'}}}}
+{const _rs=respawn;respawn=function(){_rs();if(mp.active&&mp.onlineReady)fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{h:Math.max(0,Math.round(p.hp)),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),t:TSV()}).catch(()=>{})}}
+// health bar, target marker and hit flash over other players
+function pvpOverlay(c,o){const x=Math.round(o.x*16),y=Math.round(o.y*16),mh=o.mh||100,f=Math.max(0,Math.min(1,(o.h||0)/mh));
+ c.fillStyle='rgba(4,24,30,.85)';c.fillRect(x-11,y-36,22,4);c.fillStyle=f>.5?'#7bd35e':f>.25?'#ffcf4a':'#ff6b6b';c.fillRect(x-10,y-35,Math.round(20*f),2);
+ if(mpNow()<pvpSafeUntil(o)){c.strokeStyle='rgba(180,240,255,.8)';c.beginPath();c.ellipse(x,y-10,9,13,0,0,Math.PI*2);c.stroke()}
+ if(PVP.target===o){const b=Math.sin(T*8)*1.5,ty=isKing(o.uid)?y-53:y-45;c.fillStyle='#ff5a3a';c.beginPath();c.moveTo(x-4,ty+b);c.lineTo(x+4,ty+b);c.lineTo(x,ty+5+b);c.fill()}
+ if(o.hitFx>0){c.save();c.globalAlpha=Math.min(1,o.hitFx*3);c.fillStyle='rgba(255,90,60,.45)';c.beginPath();c.ellipse(x,y-10,8,12,0,0,Math.PI*2);c.fill();c.restore()}}
+{const _do=mpDrawOther;mpDrawOther=function(c,o){_do(c,o);pvpOverlay(c,o)}}
+// combat HUD: PvP badge, in-combat indicator, nearest player
+function pvpHud(){if(!mp.active)return;const now=Date.now();PVP.target=pvpTarget();
+ let near=null,nd=12;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o)||o.w!==world.id)continue;const d=Math.hypot(o.x-p.x,o.y-p.y);if(d<nd){nd=d;near=o}}
+ $('pvpCombat').hidden=now-PVP.lastCombat>8000;$('pvpNear').hidden=!near;if(near)$('pvpNear').textContent=(PVP.target===near?'Attack ':'Nearby: ')+near.n+' · '+Math.max(1,Math.round(nd))+' m'}
+{const _mt=mpTick;mpTick=function(dt){_mt(dt);if(!mp.active)return;for(const u in mp.others){const o=mp.others[u];if(o.hitFx>0)o.hitFx-=dt}
+  if(Math.round(p.hp)!==mp.lastH&&Date.now()-(mp.lastHSend||0)>250){mp.lastHSend=Date.now();mpSendHp()}pvpHud()}}
+// Creator King switch in the Character panel (shown only to the King; the database decides who may switch it)
+{const _rc=renderChar;renderChar=function(){const html=_rc();if(!kingMe())return html;const on=king.protect;
+ return '<div class="card kingcard"><h3>Creator King</h3><p style="margin:4px 0 0">You are the Creator King of Lost Island. Your crown, title and aura appear on every server and in all five worlds.</p>'+
+  '<div class="kingrow2"><button class="kswitch" id="kingSwitch" role="switch" aria-checked="'+on+'" aria-label="King protection"></button><span class="kstate '+(on?'on':'off')+'">KING PROTECTION: '+(on?'ON':'OFF')+'</span></div>'+
+  '<p style="margin:8px 0 0;font-size:13px;color:var(--mute)">'+(on?'No player, creature, boss, hazard, hunger or cold can hurt you, and you cannot die.':'You take normal damage from players, creatures, bosses and hazards.')+'</p></div>'+html}}
+$('pBody').addEventListener('click',e=>{if(e.target.closest('#kingSwitch'))kingToggle()});
+{const _kc=kingProtectChanged;kingProtectChanged=function(){_kc();if(!$('panel').hidden&&panelTab==='char')renderPanel()}}
+window.__LImp=mp;window.__LIking=king;window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
 }
 </script>
 </body>

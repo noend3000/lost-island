@@ -481,7 +481,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
 </div>
 <div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt">King protection <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
 <div id="mpHud" hidden>
- <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpbtn mpworld" id="mpWorld" title="Travel to another world"></button><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button></div>
+ <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpbtn mpworld" id="mpWorld" title="Travel to another world"></button><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button><span class="pvpb" title="Players can fight each other on this server">PvP</span><span class="pvpc" id="pvpCombat" hidden>In combat</span><span class="pvpn" id="pvpNear" hidden></span></div>
  <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
  <div id="mpLog" aria-live="polite"></div>
  <form id="mpChatForm" hidden><input id="mpChatIn" maxlength="200" placeholder="Say something… (Enter to send, Esc to close)" autocomplete="off"><button class="btn sm" type="submit">Send</button></form>
@@ -693,5 +693,19 @@ select.inp{appearance:auto}
 #kingHud.on{box-shadow:0 0 0 2px #ffcf3a,0 0 18px rgba(255,207,58,.55)}#kingHud b{color:#ff9a7a}#kingHud.on b{color:#b8f0a0}
 .kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}
 @media(max-width:680px){#kingHud{top:auto;bottom:calc(env(safe-area-inset-bottom) + 330px);left:10px;transform:none;font-size:12px;padding:4px 6px}}
+</style>
+<style>
+/* ===== PvP + Creator King panel ===== */
+.pvpb{font:800 11px Nunito;letter-spacing:.5px;padding:4px 8px;border-radius:7px;background:linear-gradient(#ff7a59,#c8432a);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.pvpc{font:800 11px Nunito;padding:4px 8px;border-radius:7px;background:#5a1a12;color:#ffb3a0;border:1px solid #ff7a59;animation:pvpPulse 1s ease-in-out infinite}
+@keyframes pvpPulse{50%{box-shadow:0 0 10px rgba(255,90,60,.7)}}
+.pvpn{font:700 12px Nunito;color:var(--sand);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.kingcard{border:2px solid #c99a2a!important;background:linear-gradient(135deg,rgba(255,207,58,.18),rgba(10,47,55,1) 55%)!important;margin-bottom:12px}
+.kingcard h3{color:#ffd34a!important}.kingrow2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.kswitch{position:relative;width:64px;height:32px;border-radius:20px;border:2px solid #8a6a2a;background:#2a1a08;cursor:pointer;flex:none}
+.kswitch::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#bba070;transition:left .15s,background .15s}
+.kswitch[aria-checked=true]{background:#5a4a10;box-shadow:0 0 12px rgba(255,207,58,.6)}.kswitch[aria-checked=true]::after{left:35px;background:#ffd34a}
+.kstate{font:800 16px 'Pixelify Sans';letter-spacing:.5px}.kstate.on{color:#b8f0a0}.kstate.off{color:#ffb3a0}
+@media(max-width:680px){.mpbar{flex-wrap:wrap;row-gap:4px;max-width:calc(100vw - 20px)}.mpbar .mpcode{display:none}.pvpn{max-width:150px}.pvpb,.pvpc{font-size:10px;padding:3px 6px}}
 </style>
 <div id="fade"></div>
