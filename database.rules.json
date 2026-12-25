@@ -2,6 +2,27 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "config": {
+      ".read": "auth != null",
+      ".write": false,
+      "king": {
+        ".validate": "newData.isString() && newData.val().length >= 6 && newData.val().length <= 128"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "king": {
+      ".read": "auth != null",
+      ".write": false,
+      "protect": {
+        ".write": "auth != null && root.child('config').child('king').exists() && root.child('config').child('king').val() == auth.uid",
+        ".validate": "newData.isBoolean()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
     "names": {
       "$uid": {
         ".read": "auth != null",
@@ -184,6 +205,12 @@
             },
             "w": {
               ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
+            },
+            "mh": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5000"
+            },
+            "sp": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
             }
           }
         },
@@ -305,9 +332,6 @@
             }
           }
         },
-        "$other": {
-          ".validate": false
-        },
         "w": {
           "$wid": {
             ".validate": "$wid.matches(/^(island|ice|ember|wilds|sky)$/)",
@@ -329,20 +353,59 @@
               ".validate": false
             }
           }
+        },
+        "hits": {
+          "$victim": {
+            ".read": "auth != null && auth.uid == $victim",
+            "$att": {
+              ".write": "auth != null && auth.uid == $att && $victim != $att && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && root.child('rooms').child($rid).child('members').child($victim).exists() && root.child('rooms').child($rid).child('online').child($att).exists() && root.child('rooms').child($rid).child('online').child($victim).exists() && root.child('rooms').child($rid).child('online').child($att).child('w').val() == root.child('rooms').child($rid).child('online').child($victim).child('w').val() && root.child('rooms').child($rid).child('online').child($att).child('x').val() - root.child('rooms').child($rid).child('online').child($victim).child('x').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($victim).child('x').val() - root.child('rooms').child($rid).child('online').child($att).child('x').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($att).child('y').val() - root.child('rooms').child($rid).child('online').child($victim).child('y').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($victim).child('y').val() - root.child('rooms').child($rid).child('online').child($att).child('y').val() <= 2.5 && root.child('rooms').child($rid).child('online').child($victim).child('h').val() > 0 && (!root.child('rooms').child($rid).child('online').child($victim).child('sp').exists() || now - root.child('rooms').child($rid).child('online').child($victim).child('sp').val() > 3000) && !(root.child('config').child('king').val() == $victim && root.child('king').child('protect').val() == true)",
+              ".validate": "newData.hasChildren(['d','t','w']) && newData.parent().parent().parent().child('acd').child(auth.uid).val() == now",
+              "d": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 60"
+              },
+              "t": {
+                ".validate": "newData.val() == now"
+              },
+              "w": {
+                ".validate": "newData.isString() && newData.val() == root.child('rooms').child($rid).child('online').child($att).child('w').val()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "acd": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
+            ".validate": "newData.val() == now && (!data.exists() || now - data.val() >= 450)"
+          }
+        },
+        "kills": {
+          ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
+          "$kid": {
+            ".write": "auth != null && !data.exists() && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
+            ".validate": "newData.hasChildren(['k','v','t','w']) && newData.child('v').val() == auth.uid && newData.child('k').val() != auth.uid && newData.child('t').val() == now && root.child('rooms').child($rid).child('hits').child(auth.uid).child(newData.child('k').val()).exists()",
+            "k": {
+              ".validate": "newData.isString()"
+            },
+            "v": {
+              ".validate": "newData.isString()"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "w": {
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
         }
-      }
-    },
-    "config": {
-      ".read": "auth != null"
-    },
-    "king": {
-      ".read": "auth != null",
-      "protect": {
-        ".write": "auth != null && root.child('config/king').val() == auth.uid",
-        ".validate": "newData.isBoolean()"
-      },
-      "$other": {
-        ".validate": false
       }
     }
   }
