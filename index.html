@@ -409,6 +409,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
      <div class="phead"><canvas id="pAv" width="60" height="72"></canvas><div><h3 id="pName"></h3><p class="amute" id="pEmail"></p><span class="vbadge" id="pVer"></span></div></div>
      <div class="vwarn" id="pVwarn" hidden><span>Check your inbox to verify your email.</span><button class="btn alt sm" id="pResend">Resend email</button><button class="btn alt sm" id="pRecheck">I've verified</button></div>
      <div class="astats" id="pStats"></div>
+     <div class="card royalst" id="royalStatus"></div>
      <h4>Achievements <span class="amute" id="pAchN"></span></h4>
      <div class="achgrid" id="pAch"></div>
      <h4>Cloud save</h4>
@@ -479,7 +480,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   </div>
  </div>
 </div>
-<div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt">King protection <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
+<div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt"><span id="kingRole">King protection</span> <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
 <div id="mpHud" hidden>
  <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpbtn mpworld" id="mpWorld" title="Travel to another world"></button><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button><span class="pvpb" title="Players can fight each other on this server">PvP</span><span class="pvpc" id="pvpCombat" hidden>In combat</span><span class="pvpn" id="pvpNear" hidden></span></div>
  <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
@@ -686,12 +687,18 @@ select.inp{appearance:auto}
 <style>
 /* ===== world travel + King ===== */
 .mpworld{display:inline-flex;align-items:center;gap:6px}.mpworld::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--wc,#5cbf4a);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
-.pill.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00;box-shadow:0 0 0 1px #8a5a06}
+.pill.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00;box-shadow:0 0 0 1px #8a5a06}.pill.queen{background:linear-gradient(#ffd0ea,#ff86c3 60%,#ffd76a);color:#5a0f38;box-shadow:0 0 0 1px #a8327a}
+.cbadge{display:inline-block;margin-right:5px;padding:0 5px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.03em;vertical-align:1px}.cbadge.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00}.cbadge.queen{background:linear-gradient(#ffd0ea,#ff86c3);color:#5a0f38}
+.cm.queen b{color:#ffa6d6}.cm.queen{box-shadow:inset 3px 0 0 #ff86c3}.srow.kingrow.queen{border-color:#d0558f;background:linear-gradient(90deg,rgba(255,134,195,.16),rgba(10,47,55,1) 60%)}
+#kingHud.queen{background:linear-gradient(#4a1838,#2a0c20);border-color:#b24a86;color:#ffd6ee}#kingHud.queen.on{box-shadow:0 0 0 2px #ff9ed2,0 0 18px rgba(255,140,200,.55)}
+.kingcard.queen{border-color:#d0558f!important;background:linear-gradient(135deg,rgba(255,134,195,.2),rgba(255,207,58,.08) 35%,rgba(10,47,55,1) 60%)!important}.kingcard.queen h3{color:#ffa6d6!important}
+.royalst{margin:10px 0}.royalst h3{margin:0 0 6px;font-size:15px}.royalst .rs{margin:3px 0;font-size:12.5px;line-height:1.4;padding-left:18px;position:relative;word-break:break-word}.royalst .rs:before{position:absolute;left:0;top:0}.royalst .rs.ok:before{content:'✔';color:#7fe0a0}.royalst .rs.bad:before{content:'✖';color:#ff8a7a}.royalst .rs.mute:before{content:'•';color:#9ab}.royalst .rs.wait:before{content:'…'}.royalst code{font-size:11px;background:rgba(0,0,0,.25);padding:0 3px;border-radius:4px}
+#vCoins.inf{font-size:1.25em;color:#ffd34a;text-shadow:0 0 6px rgba(255,211,74,.6)}
 .srow.kingrow{border-color:#c99a2a;background:linear-gradient(90deg,rgba(255,207,58,.14),rgba(10,47,55,1) 60%)}
 .cm.king b{color:#ffd34a}.cm.king{box-shadow:inset 3px 0 0 #ffcf3a}
 #kingHud{position:fixed;top:120px;left:12px;z-index:8;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 10px;border-radius:12px;background:linear-gradient(#3a2a08,#241a04);border:2px solid #8a6a2a;box-shadow:0 0 0 2px rgba(255,207,58,.35),0 8px 18px rgba(0,0,0,.35);color:#ffe9a0;font-size:14px;font-weight:700}
 #kingHud.on{box-shadow:0 0 0 2px #ffcf3a,0 0 18px rgba(255,207,58,.55)}#kingHud b{color:#ff9a7a}#kingHud.on b{color:#b8f0a0}
-.kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}
+.kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}#kingHud.queen .kcrown{background:linear-gradient(#ffd0ea,#ff86c3 55%,#ffd76a)}
 @media(max-width:680px){#kingHud{top:auto;bottom:calc(env(safe-area-inset-bottom) + 330px);left:10px;transform:none;font-size:12px;padding:4px 6px}}
 </style>
 <style>
@@ -2004,6 +2011,8 @@ function setSpawn(x,y){s.spawns[world.id]={x,y};if(world.id==='island')s.spawn={
 const tierName=t=>t>2?'Frost':t>1?'Iron':'Stone';
 const NPCN={maren:'Elder Maren',lia:'Hunter Lia'};
 let mpStoryOpen=()=>false,mpPortalAwake=()=>true; // set by the multiplayer module
+let royalCoins=()=>false; // true only for the signed-in Creator King or Queen (set by the multiplayer module)
+const coinShow=()=>royalCoins()?'∞':s.coins.toLocaleString(),canPay=n=>royalCoins()||s.coins>=n;
 const iceUnlocked=()=>s.q>=QUESTS.length||mpStoryOpen();
 /* ===== inventory ===== */
 function maxStack(id){const k=ITEMS[id].k;return (k==='tool'||(k==='eq'&&id!=='torch'))?1:99}
@@ -2330,8 +2339,8 @@ function shopState(id){const day=dayNum();let st=s.shops[id];if(!st||st.day!==da
 const sellPrice=id=>Math.max(1,Math.floor((VALUE[id]||0)*.6*(s.eq.charm==='fortune'?1.3:1)));
 function canFit(id,n){const mx=maxStack(id);let room=0;for(const sl of s.inv){if(!sl)room+=mx;else if(sl.id===id)room+=mx-sl.n}return room>=n}
 function buyItem(shop,idx,qty){const st=shopState(shop),it=st.items[idx];if(!it)return;const [id,price,stock]=it;
- if(stock<qty){toast('Not enough in stock.','bad');return}if(s.coins<price*qty){toast('Not enough gold.','bad');SFX.error();return}if(!canFit(id,qty)){toast('Your bag is full!','bad');return}
- s.coins-=price*qty;it[2]-=qty;invAdd(id,qty);s.stats.bought=(s.stats.bought||0)+qty;SFX.coin();toast('Bought '+ITEMS[id].n+(qty>1?' ×'+qty:'')+' for '+price*qty+' gold.','good');saveGame();uiDirty()}
+ if(stock<qty){toast('Not enough in stock.','bad');return}if(!canPay(price*qty)){toast('Not enough gold.','bad');SFX.error();return}if(!canFit(id,qty)){toast('Your bag is full!','bad');return}
+ const free=royalCoins();if(!free)s.coins-=price*qty;it[2]-=qty;invAdd(id,qty);s.stats.bought=(s.stats.bought||0)+qty;SFX.coin();toast('Bought '+ITEMS[id].n+(qty>1?' ×'+qty:'')+(free?' with unlimited royal coins.':' for '+price*qty+' gold.'),'good');saveGame();uiDirty()}
 function sellItem(id,qty){qty=Math.min(qty,invCount(id));if(qty<1)return;const pr=sellPrice(id)*qty;invRemove(id,qty);s.coins+=pr;s.stats.sold=(s.stats.sold||0)+qty;SFX.coin();toast('Sold '+ITEMS[id].n+(qty>1?' ×'+qty:'')+' for '+pr+' gold.','good');saveGame();uiDirty()}
 /* ===== world travel ===== */
 function atPortal(){const pt=world.poi.portal;return !!pt&&Math.hypot(pt[0]+.5-p.x,pt[1]+1-p.y)<2.6}
@@ -2731,7 +2740,7 @@ const coinHTML=n=>'<span class="price"><img src="'+iconURL('coin')+'" alt="">'+n
 let trackSig='';
 function hud(){
  const mh=maxHp(),me=maxEn();$('fHp').style.width=(p.hp/mh*100)+'%';$('vHp').textContent=Math.ceil(p.hp);$('fHu').style.width=p.hunger+'%';$('vHu').textContent=Math.ceil(p.hunger);$('fEn').style.width=(p.energy/me*100)+'%';$('vEn').textContent=Math.ceil(p.energy);
- $('vLv').textContent='Lv '+s.lvl;$('fXp').style.width=(s.xp/xpNeed(s.lvl)*100)+'%';$('vCoins').textContent=s.coins.toLocaleString();
+ $('vLv').textContent='Lv '+s.lvl;$('fXp').style.width=(s.xp/xpNeed(s.lvl)*100)+'%';$('vCoins').textContent=coinShow();$('vCoins').classList.toggle('inf',royalCoins());
  const cold=!!WD().cold,hot=!!WD().hot&&((s.heat||0)>1||WD().hotR[regionAt(p.x,p.y)]>0);$('tempRow').hidden=!(cold||hot);const ic=cold?'_tp':'_heat';if($('icTp').dataset.k!==ic){$('icTp').dataset.k=ic;$('icTp').src=iconURL(ic)}
  if(cold){$('fTp').style.width=s.temp+'%';$('fTp').style.background=s.temp<25?'#5fa8ff':s.temp<55?'#9fd3ff':'#ffb35a';$('vTp').textContent=Math.ceil(s.temp)+'°'}else if(hot){$('fTp').style.width=s.heat+'%';$('fTp').style.background=s.heat>80?'#ff3a1a':s.heat>50?'#ff8a3a':'#ffcf4a';$('vTp').textContent=Math.ceil(s.heat)+'%'}
  const st=[];if(p.hunger<=0)st.push('Starving! Eat something.');else if(p.hunger<20)st.push('Hungry');if(p.energy<10)st.push('Exhausted: rest by a fire');if(env.fire===1)st.push(cold?'Warming by the fire':'Resting by the fire');if(p.wet)st.push('Wet: energy drains faster');
@@ -2771,7 +2780,7 @@ function renderInv(){const used=s.inv.filter(Boolean).length;const grid=s.inv.ma
  if(sl){const it=ITEMS[sl.id],acts=[];if(it.food)acts.push(['eat','Eat']);if(it.k==='use')acts.push(['use','Use']);if(it.k==='eq')acts.push(['equip','Equip']);if(it.place)acts.push(['place','Place']);acts.push(['drop','Drop one']);
   let ex='';if(it.food)ex='<p><b>Food +'+it.food[0]+'</b> · Health '+(it.food[1]>=0?'+':'')+it.food[1]+' · Energy +'+it.food[2]+'</p>';if(it.k==='tool')ex='<p><b>Tool</b> · used automatically</p>';if(it.dur)ex+='<p>Durability '+(sl.d??it.dur)+'/'+it.dur+'</p>';if(VALUE[it.id||sl.id])ex+='<p style="color:var(--gold)">Sells for '+sellPrice(sl.id)+' gold</p>';
   det='<div class="det"><img src="'+iconURL(sl.id)+'" alt=""><div><h3>'+esc(it.n)+' ×'+sl.n+'</h3><p>'+esc(it.d||'')+'</p>'+ex+'</div></div><div class="acts">'+acts.map(([a,l],j)=>'<button class="btn sm'+(j?' alt':'')+'" data-ia="'+a+'">'+l+'</button>').join('')+'</div>'}
- return '<div class="inv"><div class="card"><h3>Bag · '+used+'/24</h3><div class="slotg">'+grid+'</div><p class="goldline">'+coinHTML(s.coins.toLocaleString())+' gold coins</p></div><div style="display:grid;gap:14px;align-content:start"><div class="card"><h3>Equipment</h3>'+eq+'<button class="eqr" data-tab2="armor"><span class="minis">'+arm+'</span><span><b>Armor</b><small>Defense '+defense()+' · Warmth '+warmth()+' · open armor screen</small></span></button><small style="color:var(--mute)">Attack '+attackP()+' · Defense '+defense()+' · Light '+(lightR()||'none')+'</small></div><div class="card">'+det+'</div></div></div>'}
+ return '<div class="inv"><div class="card"><h3>Bag · '+used+'/24</h3><div class="slotg">'+grid+'</div><p class="goldline">'+coinHTML(coinShow())+(royalCoins()?' unlimited royal coins':' gold coins')+'</p></div><div style="display:grid;gap:14px;align-content:start"><div class="card"><h3>Equipment</h3>'+eq+'<button class="eqr" data-tab2="armor"><span class="minis">'+arm+'</span><span><b>Armor</b><small>Defense '+defense()+' · Warmth '+warmth()+' · open armor screen</small></span></button><small style="color:var(--mute)">Attack '+attackP()+' · Defense '+defense()+' · Light '+(lightR()||'none')+'</small></div><div class="card">'+det+'</div></div></div>'}
 function stationOK(st){if(!st)return true;const want=st==='pot'?['pot']:st==='smelter'?['smelter']:['campfire','pot','vfire'];const cx=Math.floor(p.x),cy=Math.floor(p.y);for(let y=cy-3;y<=cy+3;y++)for(let x=cx-3;x<=cx+3;x++){if(!inb(x,y))continue;const o=world.objs[I(x,y)];if(o&&want.includes(o.t)&&Math.hypot(x+.5-p.x,y+.5-p.y)<2.9)return true}return false}
 function canCraft(r){return s.lvl>=r.lvl&&stationOK(r.st)&&Object.entries(r.req).every(([id,n])=>invCount(id)>=n)}
 const STN={pot:'cooking pot',smelter:'Smelter',fire:'campfire'};
@@ -2801,13 +2810,13 @@ function renderArmor(){const sb=setBonus(),def=defense(),wm=warmth();
   '<div class="card" style="margin-top:14px"><h3>Armor crafting</h3><div class="rgrid">'+RECIPES.filter(r=>r.cat==='Armor').sort((a,b)=>a.lvl-b.lvl).map(recipeCard).join('')+'</div></div>'}
 function drawArmPrev(){const c=$('armPrev');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,16,20);x.drawImage(charSprite(s.app,0,0,armorObj()),0,0)}
 function renderShop(){const S=SHOPS[shopId];if(!S)return '';const st=shopState(shopId);const left=24-Math.floor(hour());
- let h='<div class="shophead"><div><h3 style="font-size:21px;color:var(--sand)">'+esc(S.n)+'</h3><p style="margin:2px 0 0;color:var(--mute);font-size:14px">'+esc(S.d)+' Stock refreshes at midnight (in '+left+'h).</p></div><div class="goldbig">'+coinHTML(s.coins.toLocaleString())+'</div></div><div class="chips"><button class="chip'+(shopMode==='buy'?' on':'')+'" data-smode="buy">Buy</button><button class="chip'+(shopMode==='sell'?' on':'')+'" data-smode="sell">Sell</button></div>';
- if(shopMode==='buy')h+='<div class="rgrid">'+st.items.map(([id,pr,stk],i)=>{const it=ITEMS[id],can=stk>0&&s.coins>=pr;return '<div class="rc"><img src="'+iconURL(id)+'" alt=""><div><h4>'+esc(it.n)+'</h4><p>'+esc(it.d||'')+'</p><p>'+coinHTML(pr)+' <span class="stock">· '+(stk>0?stk+' in stock':'Sold out')+(invCount(id)?' · you have '+invCount(id):'')+'</span></p><button class="btn sm" data-buy="'+i+'"'+(can?'':' disabled')+'>'+(stk<=0?'Sold out':s.coins<pr?'Need '+(pr-s.coins)+' more gold':'Buy')+'</button></div></div>'}).join('')+'</div>';
+ let h='<div class="shophead"><div><h3 style="font-size:21px;color:var(--sand)">'+esc(S.n)+'</h3><p style="margin:2px 0 0;color:var(--mute);font-size:14px">'+esc(S.d)+' Stock refreshes at midnight (in '+left+'h).</p></div><div class="goldbig">'+coinHTML(coinShow())+'</div></div><div class="chips"><button class="chip'+(shopMode==='buy'?' on':'')+'" data-smode="buy">Buy</button><button class="chip'+(shopMode==='sell'?' on':'')+'" data-smode="sell">Sell</button></div>';
+ if(shopMode==='buy')h+='<div class="rgrid">'+st.items.map(([id,pr,stk],i)=>{const it=ITEMS[id],can=stk>0&&canPay(pr);return '<div class="rc"><img src="'+iconURL(id)+'" alt=""><div><h4>'+esc(it.n)+'</h4><p>'+esc(it.d||'')+'</p><p>'+coinHTML(pr)+' <span class="stock">· '+(stk>0?stk+' in stock':'Sold out')+(invCount(id)?' · you have '+invCount(id):'')+'</span></p><button class="btn sm" data-buy="'+i+'"'+(can?'':' disabled')+'>'+(stk<=0?'Sold out':!canPay(pr)?'Need '+(pr-s.coins)+' more gold':'Buy')+'</button></div></div>'}).join('')+'</div>';
  else{const ids=[...new Set(s.inv.filter(Boolean).map(sl=>sl.id))].filter(id=>S.buys.includes(id));
   h+=ids.length?'<div class="rgrid">'+ids.map(id=>'<div class="rc"><img src="'+iconURL(id)+'" alt=""><div><h4>'+esc(ITEMS[id].n)+'</h4><p>You have '+invCount(id)+' · '+coinHTML(sellPrice(id))+' each</p><button class="btn sm" data-sell="'+id+'">Sell</button></div></div>').join('')+'</div>':'<p style="color:var(--mute)">'+esc(S.n.split(/[ ,]/)[0])+' buys: '+S.buys.map(id=>ITEMS[id].n).join(', ')+'. You have none of these right now.</p>'}
  return h}
-function confirmBuy(i){const st=shopState(shopId),[id,pr,stk]=st.items[i],it=ITEMS[id];const bulk=maxStack(id)>1&&stk>=5&&s.coins>=pr*5;
- dlg({title:'Buy '+it.n+'?',body:'<div class="det"><img src="'+iconURL(id)+'" alt=""><div><p>'+esc(it.d||'')+'</p><p>Price '+coinHTML(pr)+' · You have '+coinHTML(s.coins)+'</p></div></div>',buttons:[{label:'Buy for '+pr+' gold',primary:1,fn:()=>{buyItem(shopId,i,1);renderPanel()}}].concat(bulk?[{label:'Buy 5 for '+pr*5,fn:()=>{buyItem(shopId,i,5);renderPanel()}}]:[]).concat([{label:'Cancel'}])})}
+function confirmBuy(i){const st=shopState(shopId),[id,pr,stk]=st.items[i],it=ITEMS[id];const bulk=maxStack(id)>1&&stk>=5&&canPay(pr*5);
+ dlg({title:'Buy '+it.n+'?',body:'<div class="det"><img src="'+iconURL(id)+'" alt=""><div><p>'+esc(it.d||'')+'</p><p>Price '+coinHTML(pr)+' · You have '+coinHTML(royalCoins()?'∞ (unlimited)':s.coins)+'</p></div></div>',buttons:[{label:'Buy for '+pr+' gold',primary:1,fn:()=>{buyItem(shopId,i,1);renderPanel()}}].concat(bulk?[{label:'Buy 5 for '+pr*5,fn:()=>{buyItem(shopId,i,5);renderPanel()}}]:[]).concat([{label:'Cancel'}])})}
 function confirmSell(id){const n=invCount(id),pr=sellPrice(id);dlg({title:'Sell '+ITEMS[id].n+'?',body:'<div class="det"><img src="'+iconURL(id)+'" alt=""><div><p>You have '+n+'. Each sells for '+coinHTML(pr)+'.</p></div></div>',buttons:[{label:'Sell 1 for '+pr,primary:1,fn:()=>{sellItem(id,1);renderPanel()}}].concat(n>1?[{label:'Sell all '+n+' for '+pr*n,fn:()=>{sellItem(id,n);renderPanel()}}]:[]).concat([{label:'Cancel'}])})}
 const WORLD_ORDER=['island','ice','ember','wilds','sky'];
 const WLOCK={island:'',ice:'Complete the Verdara story to awaken the portal.',ember:'Complete the Verdara story to awaken the portal.',wilds:'Complete the Cryolune or Ignivar story.',sky:'Complete the Faevelia story.'};
@@ -2854,7 +2863,7 @@ function drawMap(){const c=$('mapCv');if(!c)return;const x=c.getContext('2d');x.
  for(let i=0;i<W*H;i++){const o=world.objs[i];if(o&&(o.t==='shelter'||o.t==='campfire'||o.t==='smelter')&&world.explored[i])mark([i%W,(i/W)|0],o.t==='shelter'?'#ff7a59':'#ff9a2a',o.t==='shelter'?'Home':'')}
  const N=WD().regn;x.font='700 15px "Pixelify Sans",sans-serif';x.textAlign='center';for(const r of regList()){const cpt=world.cen[r];if(!cpt)continue;x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.65)';x.strokeText(N[r],cpt[0]*4,cpt[1]*4);x.fillStyle='#fff6d8';x.fillText(N[r],cpt[0]*4,cpt[1]*4)}x.textAlign='left';
  const blink=Math.floor(performance.now()/300)%2;x.fillStyle='#000';x.fillRect(p.x*4-6,p.y*4-6,12,12);x.fillStyle=blink?'#ffffff':'#ff5d5d';x.fillRect(p.x*4-4,p.y*4-4,8,8)}
-function renderChar(){const pt=Math.floor(s.play/60);const st=[['Health',Math.ceil(p.hp)+'/'+maxHp()],['Hunger',Math.ceil(p.hunger)+'/100'],['Energy',Math.ceil(p.energy)+'/'+maxEn()],['Attack',attackP()],['Defense',defense()],['Warmth',warmth()],['Gold',s.coins.toLocaleString()],['Days survived',dayNum()],['Play time',Math.floor(pt/60)+'h '+(pt%60)+'m'],['Island explored',s.expl+'%'],['Biomes found',s.regs.length+s.iregs.length+(s.wregs.ember||[]).length+(s.wregs.wilds||[]).length+(s.wregs.sky||[]).length+'/'+WORLD_ORDER.reduce((a,id)=>a+WORLDS[id].regn.length-1,0)],['Waystones',Object.values(s.ways||{}).reduce((a,b)=>a+b.length,0)],['Fish caught',s.stats.fish],['Enemies defeated',(s.stats.boar||0)+(s.stats.wolf||0)+(s.stats.yeti||0)],['Meals cooked',s.stats.cook],['Chests opened',s.stats.chest],['Items bought',s.stats.bought||0],['Items sold',s.stats.sold||0]];
+function renderChar(){const pt=Math.floor(s.play/60);const st=[['Health',Math.ceil(p.hp)+'/'+maxHp()],['Hunger',Math.ceil(p.hunger)+'/100'],['Energy',Math.ceil(p.energy)+'/'+maxEn()],['Attack',attackP()],['Defense',defense()],['Warmth',warmth()],['Gold',coinShow()],['Days survived',dayNum()],['Play time',Math.floor(pt/60)+'h '+(pt%60)+'m'],['Island explored',s.expl+'%'],['Biomes found',s.regs.length+s.iregs.length+(s.wregs.ember||[]).length+(s.wregs.wilds||[]).length+(s.wregs.sky||[]).length+'/'+WORLD_ORDER.reduce((a,id)=>a+WORLDS[id].regn.length-1,0)],['Waystones',Object.values(s.ways||{}).reduce((a,b)=>a+b.length,0)],['Fish caught',s.stats.fish],['Enemies defeated',(s.stats.boar||0)+(s.stats.wolf||0)+(s.stats.yeti||0)],['Meals cooked',s.stats.cook],['Chests opened',s.stats.chest],['Items bought',s.stats.bought||0],['Items sold',s.stats.sold||0]];
  const allA=ARTS.concat('fheart');
  return '<div class="two"><div><div class="card" style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div class="prev" style="min-height:0;width:96px;height:110px;flex:none"><canvas id="chPrev" width="16" height="20" style="width:64px;height:80px;image-rendering:pixelated"></canvas></div><div><h3 style="font-size:22px">'+esc(s.name)+'</h3><p style="margin:2px 0 8px">Level '+s.lvl+' · '+s.xp+'/'+xpNeed(s.lvl)+' XP</p><button class="btn sm alt" id="chLook">Change appearance</button></div></div>'+
   '<div class="stt">'+st.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('')+'</div><div class="card" style="margin-top:12px"><h3>Artifacts · '+allA.filter(a=>s.arts.includes(a)).length+'/'+allA.length+'</h3><div class="arts">'+allA.map(a=>'<div class="'+(s.arts.includes(a)?'':'miss')+'" title="'+(s.arts.includes(a)?esc(ITEMS[a].n):'Undiscovered')+'"><img src="'+iconURL(a)+'" alt="'+(s.arts.includes(a)?esc(ITEMS[a].n):'Undiscovered artifact')+'"></div>').join('')+'</div>'+(iceUnlocked()?'<h3 style="margin-top:12px">Frozen Relics · '+s.relics.length+'/7</h3><div class="arts">'+[0,1,2,3,4,5,6].map(k2=>'<div class="'+(s.relics.includes(k2)?'':'miss')+'" title="'+IREGN[k2+1]+'"><img src="'+iconURL('relic')+'" alt="Relic of the '+IREGN[k2+1]+'"></div>').join('')+'</div>':'')+'</div></div>'+
@@ -3092,7 +3101,7 @@ function showAcct(v){curView=v;document.querySelectorAll('#acct .av').forEach(e=
 function openAcct(){if(mode==='play')toMenu();$('acct').hidden=false;showAcct(acct.user?'profile':'guest')}
 function closeAcct(){$('acct').hidden=true;menuChip()}
 function statCards(sv){const n=sv?Object.keys((sv.wregs&&Object.values(sv.wregs).reduce((a,b)=>Object.assign(a,b),{}))||{}).length:0;
- return sv?[['Character',esc(sv.name||'Castaway')],['Level',sv.lvl||1],['Playtime',fmtPlay(sv.play)],['Gold',(sv.coins||0).toLocaleString()],['Day',Math.floor((sv.time||0)/1440)+1],['Achievements',ACH.filter(a=>(sv.ach||[]).includes(a[0])).length+' / '+ACH.length]].map(a=>'<div><small>'+a[0]+'</small><b>'+a[1]+'</b></div>').join(''):'<div><small>Progress</small><b>No island yet</b></div>'}
+ return sv?[['Character',esc(sv.name||'Castaway')],['Level',sv.lvl||1],['Playtime',fmtPlay(sv.play)],['Gold',royalCoins()?'∞':(sv.coins||0).toLocaleString()],['Day',Math.floor((sv.time||0)/1440)+1],['Achievements',ACH.filter(a=>(sv.ach||[]).includes(a[0])).length+' / '+ACH.length]].map(a=>'<div><small>'+a[0]+'</small><b>'+a[1]+'</b></div>').join(''):'<div><small>Progress</small><b>No island yet</b></div>'}
 function renderGuest(){const sv=parseSave(readKey(SAVE_BASE));$('gStats').innerHTML=statCards(sv);
  $('gTxt').textContent=acct.on?'Your progress saves in this browser. Create a free account to back it up and play on other devices. Your island comes with you.':'Your progress saves in this browser.';
  const fail=acct.loadErr||(acct.ready&&!fbA&&acct.on);$('gBtns').hidden=!acct.on||fail;$('gOff').hidden=acct.on||acct.loadErr;$('gRetryBox').hidden=!fail;if(fail)$('gTxt').textContent='Couldn\'t connect to the account service. Your network may be blocking it. Your progress still saves in this browser.';if(acct.on&&!acct.ready)$('gTxt').textContent='Connecting to the account service…'}
@@ -3216,7 +3225,7 @@ async function mpLib(){if(fbD&&mp.db)return;if(!acct.app)throw {code:'mp/load'};
  mp.db=fbD.getDatabase(acct.app,MPURL);
  fbD.onValue(RR('.info/serverTimeOffset'),sn=>{mp.off=sn.val()||0});
  fbD.onValue(RR('.info/connected'),sn=>{const was=mp.conn;mp.conn=!!sn.val();if(!mp.conn)mp.onlineReady=false;mpConnUI();if(mp.conn&&mp.active&&!was)mpOnlineSet()})}
-async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpIdentity();await kingInit()}
+async function mpReady(){if(!acct.on||!MPURL)throw {code:'mp/off'};if(!acct.user)throw {code:'mp/login'};await mpLib();await mpIdentity();royalInit()}
 // Player names come from the Firestore account registry (usernames/{name} -> uid, profiles/{uid}.username),
 // which is unique and enforced by firestore.rules. Every name shown in multiplayer is looked up there by UID,
 // so a player can never appear under someone else's username, and stale realtime-database records can't block anyone.
@@ -3293,7 +3302,7 @@ async function mpEnter(rid,meta){
   p=s.p;const ps=ps0&&(ps0.w||meta.world)===wid?ps0:null;const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
   mpSyncTime();beginPlay();setLoad(100);hideLoading();
-  mpSubscribe();await mpOnlineSet();pvpSubscribe();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(kingMe()){banner('Royal arrival','👑 '+mp.name.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!','Everyone on '+meta.name+' has been told of your arrival.');mpSys('👑 '+mp.name.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!')}
+  mpSubscribe();await mpOnlineSet();pvpSubscribe();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(royalMe()){const r=myRole(),t=royalShout(r,mp.name);banner('Royal arrival',t,'Everyone on '+meta.name+' has been told of your arrival.');mpSys(t)}
   if(stranded)toast(wName(stranded)+' is locked on this server until someone finishes the Verdara story. You are back in '+wName(wid)+'.');
   if(mp.story.done)mpSys('🌀 The Ancient Portal is awake on this server: every world is open.');else mpSys('The Ancient Portal is dormant. When any player finishes the Verdara story, every world opens for everyone.');
   if(meta.kind!=='everyone'&&meta.owner===acct.user.uid&&!mp.welcomed){mp.welcomed=1;toast('Share code '+meta.code+' so friends can join.','good')}
@@ -3344,11 +3353,11 @@ async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried'
 // ---------- remote players ----------
 function mpOther(uid,v){if(!v||uid===acct.user.uid)return;let o=mp.others[uid];const isNew=!o;
  if(!o)o=mp.others[uid]={uid,x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
- const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;if(ow&&ow!==nw){o.x=v.x;o.y=v.y;if(isLiveOnline(v))vnameGet(uid).then(n=>{if(isKing(uid)&&nw===world.id){const t='👑 '+(n||'The King').toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!';mpSys(t);banner('Royal arrival',t,wName(nw))}else mpSys((isKing(uid)?'The Creator King, ':'')+(n||'A player')+' traveled to '+wName(nw)+'.')})}
+ const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;if(ow&&ow!==nw){o.x=v.x;o.y=v.y;if(isLiveOnline(v))vnameGet(uid).then(n=>{const r=royalOf(uid);if(r&&nw===world.id){const t=royalShout(r,n);mpSys(t);banner('Royal arrival',t,wName(nw))}else mpSys((r?'The '+(r==='queen'?'Creator Queen':'Creator King')+', ':'')+(n||'A player')+' traveled to '+wName(nw)+'.')})}
  o.mh=v.mh;o.sp=v.sp;o.lv=v.lv;o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
  if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
  if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
- vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v)){const nm=q?q.n:n||'A player';if(isKing(uid)){mpSys('👑 '+nm.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!');banner('Royal arrival','👑 '+nm.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!','');SFX.lvl()}else mpSys(nm+' joined the server.')}if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
+ vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v)){const nm=q?q.n:n||'A player';if(isRoyal(uid)){const t=royalShout(royalOf(uid),nm);mpSys(t);banner('Royal arrival',t,'');SFX.lvl()}else mpSys(nm+' joined the server.')}if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
 function mpList(list,x0,x1,y0,y1){if(!mp.active||mode!=='play')return;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o)||o.w!==world.id)continue;if(o.x>x0-2&&o.x<x1+2&&o.y>y0-2&&o.y<y1+3)list.push([o.y,3,o])}}
 function mpDrawOther(c,o){const moving=Math.hypot(o.tx-o.x,o.ty-o.y)>.02||o.m;const sp=charSprite(o.app,o.d,moving?Math.floor(o.anim)%4:0,o.arm),x=Math.round(o.x*16),y=Math.round(o.y*16);
  EL(c,x,y,5,2,'rgba(0,0,0,.25)');c.drawImage(sp,x-sp.width/2,y-sp.height+1);nameTag(c,x,y-27,o.n)}
@@ -3404,7 +3413,7 @@ async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]
   await step(fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),sp:TSV(),t:TSV()}),'announcing your arrival');
   fbD.set(RR('rooms/'+mp.rid+'/pos/'+acct.user.uid),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),w:id}).catch(()=>{});
   mp.lastSent='';mp.px=p.x;mp.py=p.y;setLoad(100);hideLoading();frozen=false;mpBarUI();mpCountUI();
-  banner('World travel',wName(id)+(WORLDS[id].sub?' · '+WORLDS[id].sub:''),WORLDS[id].d);mpSys('You traveled to '+wName(id)+'.');mpSaveChar(false)}
+  banner('World travel',wName(id)+(WORLDS[id].sub?' · '+WORLDS[id].sub:''),WORLDS[id].d);mpSys('You traveled to '+wName(id)+'.');if(royalMe())mpSys(royalShout(myRole(),mp.name));mpSaveChar(false)}
  catch(e){console.error(e);
   if(swapped){world=prev.world;s.wid=prev.wid;mp.snapO=prev.snapO;mp.snapF=prev.snapF;try{mpSubWorld(prev.world.id)}catch(e2){}
    fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:prev.world.id,x:+prev.x.toFixed(2),y:+prev.y.toFixed(2),t:TSV()}).catch(()=>{});
@@ -3422,7 +3431,7 @@ addEventListener('beforeunload',()=>{if(mp.active){mpSaveChar(false);try{fbD.set
 function mpSys(t){mpLogAdd({sys:1,m:t,t:Date.now()})}
 function mpChatIn(v){if(!v||typeof v.m!=='string')return;mp.chatQ=(mp.chatQ||Promise.resolve()).then(()=>vnameGet(v.u)).then(n=>{if(!mp.active||mp.muted[v.u])return;mpLogAdd({n:n||((v.n||'Player')+'?'),m:v.m,t:v.t,u:v.u})})}
 function mpLogAdd(e){mp.chat.push(e);if(mp.chat.length>60)mp.chat.shift();const L=$('mpLog');const d=document.createElement('div');d.className='cm'+(e.sys?' sys':'');
- if(e.sys)d.textContent=e.m;else{const b=document.createElement('b');b.textContent=(isKing(e.u)?'KING ':'')+e.n+': ';if(isKing(e.u))d.classList.add('king');d.append(b,document.createTextNode(e.m))}
+ if(e.sys)d.textContent=e.m;else{const b=document.createElement('b');const rr=royalOf(e.u);b.textContent=e.n+': ';if(rr){d.classList.add('king',rr);const bd=document.createElement('span');bd.className='cbadge '+rr;bd.textContent=ROY[rr].B;d.append(bd)}d.append(b,document.createTextNode(e.m))}
  L.append(d);while(L.children.length>8)L.firstChild.remove();setTimeout(()=>d.classList.add('fade'),9000)}
 function mpChatOpen(){if(!mp.active)return;$('mpChatForm').hidden=false;$('mpLog').classList.add('open');keys={};setTimeout(()=>$('mpChatIn').focus(),20)}
 function mpChatClose(){$('mpChatForm').hidden=true;$('mpLog').classList.remove('open');$('mpChatIn').blur()}
@@ -3453,7 +3462,7 @@ $('mpManage').onclick=()=>{$('mpPlayers').hidden=true;openMP('manage',mp.rid)};
 function mpPlayersUI(){const m=mp.meta,me=acct.user.uid,own=m.owner===me&&m.kind!=='everyone';
  $('mpPT').textContent=m.name;$('mpPInfo').textContent=(m.kind==='everyone'?'Public world':'Owner: '+vname(m.owner,m.ownerName))+' · '+mpOnlineList().length+' of '+m.max+' online'+(m.kind==='everyone'?'':' · Code '+m.code);
  $('mpManage').hidden=!own;$('mpCopy2').hidden=m.kind==='everyone';
- $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow'+(isKing(u.uid)?' kingrow':'')+'"><div class="si"><b>'+esc(u.n)+(isKing(u.uid)?' <span class="pill king">CREATOR KING</span>'+(king.protect?' <span class="pill on">Protected</span>':''):'')+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>In '+esc(wName(u.w))+(u.w===world.id&&!u.me?' · near you':'')+'</small></div>'+
+ $('mpPList').innerHTML=mpOnlineList().map(u=>'<div class="srow'+(isRoyal(u.uid)?' kingrow '+royalOf(u.uid):'')+'"><div class="si"><b>'+esc(u.n)+(isRoyal(u.uid)?royalBadge(u.uid)+(protOf(u.uid)?' <span class="pill on">Protected</span>':''):'')+(u.uid===m.owner&&m.kind!=='everyone'?' <span class="pill own">Owner</span>':'')+(u.me?' <span class="pill">You</span>':'')+'</b><small>In '+esc(wName(u.w))+(u.w===world.id&&!u.me?' · near you':'')+'</small></div>'+
   (u.me?'':'<button class="btn sm" data-trade="'+u.uid+'">Trade</button><button class="btn alt sm" data-mute="'+u.uid+'">'+(mp.muted[u.uid]?'Unmute':'Mute')+'</button>'+(own?'<button class="btn alt sm" data-kick="'+u.uid+'">Remove</button><button class="btn coral sm" data-ban="'+u.uid+'">Ban</button>':''))+'</div>').join('')}
 $('mpPList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.trade){$('mpPlayers').hidden=true;mpTradeStart(b.dataset.trade)}
@@ -3539,7 +3548,7 @@ async function mpManageUI(rid){mp.mgRid=rid;mpBusy('Loading server settings…')
   mpShowV('manage');$('mgCode').textContent=m.code;$('mgName').value=m.name;$('mgMax').value=m.max;$('mgPub').checked=!!m.pub;
   $('mgClose').textContent=m.status==='open'?'Save and close server':'Server is closed (join to reopen)';$('mgClose').disabled=m.status!=='open';
   const uid=acct.user.uid;
-  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+(isKing(u)?' <span class="pill king">CREATOR KING</span>':'')+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
+  $('mgMembers').innerHTML=Object.keys(mp.mgMembers).map(u=>'<div class="srow"><div class="si"><b>'+esc(mp.mgMembers[u].n)+royalBadge(u)+(u===m.owner?' <span class="pill own">Owner</span>':'')+'</b></div>'+(u===uid?'':'<button class="btn alt sm" data-owner="'+u+'">Make owner</button><button class="btn alt sm" data-mkick="'+u+'">Remove</button><button class="btn coral sm" data-mban="'+u+'">Ban</button>')+'</div>').join('')||'<div class="empty">No members yet.</div>';
   $('mgBans').innerHTML=Object.keys(bv).map(u=>'<div class="srow"><div class="si"><b>'+esc(VN[u]||(mp.mgMembers[u]&&mp.mgMembers[u].n)||'Banned player')+'</b><small>'+esc(u)+'</small></div><button class="btn alt sm" data-unban="'+u+'">Unban</button></div>').join('')||'<div class="empty">Nobody is banned.</div>'}
  catch(e){mpFail('mine',e)}}
 async function mpManageSave(){const rid=mp.mgRid,m=mp.mgMeta,name=$('mgName').value.trim().slice(0,32),max=+$('mgMax').value,pub=$('mgPub').checked;
@@ -3594,47 +3603,110 @@ function drawEvArt(){const c=$('evArt').getContext('2d');c.fillStyle='#2cc1d6';c
  const sv=readSave(),a=(sv&&sv.app)||DEF_APP;for(let k=0;k<4;k++){try{const sp=charSprite({...a,shirt:(a.shirt+k*2)%6,hair:(a.hair+k)%6,skin:(a.skin+k)%4},k%4,0,{});c.drawImage(sp,40+k*22,26+(k%2)*6)}catch(e){}}}
 {const _rm=refreshMenu;refreshMenu=function(){_rm();try{drawModeIcons()}catch(e){}if(!$('mSP').hidden&&mode==='menu'){}const sv=readSave();$('mSPsub').textContent=sv?'Continue your island: day '+(Math.floor((sv.time||0)/1440)+1)+', level '+(sv.lvl||1):'Start your own island adventure'}}
 try{drawModeIcons();refreshMenu()}catch(e){}
-// ================= THE KING OF LOST ISLAND =================
-// Who the King is comes ONLY from the Realtime Database value config/king (a Firebase Auth UID). No player can write it:
-// the security rules make config read-only for everyone, so it can only be set by the project owner in the Firebase console.
-// The protection switch lives at king/protect, and the rules let only that UID change it.
-const king={uid:null,protect:false,loaded:false,forUid:null,unsub:null,unsubUid:null,ready:false};
-const isKing=uid=>!!(uid&&king.uid&&uid===king.uid);
-const kingMe=()=>!!(acct.user&&isKing(acct.user.uid));
-const kingSafe=()=>kingMe()&&king.protect===true;
-async function kingInit(){if(king.loaded||!acct.user||!acct.on||!MPURL)return;king.loaded=true;
- try{await mpLib();const c=await fbD.get(RR('config/king'));king.uid=c.exists()&&typeof c.val()==='string'?c.val():null;
-  if(king.unsubUid)king.unsubUid();king.unsubUid=fbD.onValue(RR('config/king'),sn=>{king.uid=sn.exists()&&typeof sn.val()==='string'?sn.val():null;kingUI();if(mp.active&&!$('mpPlayers').hidden)mpPlayersUI()},e=>console.warn('config/king',e));
-  if(king.unsub)king.unsub();king.ready=false;
-  king.unsub=fbD.onValue(RR('king/protect'),sn=>{const was=king.protect;king.protect=sn.val()===true;if(king.ready&&was!==king.protect)kingProtectChanged();king.ready=true;kingUI()},e=>console.warn('king/protect',e));
-  kingUI()}catch(e){console.warn('king init',e);king.loaded=false}}
-setInterval(()=>{const u=acct.user?acct.user.uid:null;if(u!==king.forUid){king.forUid=u;king.loaded=false;king.uid=null;king.protect=false;if(king.unsub){try{king.unsub()}catch(e){}king.unsub=null}if(king.unsubUid){try{king.unsubUid()}catch(e){}king.unsubUid=null}if(u)kingInit();kingUI()}},800);
-function kingUI(){const show=mode==='play'&&kingMe();$('kingHud').hidden=!show;if(!show)return;$('kingState').textContent=king.protect?'ON':'OFF';$('kingHud').classList.toggle('on',king.protect)}
-setInterval(kingUI,600);
-function kingProtectChanged(){const on=king.protect;
- if(kingMe()){banner('Royal decree','KING PROTECTION: '+(on?'ON':'OFF'),on?'No creature or hazard can harm you.':'You can be hurt again like everyone else.');toast('KING PROTECTION: '+(on?'ON':'OFF'),on?'good':'');SFX.lvl()}
- else if(mp.active&&king.uid&&(mp.others[king.uid]))mpSys('The King\'s protection is now '+(on?'ON':'OFF')+'.')}
-async function kingToggle(){if(!kingMe())return;$('kingBtn').disabled=true;
- try{await fbD.set(RR('king/protect'),!king.protect)}catch(e){toast(mpErr(Object.assign(e,{step:'changing King protection'})),'bad')}
+// ================= ROYALTY: THE CREATOR KING AND THE CREATOR QUEEN =================
+// Who is royal comes ONLY from the Realtime Database values config/king and config/queen (Firebase Auth UIDs),
+// compared with the UID of the signed-in Firebase account. Usernames are never used. The rules make config read-only
+// for every game client, so these values can only be set by the project owner in the Firebase console.
+// Each protection switch (king/protect, queen/protect) can be changed only by its own royal UID.
+const ROY={
+ king:{key:'king',cfg:'config/king',prot:'king/protect',T:'KING',B:'CREATOR KING',N:'King',uid:null,raw:undefined,protect:false,ready:false,read:'idle',err:null},
+ queen:{key:'queen',cfg:'config/queen',prot:'queen/protect',T:'QUEEN',B:'CREATOR QUEEN',N:'Queen',uid:null,raw:undefined,protect:false,ready:false,read:'idle',err:null}};
+const king=ROY.king,queen=ROY.queen;
+const RS={forUid:null,unsubs:[],tries:0,next:0,busy:false,ok:false,err:null,lastRole:null,welcomed:null};
+const royalOf=uid=>!uid?null:(ROY.king.uid&&uid===ROY.king.uid)?'king':(ROY.queen.uid&&uid===ROY.queen.uid)?'queen':null;
+const isKing=uid=>royalOf(uid)==='king',isRoyal=uid=>!!royalOf(uid);
+const myRole=()=>acct.user?royalOf(acct.user.uid):null;
+const kingMe=()=>myRole()==='king',royalMe=()=>!!myRole();
+const protOf=uid=>{const r=royalOf(uid);return !!(r&&ROY[r].protect===true)};
+const royalSafe=()=>!!acct.user&&protOf(acct.user.uid),kingSafe=royalSafe;
+const royalBadge=uid=>{const r=royalOf(uid);return r?' <span class="pill '+r+'">'+ROY[r].B+'</span>':''};
+const royalShout=(r,name)=>'👑 '+String(name||ROY[r].N).toUpperCase()+', THE '+ROY[r].B+', HAS ENTERED THE WORLD!';
+// value check, used only to explain problems: the comparison itself is exact, exactly like the database rules
+const royalShape=v=>v===undefined?'unread':v===null?'empty':typeof v!=='string'?'not-text':v!==v.trim()?'spaces':/^["']|["']$/.test(v)?'quotes':v.length<6?'short':'ok';
+function royalReset(){for(const u of RS.unsubs){try{u()}catch(e){}}RS.unsubs=[];for(const r of Object.values(ROY)){r.uid=null;r.raw=undefined;r.protect=false;r.ready=false;r.read='idle';r.err=null}
+ RS.ok=false;RS.err=null;RS.tries=0;RS.next=0}
+const withTimeout=(pr,ms,what)=>Promise.race([pr,new Promise((_,j)=>setTimeout(()=>j({code:'timeout',message:'No answer from the Realtime Database after '+ms/1000+' s ('+what+')'}),ms))]);
+// Runs as soon as someone is signed in (single player too), retries with a growing delay if anything fails,
+// and never waits forever on a blocked connection.
+async function royalInit(){if(RS.busy||RS.ok||!acct.user||!acct.on||!MPURL||Date.now()<RS.next)return;RS.busy=true;RS.tries++;const forUid=acct.user.uid;
+ try{await withTimeout(mpLib(),15000,'loading');
+  for(const r of Object.values(ROY)){r.read='reading';
+   try{const sn=await withTimeout(fbD.get(RR(r.cfg)),12000,r.cfg);r.raw=sn.exists()?sn.val():null;r.uid=typeof r.raw==='string'?r.raw:null;r.read='ok';r.err=null}
+   catch(e){r.read='error';r.err=(e&&(e.code||e.message))||'error';throw e}}
+  if(!acct.user||acct.user.uid!==forUid)return;
+  for(const r of Object.values(ROY)){
+   RS.unsubs.push(fbD.onValue(RR(r.cfg),sn=>{r.raw=sn.exists()?sn.val():null;r.uid=typeof r.raw==='string'?r.raw:null;r.read='ok';royalUI();royalLists()},e=>{r.read='error';r.err=e.code||e.message}));
+   RS.unsubs.push(fbD.onValue(RR(r.prot),sn=>{const was=r.protect;r.protect=sn.val()===true;if(r.ready&&was!==r.protect)royalProtectChanged(r.key);r.ready=true;royalUI();royalLists()},e=>{r.perr=e.code||e.message;console.warn(r.prot,e)}))}
+  RS.ok=true;RS.err=null;royalUI()}
+ catch(e){console.warn('royal status check failed',e);RS.err=e;RS.next=Date.now()+Math.min(60000,4000*RS.tries)}
+ finally{RS.busy=false}}
+const kingInit=royalInit;
+setInterval(()=>{const u=acct.user?acct.user.uid:null;if(u!==RS.forUid){RS.forUid=u;royalReset();royalUI()}if(u&&!RS.ok)royalInit()},800);
+function royalLists(){if(mp.active&&!$('mpPlayers').hidden)mpPlayersUI()}
+function royalUI(){const r=myRole(),show=mode==='play'&&!!r;$('kingHud').hidden=!show;
+ if(r!==RS.lastRole){RS.lastRole=r;try{uiDirty()}catch(e){}if(!$('panel').hidden&&panelTab==='char')renderPanel();
+  if(r&&RS.welcomed!==acct.user.uid&&mode==='play'){RS.welcomed=acct.user.uid;toast('👑 Welcome, '+ROY[r].B+'. Unlimited coins and your protection switch are ready.','good')}}
+ if(!show)return;const R=ROY[r];$('kingHud').classList.toggle('queen',r==='queen');$('kingRole').textContent=R.N+' protection';$('kingState').textContent=R.protect?'ON':'OFF';$('kingHud').classList.toggle('on',R.protect)}
+setInterval(royalUI,600);
+function royalProtectChanged(key){const R=ROY[key],on=R.protect;
+ if(myRole()===key){banner('Royal decree',R.T+' PROTECTION: '+(on?'ON':'OFF'),on?'No player, creature, boss or hazard can harm you.':'You can be hurt again like everyone else.');toast(R.T+' PROTECTION: '+(on?'ON':'OFF'),on?'good':'');SFX.lvl()}
+ else if(mp.active&&R.uid&&mp.others[R.uid])mpSys('The '+R.N+'\'s protection is now '+(on?'ON':'OFF')+'.');
+ if(!$('panel').hidden&&panelTab==='char')renderPanel()}
+const kingProtectChanged=()=>royalProtectChanged('king');
+// each royal can switch only their own protection; the database refuses anything else
+async function royalToggle(){const r=myRole();if(!r)return;const R=ROY[r];$('kingBtn').disabled=true;
+ try{await fbD.set(RR(R.prot),!R.protect)}catch(e){toast(mpErr(Object.assign(e,{step:'changing '+R.N+' protection'})),'bad')}
  $('kingBtn').disabled=false}
-$('kingBtn').onclick=kingToggle;
-// protection: while ON, the King's health never goes down (creatures, bosses, cold, heat, hunger) and the King can't die.
-{const _h=hurtPlayer;hurtPlayer=function(d,e){if(kingSafe()){if(p.inv<=0){floatText(p.x*16,(p.y-1.4)*16,'Protected','#ffd34a');p.inv=.6}return}return _h(d,e)}}
-{const _d=die;die=function(){if(kingSafe()){p.hp=Math.max(1,p.hp);return}return _d()}}
-{const _up=update;update=function(dt){const hp0=p?p.hp:0;_up(dt);if(p&&kingSafe()&&p.hp<hp0)p.hp=hp0}}
-// royal look: aura, crown, KING title and the golden shield
-function kingAura(c,x,y){const t=T;c.save();const g=c.createRadialGradient(x,y-8,2,x,y-8,20);g.addColorStop(0,'rgba(255,214,80,.28)');g.addColorStop(1,'rgba(255,214,80,0)');c.fillStyle=g;c.fillRect(x-22,y-30,44,44);
- for(let k=0;k<8;k++){const a=t*1.6+k*Math.PI/4,r=9+Math.sin(t*3+k)*1.5;c.fillStyle=k%2?'#ffe9a0':'#ffc93a';c.fillRect(Math.round(x+Math.cos(a)*r)-1,Math.round(y-2+Math.sin(a)*r*.45)-1,2,2)}c.restore()}
-function kingCrown(c,x,y){const P=[[0,4,10,2,'#c98a12'],[0,2,10,2,'#ffcf3a'],[0,0,2,2,'#ffcf3a'],[4,-1,2,3,'#ffcf3a'],[8,0,2,2,'#ffcf3a'],[4,3,2,1,'#e0303a'],[1,3,1,1,'#3a8ae0'],[8,3,1,1,'#3a8ae0'],[1,0,1,1,'#fff6c8'],[5,-1,1,1,'#fff6c8'],[9,0,1,1,'#fff6c8']];
+const kingToggle=royalToggle;
+$('kingBtn').onclick=royalToggle;
+// protection: while ON, health never goes down (players, creatures, bosses, cold, heat, hunger) and death is impossible.
+{const _h=hurtPlayer;hurtPlayer=function(d,e){if(royalSafe()){if(p.inv<=0){floatText(p.x*16,(p.y-1.4)*16,'Protected','#ffd34a');p.inv=.6}return}return _h(d,e)}}
+{const _d=die;die=function(){if(royalSafe()){p.hp=Math.max(1,p.hp);return}return _d()}}
+{const _up=update;update=function(dt){const hp0=p?p.hp:0;_up(dt);if(p&&royalSafe()&&p.hp<hp0)p.hp=hp0}}
+// unlimited coins: decided only by the signed-in Firebase UID matching config/king or config/queen
+royalCoins=()=>royalMe();
+// ---------- royal look ----------
+const RCOL={king:{a:'255,214,80',p1:'#ffc93a',p2:'#ffe9a0',tag:'#ffcf3a',tagD:'#5a3a06',ink:'#4a2a00'},queen:{a:'255,150,205',p1:'#ff8cc8',p2:'#ffd86a',tag:'#ff9ed2',tagD:'#6a1f48',ink:'#5a0f38'}};
+function royalAura(c,x,y,r){const K=RCOL[r],t=T;c.save();const g=c.createRadialGradient(x,y-8,2,x,y-8,21);g.addColorStop(0,'rgba('+K.a+',.30)');if(r==='queen')g.addColorStop(.55,'rgba(255,214,80,.12)');g.addColorStop(1,'rgba('+K.a+',0)');c.fillStyle=g;c.fillRect(x-23,y-31,46,46);
+ for(let k=0;k<8;k++){const a=t*1.6+k*Math.PI/4,rr=9+Math.sin(t*3+k)*1.5;c.fillStyle=k%2?K.p2:K.p1;c.fillRect(Math.round(x+Math.cos(a)*rr)-1,Math.round(y-2+Math.sin(a)*rr*.45)-1,2,2)}c.restore()}
+function royalCrown(c,x,y,r){const P=r==='queen'
+  ?[[0,4,10,2,'#d08a1a'],[0,2,10,2,'#ffd34a'],[0,0,2,2,'#ffd34a'],[2,1,1,1,'#ffd34a'],[4,-2,2,4,'#ffd34a'],[7,1,1,1,'#ffd34a'],[8,0,2,2,'#ffd34a'],[4,-3,2,1,'#ff7ab8'],[0,-1,2,1,'#ff9ed2'],[8,-1,2,1,'#ff9ed2'],[4,2,2,2,'#ff4fa0'],[1,3,1,1,'#ff9ed2'],[8,3,1,1,'#ff9ed2'],[5,2,1,1,'#ffd0e8'],[1,0,1,1,'#fff6c8'],[9,0,1,1,'#fff6c8']]
+  :[[0,4,10,2,'#c98a12'],[0,2,10,2,'#ffcf3a'],[0,0,2,2,'#ffcf3a'],[4,-1,2,3,'#ffcf3a'],[8,0,2,2,'#ffcf3a'],[4,3,2,1,'#e0303a'],[1,3,1,1,'#3a8ae0'],[8,3,1,1,'#3a8ae0'],[1,0,1,1,'#fff6c8'],[5,-1,1,1,'#fff6c8'],[9,0,1,1,'#fff6c8']];
  for(const [a,b,w2,h2,col] of P){c.fillStyle=col;c.fillRect(x-5+a,y+b,w2,h2)}}
-function kingTitle(c,x,y){c.save();c.font='700 5px Nunito, sans-serif';c.textAlign='center';c.textBaseline='middle';const w2=c.measureText('KING').width+8;
- c.fillStyle='#5a3a06';c.fillRect(x-w2/2-1,y-4,w2+2,8);c.fillStyle='#ffcf3a';c.fillRect(x-w2/2,y-3,w2,6);c.fillStyle='#4a2a00';c.fillText('KING',x,y+.4);c.restore()}
-function kingShield(c,x,y){c.save();const pulse=.55+Math.sin(T*4)*.15;c.globalAlpha=pulse;c.strokeStyle='#ffd34a';c.lineWidth=1.2;c.beginPath();c.ellipse(x,y-10,11,15,0,0,Math.PI*2);c.stroke();
- c.globalAlpha=.12;c.fillStyle='#ffe58a';c.fill();c.globalAlpha=pulse*.8;c.fillStyle='#fff6c8';const a=T*2;c.fillRect(Math.round(x+Math.cos(a)*11),Math.round(y-10+Math.sin(a)*15),2,2);c.restore()}
-function kingDecor(c,x,y,named,protect,bar){kingCrown(c,x,y-22);kingTitle(c,x,bar?y-42:named?y-37:y-31);if(protect)kingShield(c,x,y)}
-{const _dp=drawPlayer;drawPlayer=function(c){const me=kingMe(),x=Math.round(p.x*16),y=Math.round(p.y*16);if(me)kingAura(c,x,y);_dp(c);if(me)kingDecor(c,x,y,settings.showName!==false&&!!(acct.profile&&acct.profile.username),king.protect)}}
-{const _do=mpDrawOther;mpDrawOther=function(c,o){const k=isKing(o.uid),x=Math.round(o.x*16),y=Math.round(o.y*16);if(k)kingAura(c,x,y);_do(c,o);if(k)kingDecor(c,x,y,true,king.protect,true)}}
-{const _rp=renderProfile;renderProfile=function(){_rp();if(kingMe())$('pName').insertAdjacentHTML('beforeend',' <span class="pill king">CREATOR KING</span>')}}
+function royalPill(c,x,y,txt,r,align){const K=RCOL[r];c.save();c.font='800 5px Nunito, sans-serif';c.textBaseline='middle';const w2=Math.ceil(c.measureText(txt).width)+6,x0=align==='left'?x:x-w2/2;
+ c.fillStyle=K.tagD;c.fillRect(x0-1,y-4,w2+2,8);c.fillStyle=K.tag;c.fillRect(x0,y-3,w2,6);c.fillStyle=K.ink;c.textAlign='center';c.fillText(txt,x0+w2/2,y+.4);c.restore();return w2}
+function royalShield(c,x,y,r){const K=RCOL[r];c.save();const pulse=.55+Math.sin(T*4)*.15;c.globalAlpha=pulse;c.strokeStyle='#ffd34a';c.lineWidth=1.2;c.beginPath();c.ellipse(x,y-10,11,15,0,0,Math.PI*2);c.stroke();
+ c.globalAlpha=.12;c.fillStyle=r==='queen'?'#ffc0e0':'#ffe58a';c.fill();c.globalAlpha=pulse*.8;c.fillStyle='#fff6c8';const a=T*2;c.fillRect(Math.round(x+Math.cos(a)*11),Math.round(y-10+Math.sin(a)*15),2,2);c.restore();
+ c.save();c.font='800 4px Nunito, sans-serif';c.textAlign='center';c.textBaseline='middle';const w2=Math.ceil(c.measureText('PROTECTED').width)+8;
+ c.fillStyle='#6a4a08';c.fillRect(x-w2/2-1,y+3,w2+2,7);c.fillStyle='#ffd34a';c.fillRect(x-w2/2,y+4,w2,5);c.fillStyle='#3a2600';c.fillText('🛡',x-w2/2+3,y+6.6);c.fillText('PROTECTED',x+2,y+6.6);c.restore()}
+// title sits beside the username (or above the head when no name is shown)
+function royalDecor(c,x,y,r,name,ty,protect){royalCrown(c,x,y-22,r);
+ if(name){c.save();c.font='700 6px Nunito, sans-serif';const nw=c.measureText(name).width+6;c.restore();royalPill(c,x+nw/2+2,ty,ROY[r].T,r,'left')}else royalPill(c,x,y-31,ROY[r].T,r);
+ if(protect)royalShield(c,x,y,r)}
+{const _dp=drawPlayer;drawPlayer=function(c){const r=myRole(),x=Math.round(p.x*16),y=Math.round(p.y*16);if(r)royalAura(c,x,y,r);_dp(c);
+  if(r){const nm=settings.showName!==false&&acct.profile&&acct.profile.username?acct.profile.username:null;royalDecor(c,x,y,r,nm,y-27,ROY[r].protect)}}}
+{const _do=mpDrawOther;mpDrawOther=function(c,o){const r=o&&!o.bag?royalOf(o.uid):null,x=o&&o.x!=null?Math.round(o.x*16):0,y=o&&o.y!=null?Math.round(o.y*16):0;if(r)royalAura(c,x,y,r);_do(c,o);if(r)royalDecor(c,x,y,r,o.n,y-27,ROY[r].protect)}}
+{const _rp=renderProfile;renderProfile=function(){_rp();const r=myRole();if(r)$('pName').insertAdjacentHTML('beforeend',royalBadge(acct.user.uid));royalStatusRender()}}
+// ---------- Royal status check (Account panel): shows exactly which step works and which doesn't ----------
+function royalStatusLines(){const L=[],u=acct.user;
+ if(!acct.on)return [['bad','Firebase isn\'t connected in this copy of the game.']];
+ if(!u)return [['bad','Not signed in. Royal roles need your Lost Island account.']];
+ L.push(['ok','Signed in. Your player ID (UID): <code>'+esc(u.uid)+'</code> <button class="btn alt sm" id="rsCopy" type="button">Copy</button>']);
+ if(!MPURL){L.push(['bad','No Realtime Database address (databaseURL) in the Firebase config.']);return L}
+ if(RS.busy&&!RS.ok)L.push(['wait','Checking the Realtime Database…']);
+ else if(RS.err&&!RS.ok){const e=RS.err,c=String((e&&(e.code||e.message))||e);
+  L.push(['bad','Couldn\'t read the royal settings: <b>'+esc(c)+'</b>. '+(/permission/i.test(c)?'The Realtime Database refused the read: publish the latest <code>database.rules.json</code> in Firebase console → Realtime Database → Rules.':/timeout/i.test(c)?'The Realtime Database didn\'t answer. Check the connection; some networks block it.':'')+' Trying again automatically.'])}
+ for(const r of Object.values(ROY)){const sh=royalShape(r.raw),tail=typeof r.raw==='string'&&r.raw.length>4?' (ends in …'+esc(r.raw.trim().replace(/^["']|["']$/g,'').slice(-4))+')':'';
+  if(r.read!=='ok'){if(r.read==='error')L.push(['bad','<code>/'+r.cfg+'</code>: couldn\'t be read ('+esc(r.err)+').']);continue}
+  if(r.uid===u.uid)L.push(['ok','<code>/'+r.cfg+'</code> matches your UID: you are the <b>'+r.B+'</b>.'+(r.ready?' Protection is '+(r.protect?'ON':'OFF')+'.':r.perr?' Your protection switch couldn\'t be read ('+esc(r.perr)+'): publish the latest rules.':'')]);
+  else if(sh==='empty')L.push(['mute','<code>/'+r.cfg+'</code> is not set.']);
+  else if(sh!=='ok')L.push(['bad','<code>/'+r.cfg+'</code> is set but '+({'not-text':'isn\'t plain text (it must be the UID itself, not an object or number)','spaces':'has extra spaces','quotes':'includes quote marks','short':'is too short to be a UID'}[sh])+tail+'. In the Firebase console, set it to exactly the UID shown above, with nothing around it.']);
+  else L.push(['mute','<code>/'+r.cfg+'</code> is set to a different account'+tail+'.'])}
+ return L}
+function royalStatusRender(){const box=$('royalStatus');if(!box)return;const lines=royalStatusLines(),r=myRole();
+ box.innerHTML='<h3>Royal status'+(r?' · '+ROY[r].B:'')+'</h3>'+lines.map(([k,h])=>'<p class="rs '+k+'">'+h+'</p>').join('')+'<button class="btn alt sm" id="rsCheck" type="button">Check again</button>'}
+document.addEventListener('click',e=>{if(e.target.closest('#rsCopy')&&acct.user){copyText(acct.user.uid)}if(e.target.closest('#rsCheck')){RS.next=0;royalReset();RS.forUid=acct.user?acct.user.uid:null;royalInit();royalStatusRender();setTimeout(royalStatusRender,1500);setTimeout(royalStatusRender,4000)}});
+setInterval(()=>{if($('royalStatus')&&acctOpen&&acctOpen())royalStatusRender()},2000);
 // ================= PvP (multiplayer only; never in single player) =================
 // An attack is a write to rooms/{id}/hits/{victim}/{attacker}. The database rules accept it only if both players are
 // members, online, alive and in the same world, close enough, the attacker isn't attacking too fast, the damage is
@@ -3649,8 +3721,8 @@ async function pvpAttack(o){const me=acct.user.uid;swingAnim('weapon');p.cd=PVP.
  const dmg=Math.max(1,Math.min(PVP.maxDmg,attackP()+rnd(0,3)));PVP.lastCombat=Date.now();
  try{await fbD.update(RR('rooms/'+mp.rid),{['hits/'+o.uid+'/'+me]:{d:dmg,t:TSV(),w:world.id},['acd/'+me]:TSV()});
   o.hitFx=.3;SFX.hit();emit(o.x*16,(o.y-.6)*16,'spark',10);floatText(o.x*16,(o.y-1.7)*16,'-'+dmg,'#ffd34a')}
- catch(e){const prot=isKing(o.uid)&&king.protect;floatText(o.x*16,(o.y-1.7)*16,prot?'Protected':'Blocked','#ffe58a');
-  if(Date.now()-PVP.lastToast>2500){PVP.lastToast=Date.now();toast(prot?'The Creator King is protected. Your attack has no effect.':'That attack was blocked (too far, too fast, or the player just respawned).','bad')}}}
+ catch(e){const prot=protOf(o.uid),pr=royalOf(o.uid);floatText(o.x*16,(o.y-1.7)*16,prot?'Protected':'Blocked','#ffe58a');
+  if(Date.now()-PVP.lastToast>2500){PVP.lastToast=Date.now();toast(prot?'The '+(pr==='queen'?'Creator Queen':'Creator King')+' is protected. Your attack has no effect.':'That attack was blocked (too far, too fast, or the player just respawned).','bad')}}}
 {const _da=doAction;doAction=function(){if(pvpOn()&&p.cd<=0){const t=pvpTarget();if(t){const ct=target,td=Math.hypot(t.x-p.x,t.y-p.y);
    const cd2=ct?(ct.kind==='ent'?Math.hypot(ct.e.x-p.x,ct.e.y-p.y):Math.hypot(ct.x+.5-p.x,ct.y+.5-p.y)):9;if(td<=cd2){pvpAttack(t);return}}}_da()}}
 function pvpSubscribe(){pvpUnsub();if(!mp.active)return;const me=acct.user.uid,base='rooms/'+mp.rid+'/';PVP.joinT=mpNow();
@@ -3683,7 +3755,7 @@ function pvpKill(kid,v){if(!v||!mp.active)return;const me=acct.user.uid,isNew=ty
 function pvpOverlay(c,o){const x=Math.round(o.x*16),y=Math.round(o.y*16),mh=o.mh||100,f=Math.max(0,Math.min(1,(o.h||0)/mh));
  c.fillStyle='rgba(4,24,30,.85)';c.fillRect(x-11,y-36,22,4);c.fillStyle=f>.5?'#7bd35e':f>.25?'#ffcf4a':'#ff6b6b';c.fillRect(x-10,y-35,Math.round(20*f),2);
  if(mpNow()<pvpSafeUntil(o)){c.strokeStyle='rgba(180,240,255,.8)';c.beginPath();c.ellipse(x,y-10,9,13,0,0,Math.PI*2);c.stroke()}
- if(PVP.target===o){const b=Math.sin(T*8)*1.5,ty=isKing(o.uid)?y-53:y-45;c.fillStyle='#ff5a3a';c.beginPath();c.moveTo(x-4,ty+b);c.lineTo(x+4,ty+b);c.lineTo(x,ty+5+b);c.fill()}
+ if(PVP.target===o){const b=Math.sin(T*8)*1.5,ty=isRoyal(o.uid)?y-53:y-45;c.fillStyle='#ff5a3a';c.beginPath();c.moveTo(x-4,ty+b);c.lineTo(x+4,ty+b);c.lineTo(x,ty+5+b);c.fill()}
  if(o.hitFx>0){c.save();c.globalAlpha=Math.min(1,o.hitFx*3);c.fillStyle='rgba(255,90,60,.45)';c.beginPath();c.ellipse(x,y-10,8,12,0,0,Math.PI*2);c.fill();c.restore()}}
 {const _do=mpDrawOther;mpDrawOther=function(c,o){_do(c,o);pvpOverlay(c,o)}}
 // combat HUD: PvP badge, in-combat indicator, nearest player
@@ -3692,13 +3764,12 @@ function pvpHud(){if(!mp.active)return;const now=Date.now();PVP.target=pvpTarget
  $('pvpCombat').hidden=now-PVP.lastCombat>8000;$('pvpNear').hidden=!near;if(near)$('pvpNear').textContent=(PVP.target===near?'Attack ':'Nearby: ')+near.n+(near.lv?' · Lv '+near.lv:'')+' · '+Math.max(1,Math.round(nd))+' m'}
 {const _mt=mpTick;mpTick=function(dt){_mt(dt);if(!mp.active)return;for(const u in mp.others){const o=mp.others[u];if(o.hitFx>0)o.hitFx-=dt}
   if(Math.round(p.hp)!==mp.lastH&&Date.now()-(mp.lastHSend||0)>250){mp.lastHSend=Date.now();mpSendHp()}pvpHud()}}
-// Creator King switch in the Character panel (shown only to the King; the database decides who may switch it)
-{const _rc=renderChar;renderChar=function(){const html=_rc();if(!kingMe())return html;const on=king.protect;
- return '<div class="card kingcard"><h3>Creator King</h3><p style="margin:4px 0 0">You are the Creator King of Lost Island. Your crown, title and aura appear on every server and in all five worlds.</p>'+
-  '<div class="kingrow2"><button class="kswitch" id="kingSwitch" role="switch" aria-checked="'+on+'" aria-label="King protection"></button><span class="kstate '+(on?'on':'off')+'">KING PROTECTION: '+(on?'ON':'OFF')+'</span></div>'+
-  '<p style="margin:8px 0 0;font-size:13px;color:var(--mute)">'+(on?'No player, creature, boss, hazard, hunger or cold can hurt you, and you cannot die.':'You take normal damage from players, creatures, bosses and hazards.')+'</p></div>'+html}}
-$('pBody').addEventListener('click',e=>{if(e.target.closest('#kingSwitch'))kingToggle()});
-{const _kc=kingProtectChanged;kingProtectChanged=function(){_kc();if(!$('panel').hidden&&panelTab==='char')renderPanel()}}
+// Royal switch in the Character panel (shown only to the King or the Queen; the database decides who may switch it)
+{const _rc=renderChar;renderChar=function(){const html=_rc(),r=myRole();if(!r)return html;const R=ROY[r],on=R.protect;
+ return '<div class="card kingcard '+r+'"><h3>'+(r==='queen'?'👑 Creator Queen':'👑 Creator King')+'</h3><p style="margin:4px 0 0">You are the '+(r==='queen'?'Creator Queen':'Creator King')+' of Lost Island. Your crown, '+R.T+' title and aura appear on every server and in all five worlds. Your coins are unlimited (∞).</p>'+
+  '<div class="kingrow2"><button class="kswitch" id="kingSwitch" role="switch" aria-checked="'+on+'" aria-label="'+R.N+' protection"></button><span class="kstate '+(on?'on':'off')+'">'+R.T+' PROTECTION: '+(on?'ON':'OFF')+'</span></div>'+
+  '<p style="margin:8px 0 0;font-size:13px;color:var(--mute)">'+(on?'No player, creature, boss, hazard, hunger or cold can hurt you, and you cannot die.':'You take normal damage from players, creatures, bosses and hazards, and normal PvP loot and XP rules apply.')+'</p></div>'+html}}
+$('pBody').addEventListener('click',e=>{if(e.target.closest('#kingSwitch'))royalToggle()});
 
 // ---------- shared server story ----------
 // Any one player who finishes every Verdara main mission opens all worlds for the whole server.
@@ -3818,7 +3889,7 @@ function drawLootBag(c,b){const x=Math.round(b.x*16),y=Math.round(b.y*16);
   for(const id in LOOT.bags){const b=LOOT.bags[id];if(b.w!==world.id||!lootLeft(b).length)continue;if(b.x>x0-2&&b.x<x1+2&&b.y>y0-2&&b.y<y1+3)list.push([b.y-.2,3,{bag:b}])}}}
 {const _do=mpDrawOther;mpDrawOther=function(c,o){if(o&&o.bag){drawLootBag(c,o.bag);return}_do(c,o)}}
 {const _mt=mpTick;mpTick=function(dt){_mt(dt);if(mp.active&&mp.onlineReady&&mp.lastLv!==s.lvl&&!dead)mpSendLv()}}
-window.__LImp=mp;window.__LIking=king;window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,mpWorldOpen,loot:LOOT,lootTake,lootOpen,lootDbg:()=>({pick:!!lootPick(),choice:!!lootChoice(),pt:!!pvpTarget(),bags:Object.values(LOOT.bags).map(b=>[b.w,b.x,b.y,lootLeft(b).length])}),lifeXP:()=>lifeXP(),storyHTML:()=>mpStoryHTML(),hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
+window.__LImp=mp;window.__LIking=king;window.__LIroyal={ROY,RS,myRole,royalOf};window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,royalToggle,mpWorldOpen,pvpAttackUid:uid=>{const o=mp.others[uid];if(o){p.cd=0;return pvpAttack(o)}},loot:LOOT,lootTake,lootOpen,lootDbg:()=>({pick:!!lootPick(),choice:!!lootChoice(),pt:!!pvpTarget(),bags:Object.values(LOOT.bags).map(b=>[b.w,b.x,b.y,lootLeft(b).length])}),lifeXP:()=>lifeXP(),storyHTML:()=>mpStoryHTML(),hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
 }
 </script>
 </body>
