@@ -77,8 +77,8 @@ Use a portal or the world button on the multiplayer bar to travel. Everyone who 
 Chests are claimed with a server transaction, so only the first player to open a chest gets its loot.
 Time comes from the server, so everyone shares the same day and night. Sleeping through the night is turned off on servers.
 Your character: multiplayer uses a separate character per account (inventory, gear, level) that travels with you between servers. It's saved in the browser and in Firestore `mpchars/{uid}`. Your single-player island is never changed by multiplayer.
-Presence: positions update about 8 times a second while moving. When a player closes the game or loses connection, the database removes them automatically. The game reconnects by itself after a short drop.
-Owners can rename the server, change the player limit, list it publicly, remove or ban players, transfer ownership, close the server (the world is saved and can be reopened) or delete it. World for Everyone servers have no owner powers.
+Presence: positions update up to about 7 times a second while moving. Each player only receives the positions of players in their own area of their world (see Server capacity). When a player closes the game or loses connection, the database removes them automatically. The game reconnects by itself after a short drop.
+Owners can rename the server, change the player limit (2 to 100 players, or Unlimited), list it publicly, remove or ban players, transfer ownership, close the server (the world is saved and can be reopened) or delete it. World for Everyone servers have no owner powers and no player limit.
 Security
 `database.rules.json` makes the server enforce:
 Members: only members who aren't banned can read or change a server's world, chat or trades.
@@ -150,5 +150,27 @@ the target is not the Creator King or Creator Queen with protection ON
 Only the hit player can read their hits. Defeat records (`rooms/{id}/kills`) can only be written by the defeated player and must name someone who actually hit them.
 Limits on the free (Spark) plan
 The rules stop illegal attacks, but each player's health still lives in their own browser. A modified game could ignore hits it legitimately received, or report a false health value. Making health fully server-owned needs Cloud Functions, which require the pay-as-you-go Blaze plan.
-Usage on the free (Spark) plan
-The Realtime Database free tier allows 100 simultaneous connections and 10 GB of downloads a month. A few friends playing for hours stay well inside this. Busy public worlds use more, so watch Realtime Database → Usage.
+Server capacity
+There is no fixed 20-player limit any more. Owners choose a limit (2 to 100) or Unlimited. World for Everyone has no limit, and everyone who presses Play now goes to the same busiest public world, never into a silently split copy. The real limits come from the Firebase plan, so the game shows them instead of pretending:
+Your Firebase plan sets the real ceiling. The free Spark plan allows 100 simultaneous Realtime Database connections for the whole project, across all servers together, and Firebase can't raise this. The Blaze plan allows 200,000 per database.
+Before joining, the game counts everyone online (`status/{uid}`). If the service is full, it says so, for example "The game's online service is full right now: 100 of 100 players are connected across all servers (the free Firebase plan limit)". If the database refuses the connection outright, the game explains that within about 12 seconds instead of waiting forever.
+After upgrading, set `/config/capacity` in the Firebase console to the new number (for example `200000`). The lobby and the check use it; the default is 100.
+The lobby shows real numbers: "Online now: N of 100 connections in use", and each server shows its live player count and its limit ("no player limit" for Unlimited).
+Connections are saved for players:
+signed-in players in single player or in menus no longer keep a database connection open; only the King and the Queen do, for their protection switch
+a connection opens when you go into Multiplayer, and closes about 20 seconds after you leave
+How the traffic was reduced (Realtime Database downloads are what cost money, and what runs out first on Spark):
+Area-based updates: each player only receives the movement of players in their own area: the 3×3 block of 16-tile cells around them, in the same world. This uses an indexed query on `online/{uid}/c`. Walking around changes which players you receive. Everyone else on the server is still there: the count, the player list, chat, trading, the shared world, chests, PvP rules, the shared story and world travel work for everyone.
+A small roster (`roster/{uid}` = world and time) carries the player list, the player count and join, leave and travel messages. It changes only when someone joins, leaves or travels, plus a heartbeat every 2 minutes.
+Less frequent position updates: at most one every 0.15 s instead of every 0.11 s, with smoothing on screen. Trade listening is limited to the latest 50 trades.
+No duplicates: each player has exactly one record (keyed by their account UID), so reconnecting, refreshing or many players joining at once can't create duplicates.
+What this means in practice (estimates):
+A position update is roughly 120 bytes, and a moving player sends up to about 7 a second (say 4 on average).
+Situation	Old design (everyone hears everyone)	New design (only your area)
+20 players spread over a world	20 × 4 × 120 B × 19 ≈ 180 KB/s	about 3 neighbours each ≈ 29 KB/s
+50 players, all crowded at one spot	≈ 1.2 MB/s	≈ 1.2 MB/s (everyone is a neighbour)
+On Spark, the free download allowance is about 360 MB a day (10 GB a month). Even with the new design, a busy public world of 20 to 50 players can use that up in a few hours of play. When it runs out, Firebase stops serving the database until the next billing cycle unless you upgrade. Small groups of friends stay well inside it. Watch Realtime Database → Usage.
+For large public servers you would need:
+The Blaze plan (pay as you go): 200,000 connections per database, downloads about $1 per GB after the free amount. Set a budget alert in Google Cloud.
+More databases for more players: a single database serves about 100,000 responses a second. With area-based updates that's roughly 1,000 active players in one server if each has about 20 neighbours (4 updates a second × 20 = 80 responses each), or about 8,000 if each has about 3. Beyond that, Firebase supports splitting by database: each server or public world lives in its own database instance. A whole server must stay in one database to stay one shared world.
+For very large worlds (thousands of players in the same place, anti-cheat): a dedicated game server, such as a WebSocket server on Cloud Run or Compute Engine. It owns health, inventory and movement, and sends each player only what is near them. Firebase would remain for accounts and saves.
