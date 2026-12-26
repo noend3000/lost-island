@@ -47,6 +47,8 @@ const mpCharKey=()=>'lost-island-mp-v1:'+acct.user.uid;
 function mpCharPack(){const o=JSON.parse(JSON.stringify(s));o.worlds={};o.pos={};o.spawns={};delete o.wid;o.savedAt=Date.now();return o}
 function mpSaveChar(push){if(!mp.active||!s)return;const o=mpCharPack();const raw=JSON.stringify(o);writeKey(mpCharKey(),raw);mp.lastChar=Date.now();
  if(push&&fbF&&fDb)fbF.setDoc(dref('mpchars',acct.user.uid),{data:raw,savedAt:o.savedAt,updatedAt:fbF.serverTimestamp()}).catch(e=>console.warn('mp char cloud save',e))}
+async function mpSaveCharNow(){if(!s)return;const o=mpCharPack();const raw=JSON.stringify(o);writeKey(mpCharKey(),raw);mp.lastChar=Date.now();
+ if(fbF&&fDb)await fbF.setDoc(dref('mpchars',acct.user.uid),{data:raw,savedAt:o.savedAt,updatedAt:fbF.serverTimestamp()})}
 async function mpLoadChar(){let loc=parseSave(readKey(mpCharKey())),cl=null;
  try{const d=await fbF.getDoc(dref('mpchars',acct.user.uid));if(d.exists())cl=parseSave(d.data().data)}catch(e){console.warn(e)}
  if(cl&&(!loc||(cl.savedAt||0)>(loc.savedAt||0)))loc=cl;return loc}
@@ -132,7 +134,7 @@ function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,..
  L(fbD.onValue,RR(base+'story'),sn=>{if(mp.active)mpStoryIn(sn.val())});
  L(fbD.onChildAdded,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()));
  L(fbD.onChildChanged,RR(base+'trades'),sn=>mpTradeIn(sn.key,sn.val()))}
-const mpPresence=()=>({n:mp.name,w:world.id,mh:maxHp(),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
+const mpPresence=()=>({n:mp.name,w:world.id,lv:s.lvl,mh:maxHp(),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
 async function mpOnlineSet(){if(!mp.active)return;mp.onlineReady=false;const r=RR('rooms/'+mp.rid+'/online/'+acct.user.uid);
  try{await fbD.onDisconnect(r).remove();await fbD.set(r,mpPresence());mp.lastBeat=Date.now();mp.onlineReady=true}catch(e){console.warn('presence',e)}}
 
@@ -158,7 +160,7 @@ async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried'
 function mpOther(uid,v){if(!v||uid===acct.user.uid)return;let o=mp.others[uid];const isNew=!o;
  if(!o)o=mp.others[uid]={uid,x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
  const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;if(ow&&ow!==nw){o.x=v.x;o.y=v.y;if(isLiveOnline(v))vnameGet(uid).then(n=>{if(isKing(uid)&&nw===world.id){const t='👑 '+(n||'The King').toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!';mpSys(t);banner('Royal arrival',t,wName(nw))}else mpSys((isKing(uid)?'The Creator King, ':'')+(n||'A player')+' traveled to '+wName(nw)+'.')})}
- o.mh=v.mh;o.sp=v.sp;o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
+ o.mh=v.mh;o.sp=v.sp;o.lv=v.lv;o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
  if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
  if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
  vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?');if(isNew&&isLiveOnline(v)){const nm=q?q.n:n||'A player';if(isKing(uid)){mpSys('👑 '+nm.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!');banner('Royal arrival','👑 '+nm.toUpperCase()+', THE CREATOR KING, HAS ENTERED THE WORLD!','');SFX.lvl()}else mpSys(nm+' joined the server.')}if(!$('mpPlayers').hidden)mpPlayersUI()});mpCountUI()}
@@ -469,26 +471,28 @@ async function pvpAttack(o){const me=acct.user.uid;swingAnim('weapon');p.cd=PVP.
 function pvpSubscribe(){pvpUnsub();if(!mp.active)return;const me=acct.user.uid,base='rooms/'+mp.rid+'/';PVP.joinT=mpNow();
  const onHit=sn=>{const v=sn.val();if(v&&typeof v.d==='number')pvpHit(sn.key,v)};
  PVP.unsub.push(fbD.onChildAdded(RR(base+'hits/'+me),onHit,e=>console.warn('hits',e)),fbD.onChildChanged(RR(base+'hits/'+me),onHit,e=>console.warn('hits',e)),
-  fbD.onChildAdded(fbD.query(RR(base+'kills'),fbD.limitToLast(10)),sn=>pvpKill(sn.val()),e=>console.warn('kills',e)))}
-function pvpUnsub(){for(const u of PVP.unsub){try{u()}catch(e){}}PVP.unsub=[]}
+  fbD.onChildAdded(fbD.query(RR(base+'kills'),fbD.limitToLast(25)),sn=>pvpKill(sn.key,sn.val()),e=>console.warn('kills',e)));lootSubscribe()}
+function pvpUnsub(){for(const u of PVP.unsub){try{u()}catch(e){}}PVP.unsub=[];lootUnsub()}
 function pvpHit(att,v){if(!pvpOn()||v.w!==world.id)return;const age=mpNow()-(v.t||0);if(age>4000||(v.t||0)<PVP.joinT-500)return;
  const key=att+':'+v.t;if(PVP.seen===key)return;PVP.seen=key;
  const o=mp.others[att],nm=o?o.n:'A player';PVP.lastCombat=Date.now();
  if(kingSafe()){floatText(p.x*16,(p.y-1.4)*16,'Protected','#ffd34a');return}
  PVP.lastHitBy=att;PVP.lastHitAt=Date.now();const hp0=p.hp;p.inv=0;hurtPlayer(Math.min(PVP.maxDmg,v.d));
+ if(p.hp<=0&&hp0>0){PVP.kb={att,t:v.t,w:v.w,at:Date.now()};p.hp=-1} // exactly 0 must not be rescued by the per-frame regeneration
  if(o){const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy)||1;const nx=p.x+dx/d*.45,ny=p.y+dy/d*.45;if(!blocked(nx,ny)){p.x=nx;p.y=ny}}
  if(p.hp<hp0&&Date.now()-PVP.lastToast>1200){PVP.lastToast=Date.now();toast(nm+' hit you for '+Math.round(hp0-p.hp)+'!','bad')}
  mpSendHp()}
 function mpSendHp(){if(!mp.active||!mp.onlineReady)return;mp.lastH=Math.round(p.hp);fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{h:Math.max(0,Math.round(p.hp)||0),t:TSV()}).catch(()=>{})}
-function pvpKill(v){if(!v||!mp.active||mpNow()-(v.t||0)>10000)return;const me=acct.user.uid;
+function pvpKill(kid,v){if(!v||!mp.active)return;const me=acct.user.uid,isNew=typeof v.xp==='number';
+ if(isNew&&v.k===me&&!LOOT.claimed[kid])pvpClaimXP(kid,v);
+ if(mpNow()-(v.t||0)>10000)return;
  Promise.all([vnameGet(v.k),vnameGet(v.v)]).then(([kn,vn])=>{kn=kn||'A player';vn=vn||'a player';
-  mpSys('⚔ '+kn+' defeated '+vn+(v.w?' in '+wName(v.w):'')+'.');
-  if(v.k===me){banner('Victory','You defeated '+vn,'');SFX.lvl()}})}
-// defeat by another player: same penalty as any collapse, but the dialog says who won, and the defeat is announced
-{const _d=die;die=function(){const pvpKiller=mp.active&&PVP.lastHitBy&&Date.now()-PVP.lastHitAt<6000?PVP.lastHitBy:null;_d();
-  if(mp.active){mpSendHp();if(pvpKiller&&dead){const kn=(mp.others[pvpKiller]&&mp.others[pvpKiller].n)||'another player';PVP.lastHitBy=null;
-    fbD.set(fbD.push(RR('rooms/'+mp.rid+'/kills')),{k:pvpKiller,v:acct.user.uid,t:TSV(),w:world.id}).catch(e=>console.warn('kill report',e));
-    $('dTitle').textContent='Defeated by '+kn;$('dBody').innerHTML='<p>'+esc(kn)+' defeated you in '+esc(wName(world.id))+'. You will wake up at camp with 3 seconds of protection.</p><p>Tip: better weapons and armour make a big difference in PvP.</p>'}}}}
+  mpSys('⚔ '+kn+' defeated '+vn+(v.w?' in '+wName(v.w):'')+(isNew?' and took '+v.xp.toLocaleString()+' XP.'+(v.n?' '+vn+'\'s loot bag is on the ground.':''):'.'));
+  if(v.k===me&&!isNew){banner('Victory','You defeated '+vn,'');SFX.lvl()}})}
+// PvP defeat: the killing blow came from another player -> full loot drop + XP transfer (creature, boss, hunger and heat deaths keep the normal collapse)
+{const _d=die;die=function(){const kb=PVP.kb&&Date.now()-PVP.kb.at<3000&&PVP.kb.w===world.id?PVP.kb:null;PVP.kb=null;
+  if(mp.active&&kb&&!dead&&!kingSafe()&&s.eq.charm!=='phoenix'){pvpDefeat(kb,_d);return}
+  _d();if(mp.active)mpSendHp()}}
 {const _rs=respawn;respawn=function(){_rs();if(mp.active&&mp.onlineReady)fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{h:Math.max(0,Math.round(p.hp)),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),t:TSV()}).catch(()=>{})}}
 // health bar, target marker and hit flash over other players
 function pvpOverlay(c,o){const x=Math.round(o.x*16),y=Math.round(o.y*16),mh=o.mh||100,f=Math.max(0,Math.min(1,(o.h||0)/mh));
@@ -500,7 +504,7 @@ function pvpOverlay(c,o){const x=Math.round(o.x*16),y=Math.round(o.y*16),mh=o.mh
 // combat HUD: PvP badge, in-combat indicator, nearest player
 function pvpHud(){if(!mp.active)return;const now=Date.now();PVP.target=pvpTarget();
  let near=null,nd=12;for(const u in mp.others){const o=mp.others[u];if(!isLiveOnline(o)||o.w!==world.id)continue;const d=Math.hypot(o.x-p.x,o.y-p.y);if(d<nd){nd=d;near=o}}
- $('pvpCombat').hidden=now-PVP.lastCombat>8000;$('pvpNear').hidden=!near;if(near)$('pvpNear').textContent=(PVP.target===near?'Attack ':'Nearby: ')+near.n+' · '+Math.max(1,Math.round(nd))+' m'}
+ $('pvpCombat').hidden=now-PVP.lastCombat>8000;$('pvpNear').hidden=!near;if(near)$('pvpNear').textContent=(PVP.target===near?'Attack ':'Nearby: ')+near.n+(near.lv?' · Lv '+near.lv:'')+' · '+Math.max(1,Math.round(nd))+' m'}
 {const _mt=mpTick;mpTick=function(dt){_mt(dt);if(!mp.active)return;for(const u in mp.others){const o=mp.others[u];if(o.hitFx>0)o.hitFx-=dt}
   if(Math.round(p.hp)!==mp.lastH&&Date.now()-(mp.lastHSend||0)>250){mp.lastHSend=Date.now();mpSendHp()}pvpHud()}}
 // Creator King switch in the Character panel (shown only to the King; the database decides who may switch it)
@@ -542,7 +546,94 @@ function mpStoryHTML(){const name=esc(mp.meta?mp.meta.name:'this server');
  const b=mpStoryBest();
  return '<div class="card mpstory"><h3>Server story · '+b.n+'/'+STORY_N+' Verdara missions</h3><p>'+(b.uid?'Furthest so far: '+esc(vname(b.uid))+'. ':'')+'When any one player finishes all '+STORY_N+' Verdara missions, the Ancient Portal opens every world for everyone on '+name+'. Nobody else needs to repeat them.</p></div>'}
 setInterval(()=>{try{mpStorySync()}catch(e){console.warn('story sync',e)}},1000); // own timer: keeps working while a dialog pauses the game
-window.__LImp=mp;window.__LIking=king;window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,mpWorldOpen,storyHTML:()=>mpStoryHTML(),hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
+
+// ---------- PvP loot bags and XP transfer ----------
+// The defeated player's game packs everything carried and worn into a loot bag, resets the character to level 1,
+// saves that reset FIRST (so a refresh can't bring the items back), then writes kills/{victim_hitTime} and
+// loot/{same id} in one update. The database accepts that only for a real, recent hit from that killer, in the
+// same world, once per hit, with XP that matches the level the player showed everyone. The killer claims the XP
+// once (xpc/{id}); each item in the bag can be claimed by exactly one player (loot/{id}/c/{slot}).
+const LOOT={bags:{},claimed:{},busy:false,unsub:[]};
+const lifeXP=()=>{let n=Math.floor(s.xp||0);for(let l=1;l<s.lvl;l++)n+=xpNeed(l);return n};
+function lootFromChar(){const out=[];
+ for(const sl of s.inv)if(sl&&sl.n>0&&ITEMS[sl.id]){const it={id:sl.id,n:Math.floor(sl.n)};if(typeof sl.d==='number')it.d=Math.max(0,Math.round(sl.d));out.push(it)}
+ for(const k of Object.keys(s.eq)){const id=s.eq[k];if(id&&ITEMS[id]){const it={id,n:1};if(ITEMS[id].dur&&typeof s.eqd[k]==='number')it.d=Math.max(0,Math.round(s.eqd[k]));out.push(it)}}
+ if(s.coins>0)out.push({id:'coins',n:Math.floor(s.coins)});return out.slice(0,48)}
+async function pvpDefeat(kb,normalDie){dead=true;fishing=null;exitBuild();
+ const me=acct.user.uid,rid=mp.rid,kid=me+'_'+kb.t,kn=(mp.others[kb.att]&&mp.others[kb.att].n)||vname(kb.att)||'another player';
+ const items=lootFromChar(),xp=lifeXP(),lv0=s.lvl,wid=world.id,x=+p.x.toFixed(2),y=+p.y.toFixed(2),gold=s.coins|0;
+ const backup=JSON.stringify({inv:s.inv,eq:s.eq,eqd:s.eqd,coins:s.coins,lvl:s.lvl,xp:s.xp});
+ dlg({title:'Defeated by '+kn,body:'<p>Recording the defeat…</p>',buttons:[],noEsc:true});
+ try{await fbD.update(RR('rooms/'+rid+'/online/'+me),{lv:lv0,x,y,h:0,t:TSV()})}catch(e){}
+ // 1) reset and save the reset before anything is dropped
+ s.inv=s.inv.map(()=>null);for(const k of Object.keys(s.eq))s.eq[k]=null;s.eqd={};s.coins=0;s.lvl=1;s.xp=0;uiDirty();
+ try{await mpSaveCharNow()}catch(e){console.warn('reset save',e)}
+ // 2) defeat record + loot bag, accepted by the database only together and only once
+ const i={};items.forEach((it,n)=>{i[n]=it});
+ const bag={v:me,k:kb.att,t:TSV(),w:wid,x,y,xp,n:items.length};if(items.length)bag.i=i;
+ try{await fbD.update(RR('rooms/'+rid),{['kills/'+kid]:{k:kb.att,v:me,t:TSV(),w:wid,xp,n:items.length},['loot/'+kid]:bag})}
+ catch(e){console.warn('PvP defeat refused',e);Object.assign(s,JSON.parse(backup));uiDirty();try{await mpSaveCharNow()}catch(_){}
+  dead=false;closeDlg();normalDie();if(mp.active)mpSendHp();return}
+ if(mp.active)fbD.update(RR('rooms/'+rid+'/online/'+me),{lv:1,mh:maxHp(),t:TSV()}).catch(()=>{});
+ dlg({title:'Defeated by '+kn,body:'<p>'+esc(kn)+' defeated you in '+esc(wName(wid))+' and took all <b>'+xp.toLocaleString()+' XP</b> you had earned. You are back to <b>Level 1</b>.</p><p>'+
+  (items.length?'Everything you carried and wore ('+items.length+' stack'+(items.length===1?'':'s')+(gold?', including '+gold.toLocaleString()+' gold':'')+') was dropped in a loot bag where you fell.':'You weren\'t carrying anything, so the loot bag is empty.')+
+  '</p><p>Your pets, achievements, appearance and story progress are kept. You wake up at camp with 3 seconds of protection.</p>',buttons:[{label:'Wake up',primary:1,fn:respawn}],noEsc:true});SFX.hurt()}
+async function pvpClaimXP(kid,v){LOOT.claimed[kid]=1;const xp=Math.max(0,Math.floor(v.xp));
+ try{await fbD.set(RR('rooms/'+mp.rid+'/xpc/'+kid),TSV())}catch(e){return} // already transferred
+ const l0=s.lvl;if(xp>0)addXP(xp);mpSaveChar(true);mpSendLv();
+ const vn=(await vnameGet(v.v))||'a player',rec=RECIPES.filter(r=>r.lvl>l0&&r.lvl<=s.lvl).map(r=>ITEMS[r.id].n);
+ banner('Victory','You defeated '+vn+' · +'+xp.toLocaleString()+' XP',(s.lvl>l0?'Level '+l0+' → '+s.lvl+'. '+(rec.length?'New recipes: '+rec.join(', ')+'. ':'')+'Max health and energy increased. ':'')+(v.n?'Their loot bag is where they fell.':''));SFX.lvl();
+ mpSys('You gained '+xp.toLocaleString()+' XP from defeating '+vn+'.')}
+function mpSendLv(){if(!mp.active||!mp.onlineReady)return;mp.lastLv=s.lvl;fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{lv:s.lvl,mh:maxHp(),t:TSV()}).catch(()=>{})}
+function lootSubscribe(){lootUnsub();if(!mp.active)return;const ref=RR('rooms/'+mp.rid+'/loot');
+ const put=sn=>{const b=Object.assign(sn.val()||{},{id:sn.key});LOOT.bags[sn.key]=b;const me=acct.user.uid;
+  if(!lootLeft(b).length&&(b.v===me||Object.values(b.c||{}).includes(me)))fbD.remove(RR('rooms/'+mp.rid+'/loot/'+sn.key)).catch(()=>{})}; // empty bag: anyone involved tidies it up (the database only allows this once every item is claimed)
+ LOOT.unsub.push(fbD.onChildAdded(ref,put,e=>console.warn('loot',e)),fbD.onChildChanged(ref,put,()=>{}),fbD.onChildRemoved(ref,sn=>{delete LOOT.bags[sn.key]},()=>{}))}
+function lootUnsub(){for(const u of LOOT.unsub){try{u()}catch(e){}}LOOT.unsub=[];LOOT.bags={}}
+const lootLeft=b=>{const i=b.i||{},c=b.c||{};return Object.keys(i).filter(k=>!c[k]).sort((a,z)=>a-z)};
+function lootPick(){if(!mp.active||mode!=='play'||dead)return null;let best=null,bd=1.3;
+ for(const id in LOOT.bags){const b=LOOT.bags[id];if(b.w!==world.id||!lootLeft(b).length)continue;const d=Math.hypot(b.x-p.x,b.y-p.y);if(d<bd){bd=d;best=b}}return best}
+function lootChoice(){const b=lootPick();if(!b)return null;const d=Math.hypot(b.x-p.x,b.y-p.y),fighting=Date.now()-PVP.lastCombat<6000,pt=(d>1||fighting)?pvpTarget():null;if(pt&&Math.hypot(pt.x-p.x,pt.y-p.y)<d)return null; // out of combat, standing on a bag opens it; in a fight the nearest player still comes first
+
+ if(target&&target.kind==='ent'&&Math.hypot(target.e.x-p.x,target.e.y-p.y)<d)return null;return b}
+{const _da=doAction;doAction=function(){const b=lootChoice();if(b){lootOpen(b);return}_da()}}
+{const _pf=promptFor;promptFor=function(t){const b=lootChoice();if(b)return b.v===acct.user.uid?'Open your dropped loot':'Open '+vname(b.v)+'\'s loot bag';return _pf(t)}}
+function lootCell(it,taken){const coin=it.id==='coins',known=coin||!!ITEMS[it.id],name=coin?'Gold':known?ITEMS[it.id].n:it.id;
+ return '<div class="lootc'+(taken?' taken':'')+'" title="'+esc(name)+'">'+(known?'<img src="'+iconURL(coin?'coin':it.id)+'" alt="">':'')+'<b>'+(it.n>1?it.n.toLocaleString():'')+'</b><span>'+esc(name)+(taken?' · taken':'')+'</span></div>'}
+function lootOpen(b){const me=acct.user.uid,left=lootLeft(b),vn=b.v===me?'Your':esc(vname(b.v)||'A player')+'\'s',kn=esc(vname(b.k)||'the winner');
+ const wait=Math.ceil((b.t+30000-mpNow())/1000),locked=b.k!==me&&wait>0;
+ const cells=Object.keys(b.i||{}).sort((a,z)=>a-z).map(k=>lootCell(b.i[k],!!(b.c&&b.c[k]))).join('');
+ dlg({title:vn+' loot bag',body:'<p>'+(b.v===me?'Everything you dropped when '+kn+' defeated you.':'Dropped when '+kn+' defeated '+esc(vname(b.v)||'this player')+'.')+'</p><div class="lootg">'+cells+'</div><p class="lootnote">'+
+   (locked?kn+' won the fight, so only they can take from this bag for '+wait+' more second'+(wait===1?'':'s')+'.':left.length+' item'+(left.length===1?'':'s')+' left. Each item can only be taken once.')+'</p>',
+  buttons:[{label:'Take all',primary:1,disabled:locked||!left.length,fn:()=>lootTake(b.id)},{label:'Close'}]})}
+async function lootTake(id){if(LOOT.busy||!mp.active)return;const b=LOOT.bags[id];if(!b)return;LOOT.busy=true;const me=acct.user.uid,base='rooms/'+mp.rid+'/loot/'+id;
+ try{await fbD.update(RR('rooms/'+mp.rid+'/online/'+me),{x:+p.x.toFixed(2),y:+p.y.toFixed(2),t:TSV()})}catch(e){}
+ const got=[];let full=0,lost=0;
+ for(const k of lootLeft(b)){const it=b.i[k],coin=it.id==='coins';if(!coin&&!ITEMS[it.id])continue;
+  if(!coin&&!canFit(it.id,it.n)){full++;continue}
+  try{await fbD.set(RR(base+'/c/'+k),me)}catch(e){lost++;continue}   // the database lets exactly one player claim each item
+  (b.c=b.c||{})[k]=me;
+  if(coin)addCoins(it.n);else invAdd(it.id,it.n,typeof it.d==='number'?it.d:undefined);
+  got.push(coin?it.n.toLocaleString()+' gold':(it.n>1?it.n+' ':'')+ITEMS[it.id].n)}
+ LOOT.busy=false;if(got.length){mpSaveChar(true);SFX.coin()}
+ if(!lootLeft(b).length)fbD.remove(RR(base)).catch(()=>{});
+ if(got.length)toast('You took '+got.slice(0,6).join(', ')+(got.length>6?' and '+(got.length-6)+' more':'')+'.');
+ if(lost)toast(lost+' item'+(lost===1?' was':'s were')+' already taken by someone else.','bad');
+ if(full)toast('Your bag is full: '+full+' item'+(full===1?'':'s')+' left in the loot bag.','bad');
+ if(!got.length&&!lost&&!full)toast('Nothing left to take.')}
+function drawLootBag(c,b){const x=Math.round(b.x*16),y=Math.round(b.y*16);
+ EL(c,x,y+1,7,2.5,'rgba(0,0,0,.28)');
+ c.fillStyle='#6e4220';c.beginPath();c.ellipse(x,y-4,7,6,0,0,Math.PI*2);c.fill();
+ c.fillStyle='#93602f';c.beginPath();c.ellipse(x-2,y-6,3.2,2.6,0,0,Math.PI*2);c.fill();
+ c.fillStyle='#6e4220';c.beginPath();c.moveTo(x-3,y-10);c.lineTo(x-6,y-14);c.lineTo(x,y-12);c.lineTo(x+6,y-14);c.lineTo(x+3,y-10);c.fill();
+ c.fillStyle='#ffd24a';c.fillRect(x-4,y-11,8,2);c.fillStyle='#b8860b';c.fillRect(x-1,y-11,2,2);
+ if(((T*1.3+b.x*.37)%1)<.14){c.fillStyle='#fff6c0';c.fillRect(x+4,y-9,1,3);c.fillRect(x+3,y-8,3,1)}
+ if(Math.hypot(b.x-p.x,b.y-p.y)<5)nameTag(c,x,y+9,(b.v===acct.user.uid?'Your loot':(vname(b.v)||'Loot')+'\'s loot')+' · '+lootLeft(b).length)}
+{const _ml=mpList;mpList=function(list,x0,x1,y0,y1){_ml(list,x0,x1,y0,y1);if(!mp.active||mode!=='play')return;
+  for(const id in LOOT.bags){const b=LOOT.bags[id];if(b.w!==world.id||!lootLeft(b).length)continue;if(b.x>x0-2&&b.x<x1+2&&b.y>y0-2&&b.y<y1+3)list.push([b.y-.2,3,{bag:b}])}}}
+{const _do=mpDrawOther;mpDrawOther=function(c,o){if(o&&o.bag){drawLootBag(c,o.bag);return}_do(c,o)}}
+{const _mt=mpTick;mpTick=function(dt){_mt(dt);if(mp.active&&mp.onlineReady&&mp.lastLv!==s.lvl&&!dead)mpSendLv()}}
+window.__LImp=mp;window.__LIking=king;window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,mpWorldOpen,loot:LOOT,lootTake,lootOpen,lootDbg:()=>({pick:!!lootPick(),choice:!!lootChoice(),pt:!!pvpTarget(),bags:Object.values(LOOT.bags).map(b=>[b.w,b.x,b.y,lootLeft(b).length])}),lifeXP:()=>lifeXP(),storyHTML:()=>mpStoryHTML(),hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
 }
 </script>
 </body>
