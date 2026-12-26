@@ -88,6 +88,7 @@ Names: usernames are unique, enforced by Firestore (`usernames/{name}` belongs t
 Chat: messages are limited to 200 characters, with a short cooldown between messages.
 The King: `config/king` can't be written by anyone from the game. `king/protect` can only be changed by that UID.
 PvP: every attack is checked by the rules (membership, world, distance, cooldown, damage cap, spawn protection, King protection).
+PvP defeats: one defeat per real hit, the loot bag and XP claim are each accepted once, and each loot item can be claimed by one player only (see Defeat by another player).
 Worlds: world data is only accepted for the five real worlds.
 Shared story: each finished Verdara mission is stored as its own record (`story/m/{uid}/q0`…`q6`), written by that player only, in order, one at a time, at least 5 seconds apart, and never changed or deleted. `story/done` is accepted only when one player's seven records all exist, can't be changed or deleted afterwards, and travel into, or edits of, a locked world are refused. Changing a value in the browser opens nothing.
 Size and format: world edits, trades and positions are size- and format-checked.
@@ -109,7 +110,24 @@ The switch is also in the Character panel (key K), shown only to the King. While
 PvP (multiplayer only)
 On every multiplayer server, private and World for Everyone, in all five worlds, players can fight each other with the normal attack key (E or the Act button). The attack goes to whatever is closest in front of you: a creature or another player. Single player never has PvP.
 Interface: health bars above every player, damage numbers, hit flashes, a red arrow over the player you'd hit, a PvP badge, an In combat status, a Nearby chip showing the closest player and distance, combat notifications, "Defeated by…" and "Victory" messages, and defeat announcements in chat.
-Fair-play rules: 0.5 s between attacks, 3 seconds of protection after respawning or arriving in a world, a small knockback, and armour reduces damage as it does against creatures. Being defeated works like any collapse: you wake up at camp and lose 30% of carried resources and food.
+Fair-play rules: 0.5 s between attacks, 3 seconds of protection after respawning or arriving in a world, a small knockback, and armour reduces damage as it does against creatures. The Nearby chip also shows the other player's level.
+Defeat by another player: full loot and XP transfer
+When another player lands the killing blow:
+Everything you carry and wear drops in a loot bag where you fell: resources, food, tools, weapons, armour (with its durability), torch, charm and all your gold. The bag is drawn on the ground for everyone in that world and stays there when you disconnect.
+All your lifetime XP goes to the winner, not just the XP toward your next level. The winner's level is recalculated with the normal level-up rules, so several levels can be gained at once, with the usual health, energy and recipe rewards.
+You restart at Level 1 with 0 XP and wake up at camp with the normal 3 seconds of protection. Your account, name, appearance, pets, achievements and story progress are kept.
+Collecting: stand on the bag and press E or Act, then Take all. For the first 30 seconds only the winner can take from it; after that anyone in that world can. Each item can be taken by one player only. An empty bag disappears.
+Messages: you see who defeated you, how much XP they took and that your loot was dropped. The winner sees Victory with the XP gained and any new levels. Everyone gets a chat announcement.
+What doesn't count: creature, boss, hunger, heat and cold deaths keep the normal collapse (30% of carried resources and food). So does a fight where a player hurt you but something else finished you off. A Phoenix Feather still saves you. While Creator King protection is ON, the King can't be defeated, so nothing is dropped or transferred. With protection OFF, the King follows the same rules. Single player never changes.
+What the database checks (`database.rules.json`):
+A defeat is accepted only once per real hit. The defeat record is `kills/{victim}_{hit time}`, and it must name a hit from that killer: recent (≤15 s), in the same world as the victim. It's written by the victim's own account, at most once, and never edited.
+It must arrive together with its loot bag, with matching killer, world, XP and item count. The bag must lie next to where the victim stood, and hold at most 48 well-formed items.
+The XP must fit the level the victim showed everyone (level is part of presence).
+The winner's XP claim (`xpc/{id}`) can be made once, only by the real winner.
+Each loot item (`loot/{id}/c/{slot}`) can be claimed once, only by a member standing next to the bag, in the same world and alive. During the first 30 seconds, only the winner can claim.
+Records stay put: items, claims and defeat records can't be changed or deleted, and a bag can be removed only once it's empty.
+To stop refresh tricks, the defeated player's reset (Level 1, empty bag) is saved before the loot is written. Refreshing or reconnecting can't bring the items back or repeat the transfer.
+Limit on the free Spark plan: characters (bag, gear, XP, level) are stored by each player's own game, not by a server. The rules make the transfer happen once and stop items being duplicated through the shared bag. A modified browser could still hide items before dying, refuse to reset, or give itself items or XP directly. Making that impossible needs server-owned characters: inventory and XP written only by Cloud Functions, which require the Blaze (pay-as-you-go) plan.
 How attacks are checked
 Each attack is written to `rooms/{id}/hits/{victim}/{attacker}`. `database.rules.json` accepts it only if:
 the attacker is the signed-in account and a member of the server, and isn't banned
