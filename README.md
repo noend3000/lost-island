@@ -86,27 +86,38 @@ Owners: only the owner can change settings, remove or ban players, close or dele
 Your own data: players can only write their own position, messages and trade offers.
 Names: usernames are unique, enforced by Firestore (`usernames/{name}` belongs to exactly one account, and `profiles/{uid}.username` can never change). Every name shown in multiplayer, on characters, in chat, in trades, player lists and server owners, is looked up from that registry by the player's account ID. A modified client can't appear under someone else's name. The older `unames` and `names` records in the Realtime Database are no longer used and are left untouched.
 Chat: messages are limited to 200 characters, with a short cooldown between messages.
-The King: `config/king` can't be written by anyone from the game. `king/protect` can only be changed by that UID.
-PvP: every attack is checked by the rules (membership, world, distance, cooldown, damage cap, spawn protection, King protection).
+King and Queen: `config/king` and `config/queen` can't be written by anyone from the game. `king/protect` can only be changed by the King's UID, and `queen/protect` only by the Queen's UID.
+PvP: every attack is checked by the rules (membership, world, distance, cooldown, damage cap, spawn protection, King and Queen protection).
 PvP defeats: one defeat per real hit, the loot bag and XP claim are each accepted once, and each loot item can be claimed by one player only (see Defeat by another player).
 Worlds: world data is only accepted for the five real worlds.
 Shared story: each finished Verdara mission is stored as its own record (`story/m/{uid}/q0`…`q6`), written by that player only, in order, one at a time, at least 5 seconds apart, and never changed or deleted. `story/done` is accepted only when one player's seven records all exist, can't be changed or deleted afterwards, and travel into, or edits of, a locked world are refused. Changing a value in the browser opens nothing.
 Size and format: world edits, trades and positions are size- and format-checked.
 Limits to be aware of. There are no Cloud Functions on the free plan, so the game logic runs in the players' browsers. The rules stop players from changing other players' data or settings. They can't stop someone with a modified browser from giving their own character items, from sending mission records for missions they didn't really play (the rules only make that slow and visible: in order, one at a time, under their own name), or from editing world objects on a server they belong to. Trades are honoured by both players' games. Server capacity is checked when joining. Hostile creatures and bosses are still separate for each player: you can fight side by side, but each player sees their own creatures.
-The King of Lost Island
-One account, the game creator's, is the King. The King is identified only by a Firebase Authentication UID stored at `config/king` in the Realtime Database. The rules make `config` read-only for everyone, including the King, so it can only be set in the Firebase console. Usernames play no part, so nobody can copy or claim the role.
-To set it (one time, after publishing `database.rules.json`):
-Get your UID. Firebase console → Authentication → Users, find your creator account and copy its User UID. You can also copy the Player ID from the account page in the game; it's the same value.
-Store it at `/config/king`. Firebase console → Realtime Database → Data. Hover the top line (the database URL) and click +. Enter the key `config` and click + next to it to add a child. Enter the key `king`, paste the UID as the value, and click Add. The result should show `config` → `king: "your UID"`.
-Or with the Firebase CLI: `firebase database:set /config/king --data '"YOUR_UID"'` (note the double quotes inside the single quotes, so it's stored as text).
-Check it: log in with the creator account and start a game. The King protection switch appears under your health bars, and your character wears the crown.
-The console and CLI use your owner access, which security rules don't restrict. No one using the game, including you, can create, change or delete `/config/king`. To change the King later, edit or delete the value in the console the same way.
-The King gets:
-a golden crown, a KING title above the name, and a royal aura
-a KING badge in player lists and chat
-a royal announcement when entering a server or another player's world
-The King protection switch (shown only to the King, under the health bars) is stored at `king/protect`, and the rules allow only the `config/king` UID to change it. While it's ON, the King's health can't go down: not from creatures, bosses, cold, heat or hunger, and the King can't die. Everyone sees a golden shield and a Protected badge. Turning it OFF restores normal damage.
-The switch is also in the Character panel (key K), shown only to the King. While protection is ON, the server refuses every PvP attack on the King. Creature, boss, hazard, hunger and cold damage are calculated in the King's own game, which reads the protection state from the server. The protection setting is the same on every server and in every world, and stays on after travelling or reconnecting.
+The Creator King and the Creator Queen
+Two accounts can hold a royal role: the Creator King (`/config/king`) and the Creator Queen (`/config/queen`). Each role is identified only by a Firebase Authentication UID stored in the Realtime Database. Usernames play no part, so nobody can copy or claim a role. The rules make `config` read-only for every game client, including the King and the Queen, so these values can only be set in the Firebase console. The royal role works whenever that account is signed in: in single player, private servers and World for Everyone.
+Setting a royal UID (one time each, after publishing `database.rules.json`):
+Get the UID. The person signs in to the game and opens the Account panel. The Royal status box shows their player ID (UID) with a Copy button. They send it to you. You can also find it in Firebase console → Authentication → Users: find their email and copy the User UID.
+Store it. Firebase console → Realtime Database → Data. Open the `config` node (create it if needed: hover the top line, click +, key `config`). Click + next to `config`, enter the key `king` or `queen`, paste the UID as the value, and click Add. It must be the UID alone: no spaces, no quote marks, not inside another object.
+Or with the Firebase CLI: `firebase database:set /config/queen --data '"THE_UID"'` (double quotes inside single quotes, so it's stored as text).
+Check it. The person opens Account → Royal status and presses Check again. It should say "/config/queen matches your UID: you are the CREATOR QUEEN". If not, the box names the exact problem: rules not published, the value having spaces or quotes, or the value belonging to a different account.
+The console and CLI use your owner access, which security rules don't restrict. No one using the game can create, change or delete `/config/king` or `/config/queen`.
+What each royal gets:
+Look: a crown (golden for the King; golden and pink for the Queen), a KING or QUEEN title beside the username, and a royal aura (golden; golden and pink).
+Badges: a CREATOR KING or CREATOR QUEEN badge in player lists, server members and chat.
+Announcements: a royal announcement when entering a server or travelling into another player's world.
+Unlimited coins: the coin display shows ∞, every shop item can be bought, and buying never lowers the coin balance. The saved coin number stays a normal number, so there's no fake huge balance and nothing can overflow. Other players keep the normal coin system.
+Protection switch: under the health bars and in the Character panel (key K), shown only to that royal. While it's ON:
+no player can damage or defeat them
+creatures, bosses, heat, cold, hunger and hazards can't lower their health
+they can't die
+everyone sees a golden shield and a PROTECTED badge
+While it's OFF, they take normal damage and the normal PvP loot and XP rules apply. The setting stays the same on every server and in every world, after travel and reconnecting.
+Who can change what (database rules):
+`/config/king` and `/config/queen`: nobody from the game.
+`/king/protect`: only the `config/king` UID.
+`/queen/protect`: only the `config/queen` UID. The King can't change the Queen's switch, and the Queen can't change the King's.
+PvP hits on a protected King or Queen are refused, and a protected King or Queen can't be recorded as defeated.
+Limits on the free Spark plan: the role itself, the protection switches and PvP protection are enforced by the database rules. Unlimited coins, shop purchases, creature, boss, hazard and hunger protection run in the royal's own game, which reads the role and the switch from the database. That's because coins, shops and health are stored by each player's own game for everyone, not only for royals. So a modified browser could give itself coins, or ignore damage, whatever the database says. That's true for any player, royal or not. Making that impossible needs server-owned coins and health written only by Cloud Functions (Blaze plan).
 PvP (multiplayer only)
 On every multiplayer server, private and World for Everyone, in all five worlds, players can fight each other with the normal attack key (E or the Act button). The attack goes to whatever is closest in front of you: a creature or another player. Single player never has PvP.
 Interface: health bars above every player, damage numbers, hit flashes, a red arrow over the player you'd hit, a PvP badge, an In combat status, a Nearby chip showing the closest player and distance, combat notifications, "Defeated by…" and "Victory" messages, and defeat announcements in chat.
@@ -135,7 +146,7 @@ both players are online and alive, in the same world, and within 2.5 tiles
 at least 0.45 s has passed since the attacker's last attack
 the damage is between 1 and 60 (the game's real maximum is 55)
 the target respawned more than 3 seconds ago
-the target is not the Creator King with protection ON
+the target is not the Creator King or Creator Queen with protection ON
 Only the hit player can read their hits. Defeat records (`rooms/{id}/kills`) can only be written by the defeated player and must name someone who actually hit them.
 Limits on the free (Spark) plan
 The rules stop illegal attacks, but each player's health still lives in their own browser. A modified game could ignore hits it legitimately received, or report a false health value. Making health fully server-owned needs Cloud Functions, which require the pay-as-you-go Blaze plan.
