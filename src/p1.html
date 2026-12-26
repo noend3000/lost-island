@@ -409,6 +409,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
      <div class="phead"><canvas id="pAv" width="60" height="72"></canvas><div><h3 id="pName"></h3><p class="amute" id="pEmail"></p><span class="vbadge" id="pVer"></span></div></div>
      <div class="vwarn" id="pVwarn" hidden><span>Check your inbox to verify your email.</span><button class="btn alt sm" id="pResend">Resend email</button><button class="btn alt sm" id="pRecheck">I've verified</button></div>
      <div class="astats" id="pStats"></div>
+     <div class="card royalst" id="royalStatus"></div>
      <h4>Achievements <span class="amute" id="pAchN"></span></h4>
      <div class="achgrid" id="pAch"></div>
      <h4>Cloud save</h4>
@@ -427,6 +428,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
  <div class="win mpwin" role="dialog" aria-labelledby="mpTitle">
   <div class="whead"><h2 id="mpTitle">Multiplayer</h2><button class="x" id="mpClose" aria-label="Close">&#10005;</button></div>
   <div class="tabs mptabs" id="mpTabs" role="tablist"><button class="tab" data-mv="create">Create Server</button><button class="tab" data-mv="join">Join Server</button><button class="tab" data-mv="mine">My Servers</button><button class="tab" data-mv="public">Public Servers</button></div>
+  <p class="mpcap" id="mpCap" aria-live="polite"></p>
   <div class="mpbody">
    <div class="mpv" data-mv="gate"><h3 id="gateT"></h3><p class="amute" id="gateP"></p><div class="acol2" id="gateB"></div></div>
    <form class="mpv" data-mv="create" novalidate>
@@ -479,7 +481,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   </div>
  </div>
 </div>
-<div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt">King protection <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
+<div id="kingHud" hidden><span class="kcrown" aria-hidden="true"></span><span class="ktxt"><span id="kingRole">King protection</span> <b id="kingState">OFF</b></span><button class="btn sm" id="kingBtn">Switch</button></div>
 <div id="mpHud" hidden>
  <div class="mpbar"><span class="mpdot" id="mpDot"></span><b id="mpSrv"></b><button class="mpbtn mpworld" id="mpWorld" title="Travel to another world"></button><button class="mpcode" id="mpCode" title="Copy invitation code"></button><button class="mpbtn" id="mpPlayersBtn"><span id="mpCount">1</span> online</button><button class="mpbtn" id="mpChatBtn">Chat <kbd>T</kbd></button><span class="pvpb" title="Players can fight each other on this server">PvP</span><span class="pvpc" id="pvpCombat" hidden>In combat</span><span class="pvpn" id="pvpNear" hidden></span></div>
  <div id="mpConn" hidden>Connection lost. Reconnecting…</div>
@@ -686,12 +688,18 @@ select.inp{appearance:auto}
 <style>
 /* ===== world travel + King ===== */
 .mpworld{display:inline-flex;align-items:center;gap:6px}.mpworld::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--wc,#5cbf4a);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
-.pill.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00;box-shadow:0 0 0 1px #8a5a06}
+.pill.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00;box-shadow:0 0 0 1px #8a5a06}.pill.queen{background:linear-gradient(#ffd0ea,#ff86c3 60%,#ffd76a);color:#5a0f38;box-shadow:0 0 0 1px #a8327a}
+.cbadge{display:inline-block;margin-right:5px;padding:0 5px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.03em;vertical-align:1px}.cbadge.king{background:linear-gradient(#ffe48a,#e0a923);color:#4a2a00}.cbadge.queen{background:linear-gradient(#ffd0ea,#ff86c3);color:#5a0f38}
+.cm.queen b{color:#ffa6d6}.cm.queen{box-shadow:inset 3px 0 0 #ff86c3}.srow.kingrow.queen{border-color:#d0558f;background:linear-gradient(90deg,rgba(255,134,195,.16),rgba(10,47,55,1) 60%)}
+#kingHud.queen{background:linear-gradient(#4a1838,#2a0c20);border-color:#b24a86;color:#ffd6ee}#kingHud.queen.on{box-shadow:0 0 0 2px #ff9ed2,0 0 18px rgba(255,140,200,.55)}
+.kingcard.queen{border-color:#d0558f!important;background:linear-gradient(135deg,rgba(255,134,195,.2),rgba(255,207,58,.08) 35%,rgba(10,47,55,1) 60%)!important}.kingcard.queen h3{color:#ffa6d6!important}
+.royalst{margin:10px 0}.royalst h3{margin:0 0 6px;font-size:15px}.royalst .rs{margin:3px 0;font-size:12.5px;line-height:1.4;padding-left:18px;position:relative;word-break:break-word}.royalst .rs:before{position:absolute;left:0;top:0}.royalst .rs.ok:before{content:'✔';color:#7fe0a0}.royalst .rs.bad:before{content:'✖';color:#ff8a7a}.royalst .rs.mute:before{content:'•';color:#9ab}.royalst .rs.wait:before{content:'…'}.royalst code{font-size:11px;background:rgba(0,0,0,.25);padding:0 3px;border-radius:4px}
+#vCoins.inf{font-size:1.25em;color:#ffd34a;text-shadow:0 0 6px rgba(255,211,74,.6)}
 .srow.kingrow{border-color:#c99a2a;background:linear-gradient(90deg,rgba(255,207,58,.14),rgba(10,47,55,1) 60%)}
 .cm.king b{color:#ffd34a}.cm.king{box-shadow:inset 3px 0 0 #ffcf3a}
 #kingHud{position:fixed;top:120px;left:12px;z-index:8;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 10px;border-radius:12px;background:linear-gradient(#3a2a08,#241a04);border:2px solid #8a6a2a;box-shadow:0 0 0 2px rgba(255,207,58,.35),0 8px 18px rgba(0,0,0,.35);color:#ffe9a0;font-size:14px;font-weight:700}
 #kingHud.on{box-shadow:0 0 0 2px #ffcf3a,0 0 18px rgba(255,207,58,.55)}#kingHud b{color:#ff9a7a}#kingHud.on b{color:#b8f0a0}
-.kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}
+.kcrown{width:20px;height:14px;background:linear-gradient(#ffe48a,#e0a923);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}#kingHud.queen .kcrown{background:linear-gradient(#ffd0ea,#ff86c3 55%,#ffd76a)}
 @media(max-width:680px){#kingHud{top:auto;bottom:calc(env(safe-area-inset-bottom) + 330px);left:10px;transform:none;font-size:12px;padding:4px 6px}}
 </style>
 <style>
@@ -701,6 +709,7 @@ select.inp{appearance:auto}
 @keyframes pvpPulse{50%{box-shadow:0 0 10px rgba(255,90,60,.7)}}
 .pvpn{font:700 12px Nunito;color:var(--sand);white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .lootg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:8px 0;max-height:46vh;overflow:auto}.lootc{position:relative;display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,230,160,.22);font-size:11px;line-height:1.15;color:inherit}.lootc img{width:22px;height:22px;image-rendering:pixelated;flex:none}.lootc b{position:absolute;left:17px;top:19px;font-size:10px;color:#ffe7a0;text-shadow:0 1px 0 #000,0 0 2px #000}.lootc.taken{opacity:.38;filter:grayscale(1)}.lootnote{font-size:12px;margin:4px 0 0;opacity:.8}
+.mpcap{margin:4px 2px 0;font-size:12px;color:var(--mute)}.mpcap:empty{display:none}.mpcap.warn{color:#ffb07a}
 .mpstory{border:2px solid #3fa7b5!important;margin-bottom:12px}.mpstory h3{margin:0 0 4px}.mpstory p{margin:0;font-size:13px}.mpstory.done{border-color:#7fe0c0!important;background:linear-gradient(135deg,rgba(127,224,192,.18),rgba(10,47,55,1) 60%)!important}
 .kingcard{border:2px solid #c99a2a!important;background:linear-gradient(135deg,rgba(255,207,58,.18),rgba(10,47,55,1) 55%)!important;margin-bottom:12px}
 .kingcard h3{color:#ffd34a!important}.kingrow2{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}

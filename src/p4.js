@@ -36,6 +36,8 @@ function setSpawn(x,y){s.spawns[world.id]={x,y};if(world.id==='island')s.spawn={
 const tierName=t=>t>2?'Frost':t>1?'Iron':'Stone';
 const NPCN={maren:'Elder Maren',lia:'Hunter Lia'};
 let mpStoryOpen=()=>false,mpPortalAwake=()=>true; // set by the multiplayer module
+let royalCoins=()=>false; // true only for the signed-in Creator King or Queen (set by the multiplayer module)
+const coinShow=()=>royalCoins()?'∞':s.coins.toLocaleString(),canPay=n=>royalCoins()||s.coins>=n;
 const iceUnlocked=()=>s.q>=QUESTS.length||mpStoryOpen();
 /* ===== inventory ===== */
 function maxStack(id){const k=ITEMS[id].k;return (k==='tool'||(k==='eq'&&id!=='torch'))?1:99}

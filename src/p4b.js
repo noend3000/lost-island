@@ -68,8 +68,8 @@ function shopState(id){const day=dayNum();let st=s.shops[id];if(!st||st.day!==da
 const sellPrice=id=>Math.max(1,Math.floor((VALUE[id]||0)*.6*(s.eq.charm==='fortune'?1.3:1)));
 function canFit(id,n){const mx=maxStack(id);let room=0;for(const sl of s.inv){if(!sl)room+=mx;else if(sl.id===id)room+=mx-sl.n}return room>=n}
 function buyItem(shop,idx,qty){const st=shopState(shop),it=st.items[idx];if(!it)return;const [id,price,stock]=it;
- if(stock<qty){toast('Not enough in stock.','bad');return}if(s.coins<price*qty){toast('Not enough gold.','bad');SFX.error();return}if(!canFit(id,qty)){toast('Your bag is full!','bad');return}
- s.coins-=price*qty;it[2]-=qty;invAdd(id,qty);s.stats.bought=(s.stats.bought||0)+qty;SFX.coin();toast('Bought '+ITEMS[id].n+(qty>1?' ×'+qty:'')+' for '+price*qty+' gold.','good');saveGame();uiDirty()}
+ if(stock<qty){toast('Not enough in stock.','bad');return}if(!canPay(price*qty)){toast('Not enough gold.','bad');SFX.error();return}if(!canFit(id,qty)){toast('Your bag is full!','bad');return}
+ const free=royalCoins();if(!free)s.coins-=price*qty;it[2]-=qty;invAdd(id,qty);s.stats.bought=(s.stats.bought||0)+qty;SFX.coin();toast('Bought '+ITEMS[id].n+(qty>1?' ×'+qty:'')+(free?' with unlimited royal coins.':' for '+price*qty+' gold.'),'good');saveGame();uiDirty()}
 function sellItem(id,qty){qty=Math.min(qty,invCount(id));if(qty<1)return;const pr=sellPrice(id)*qty;invRemove(id,qty);s.coins+=pr;s.stats.sold=(s.stats.sold||0)+qty;SFX.coin();toast('Sold '+ITEMS[id].n+(qty>1?' ×'+qty:'')+' for '+pr+' gold.','good');saveGame();uiDirty()}
 /* ===== world travel ===== */
 function atPortal(){const pt=world.poi.portal;return !!pt&&Math.hypot(pt[0]+.5-p.x,pt[1]+1-p.y)<2.6}
