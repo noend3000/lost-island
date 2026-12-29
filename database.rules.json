@@ -221,7 +221,7 @@
               ".validate": "newData.isString() && newData.val().length <= 120"
             },
             "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/) && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())"
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/) && ((newData.val() == 'magic' && root.child('magic').child(auth.uid).exists()) || (newData.val() != 'magic' && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))"
             },
             "mh": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5000"
@@ -233,7 +233,10 @@
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999 && newData.val() % 1 == 0"
             },
             "c": {
-              ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^(island|ice|ember|wilds|sky):[0-9]{1,2}:[0-9]{1,2}$/) && newData.val().beginsWith(newData.parent().child('w').val() + ':')"
+              ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^(island|ice|ember|wilds|sky|magic):[0-9]{1,2}:[0-9]{1,2}$/) && newData.val().beginsWith(newData.parent().child('w').val() + ':')"
+            },
+            "pt": {
+              ".validate": "newData.isString() && newData.val().matches(/^(fox|deer|wolf)?$/)"
             },
             "$other": {
               ".validate": false
@@ -246,7 +249,7 @@
             ".write": "auth != null && ((auth.uid == $uid && (!newData.exists() || ((root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'))) || (!newData.exists() && (root.child('rooms').child($rid).child('meta/owner').val() == auth.uid && root.child('rooms').child($rid).child('meta/kind').val() == 'private')))",
             ".validate": "newData.hasChildren(['w','t'])",
             "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/) && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())"
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/) && ((newData.val() == 'magic' && root.child('magic').child(auth.uid).exists()) || (newData.val() != 'magic' && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))"
             },
             "t": {
               ".validate": "newData.isNumber() && newData.val() <= now"
@@ -271,7 +274,7 @@
               ".validate": false
             },
             "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/) && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())"
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/) && ((newData.val() == 'magic' && root.child('magic').child(auth.uid).exists()) || (newData.val() != 'magic' && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))"
             }
           }
         },
@@ -376,18 +379,18 @@
         },
         "w": {
           "$wid": {
-            ".validate": "$wid.matches(/^(island|ice|ember|wilds|sky)$/) && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())",
+            ".validate": "$wid.matches(/^(island|ice|ember|wilds|sky|magic)$/) && (($wid == 'magic' && root.child('magic').child(auth.uid).exists()) || ($wid != 'magic' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))",
             "obj": {
               ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
               "$i": {
-                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())",
+                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (($wid == 'magic' && root.child('magic').child(auth.uid).exists()) || ($wid != 'magic' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))",
                 ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 1000"
               }
             },
             "flr": {
               ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
               "$i": {
-                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())",
+                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (($wid == 'magic' && root.child('magic').child(auth.uid).exists()) || ($wid != 'magic' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))",
                 ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
               }
             },
@@ -438,7 +441,7 @@
               ".validate": "newData.isNumber()"
             },
             "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/)"
             },
             "xp": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && newData.val() % 1 == 0"
@@ -520,7 +523,7 @@
               ".validate": "newData.val() == now"
             },
             "w": {
-              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky)$/) && newData.val() == root.child('rooms').child($rid).child('online').child(auth.uid).child('w').val()"
+              ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/) && newData.val() == root.child('rooms').child($rid).child('online').child(auth.uid).child('w').val()"
             },
             "x": {
               ".validate": "newData.isNumber() && newData.val() - root.child('rooms').child($rid).child('online').child(auth.uid).child('x').val() <= 3 && root.child('rooms').child($rid).child('online').child(auth.uid).child('x').val() - newData.val() <= 3"
@@ -568,6 +571,22 @@
             ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && !data.exists() && newData.exists() && root.child('rooms').child($rid).child('kills').child($kid).child('k').val() == auth.uid && root.child('rooms').child($rid).child('kills').child($kid).child('xp').exists()",
             ".validate": "newData.isNumber() && newData.val() == now"
           }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "magic": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['lv','t'])",
+        "lv": {
+          ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 100 && newData.val() <= 999"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() == now"
         },
         "$other": {
           ".validate": false
