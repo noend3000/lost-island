@@ -10,6 +10,7 @@ Path	What it is
 `src/`	The same game split into source parts, for easier editing.
 `src/p4d.js`	Magic Island: map, creatures, companions, items, recipes and story.
 `src/p9.js`	Magic Island in multiplayer: the personal Level 100 unlock record.
+`src/p4e.js`	Taming and the Animal Collection: every aggressive creature, companions, levels, rarity.
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
 `database.rules.json`	Security rules for the Realtime Database (multiplayer servers, live positions, shared world, chat, trades).
@@ -193,6 +194,61 @@ Fairy Lantern, Rune Amulet and Moonlight Wings
 Moonberry Pie and Starlight Elixir
 Shop: Archmage Lumen's apprentice runs the Arcane Emporium.
 Story: five Magic Island missions, plus three side quests and three achievements.
+Taming and the Animal Collection
+Every aggressive creature in all six worlds can be tamed: 29 species, plus the five bosses once they are weakened below 30% health. The gentle Moonlight Fox, Enchanted Deer and Fairy Wolf from Magic Island are part of the same system.
+Taming
+Carry the creature's favourite food, stand next to it and press H. On a phone, tap Tame.
+A pink taming bar shows progress. The creature stops attacking while it eats.
+How many portions it needs depends on its rarity: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythical 6.
+Hitting a creature resets its taming. Taming a boss counts as defeating it for the story.
+Each tamed animal has a 15% chance to be one rarity higher than usual ("lucky!").
+The Tameable creatures tab of the Animal Collection lists every species with its food.
+Some examples:
+Creature	Food
+Wild Boar	Raw Meat
+Crab	Raw Fish
+Snow Wolf	Raw Meat ×2
+Polar Bear	Raw Fish ×4
+Fire Imp	Firebloom Petal ×2
+Magma Slime	Magmite ×2
+Shadow Wolf	Raw Meat ×3
+Storm Elemental	Cloudsilk ×4
+Crystal Dragon	Magic Crystal ×5
+Magma Titan (boss)	Magmite ×6, weakened first
+Companions
+One active companion at a time. The others stay stored in the collection.
+Stays close. It follows you between worlds and catches up if it falls behind.
+Who it fights:
+creatures that attack you;
+creatures you attack;
+in multiplayer, a player who attacked you in the last 8 seconds.
+Who it never attacks: you, and peaceful players. It stops once the threat is gone.
+Fighting styles: bite, charge, ranged bolts, area slams, swooping flyers, venom and healing. Each species has its own signature ability.
+Rarity extras: higher rarities add Tough Hide, Loyal Heart, Fury, Shockwave and Mythic Aura.
+Levels: animals gain XP in combat, up to Level 50. Health and attack rise with each level, and so does their size. From Level 15 they sparkle, and from Level 30 they glow.
+Defeat and recovery: a defeated companion is never deleted. It recovers in 45 seconds to 5 minutes, depending on level. Feeding it halves the remaining time.
+Rarity system: the game had no creature rarity before, so this update adds one: Common, Uncommon, Rare, Epic, Legendary, Mythical.
+Collection limits
+Maximum 10 animals per species, counting both active and stored ones. When you reach it, the game says "You have reached the maximum of 10 animals for this species."
+Release an animal to make room for another of the same species.
+Animal Collection (press P or the Animals button) shows, for each species:
+an icon and a count such as "Wild Boar: 7/10";
+each animal's name, level, rarity, health, attack, XP and abilities;
+whether it is active, stored or recovering;
+buttons to Select or Dismiss, Feed, Rename and Release.
+Where the collection is saved
+Single player: in your save. If you are signed in, it is saved to your account like the rest of your save. The 10-per-species limit is enforced by the game.
+Multiplayer (all servers, all worlds, Magic Island): in the Realtime Database at `/zoo/{your UID}/{species}/{slot}`.
+The limit is enforced by the database. Slots can only be numbered 0 to 9, so it refuses an 11th animal of a species no matter what the browser sends.
+Only you can change it. Only you can read or write your collection, and a slot holding one animal can't be overwritten with a different one.
+It follows you everywhere. It survives reconnecting, changing servers and travelling.
+Edited saves don't help. Animals added by editing a local save are only accepted into free slots.
+What other players see: your companion's species, name, level and rarity, sent with your presence.
+Companion attacks in PvP: these use the normal PvP attack rules, which check distance, attack speed, the 60-damage maximum and King/Queen protection. They count as your attacks.
+Honest limitations
+An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
+Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
+Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
 Server capacity
 There is no fixed 20-player limit any more. Owners choose a limit (2 to 100) or Unlimited. World for Everyone has no limit, and everyone who presses Play now goes to the same busiest public world, never into a silently split copy. The real limits come from the Firebase plan, so the game shows them instead of pretending:
 Your Firebase plan sets the real ceiling. The free Spark plan allows 100 simultaneous Realtime Database connections for the whole project, across all servers together, and Firebase can't raise this. The Blaze plan allows 200,000 per database.
