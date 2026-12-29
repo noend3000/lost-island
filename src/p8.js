@@ -5,7 +5,7 @@ const MPURL=ACFG&&ACFG.databaseURL;
 const mp={on:!!(acct.on&&MPURL),db:null,rid:null,meta:null,active:false,leaving:false,others:{},roster:{},cells:{},cellSig:'',unsub:[],conn:true,off:0,
  lastSend:0,lastBeat:0,lastSent:'',lastDiff:0,lastPos:0,lastChar:0,snapO:null,snapF:null,chat:[],muted:{},trades:{},tradeId:null,name:null,view:'create',mode:'mp',created:null,mgRid:null};
 let fbD=null;
-const MPW=['island','ice','ember','wilds','sky'];
+const MPW=['island','ice','ember','wilds','sky','magic'],MPS=['island','ice','ember','wilds','sky']; // MPS: worlds a server can start in (Magic Island is personal, never a start world)
 // shared-world edits for each world of a server. The starting world keeps the original rooms/{id}/obj path, so existing builds stay.
 const mpWBase=wid=>'rooms/'+mp.rid+'/'+(!mp.meta||wid===mp.meta.world?'':'w/'+wid+'/');
 const wName=id=>(WORLDS[id]?WORLDS[id].n:id);
@@ -120,7 +120,8 @@ async function mpEnter(rid,meta){mp.lastNeed=Date.now();
  try{const base='rooms/'+rid+'/';
   const pS=await step(fbD.get(RR(base+'pos/'+acct.user.uid)),'reading your last position');const ps0=pS.val();
   const stS=await step(fbD.get(RR(base+'story')),'reading the server story');const st0=stS.val()||{};mp.story={m:st0.m||{},done:st0.done||null};
-  const wOpen=w=>w==='island'||w===meta.world||!!mp.story.done;
+  mp.magicOk=await mpMagicRead();
+  const wOpen=w=>w==='magic'?mp.magicOk:(w==='island'||w===meta.world||!!mp.story.done);
   const stranded=ps0&&ps0.w&&MPW.includes(ps0.w)&&!wOpen(ps0.w)?ps0.w:null;
   const wid=ps0&&ps0.w&&MPW.includes(ps0.w)&&wOpen(ps0.w)?ps0.w:meta.world;const wb=base+(wid===meta.world?'':'w/'+wid+'/');
   const [oS,fS,ch]=await Promise.all([step(fbD.get(RR(wb+'obj')),'loading the shared world'),step(fbD.get(RR(wb+'flr')),'loading the shared world'),mpLoadChar()]);setLoad(60);
@@ -137,7 +138,7 @@ async function mpEnter(rid,meta){mp.lastNeed=Date.now();
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
   mpSyncTime();beginPlay();setLoad(100);hideLoading();
   mpSubscribe();await mpOnlineSet();pvpSubscribe();mpHudShow(true);mpSys('You joined '+meta.name+'. Invitation code: '+meta.code);if(royalMe()){const r=myRole(),t=royalShout(r,mp.name);banner('Royal arrival',t,'Everyone on '+meta.name+' has been told of your arrival.');mpSys(t)}
-  if(stranded)toast(wName(stranded)+' is locked on this server until someone finishes the Verdara story. You are back in '+wName(wid)+'.');
+  if(stranded)toast(stranded==='magic'?'Magic Island needs your own Level 100 unlock. You are back in '+wName(wid)+'.':wName(stranded)+' is locked on this server until someone finishes the Verdara story. You are back in '+wName(wid)+'.');
   if(mp.story.done)mpSys('🌀 The Ancient Portal is awake on this server: every world is open.');else mpSys('The Ancient Portal is dormant. When any player finishes the Verdara story, every world opens for everyone.');
   if(meta.kind!=='everyone'&&meta.owner===acct.user.uid&&!mp.welcomed){mp.welcomed=1;toast('Share code '+meta.code+' so friends can join.','good')}
  }catch(e){console.error(e);mp.active=false;mp.rid=null;hideLoading();mpCleanup();if(mode!=='play'){$('menu').hidden=false;refreshMenu()}dlg({title:'Couldn\'t join',body:'<p>'+esc(mpErr(e))+'</p>',buttons:[{label:'OK',primary:1}]})}}
@@ -163,7 +164,7 @@ function mpSubscribe(){const base='rooms/'+mp.rid+'/',uid=acct.user.uid,L=(fn,..
  const tq=fbD.query(RR(base+'trades'),fbD.limitToLast(50));
  L(fbD.onChildAdded,tq,sn=>mpTradeIn(sn.key,sn.val()));
  L(fbD.onChildChanged,tq,sn=>mpTradeIn(sn.key,sn.val()))}
-const mpPresence=()=>({n:mp.name,w:world.id,c:cellOf(world.id,p.x,p.y),lv:s.lvl,mh:maxHp(),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),t:TSV()});
+const mpPresence=()=>({n:mp.name,w:world.id,c:cellOf(world.id,p.x,p.y),lv:s.lvl,mh:maxHp(),sp:TSV(),x:+p.x.toFixed(2),y:+p.y.toFixed(2),d:p.dir|0,m:0,a:JSON.stringify(s.app).slice(0,160),e:[s.eq.head,s.eq.chest,s.eq.legs,s.eq.feet].map(v=>v||'').join(','),h:(Math.max(0,Math.round(p.hp))||0),...zooPres(),t:TSV()});
 async function mpOnlineSet(){if(!mp.active)return;mp.onlineReady=false;const uid=acct.user.uid,r=RR('rooms/'+mp.rid+'/online/'+uid),ro=RR('rooms/'+mp.rid+'/roster/'+uid),st=RR('status/'+uid);
  try{await Promise.all([fbD.onDisconnect(r).remove(),fbD.onDisconnect(ro).remove(),fbD.onDisconnect(st).remove()]);
   const pr=mpPresence();mp.lastC=pr.c;await fbD.set(r,pr);await fbD.set(ro,{w:world.id,t:TSV()});fbD.set(st,TSV()).catch(()=>{});
@@ -214,7 +215,7 @@ async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried'
 function mpOther(uid,v){if(!v||uid===acct.user.uid||!mp.active)return;mp.rx=(mp.rx||0)+1;let o=mp.others[uid];
  if(!o)o=mp.others[uid]={uid,x:v.x,y:v.y,anim:0,app:DEF_APP,arm:{}};
  const ow=o.w,nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;o.w=nw;o.c=v.c||'';if(ow&&ow!==nw){o.x=v.x;o.y=v.y}
- o.mh=v.mh;o.sp=v.sp;o.lv=v.lv;o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
+ o.mh=v.mh;o.sp=v.sp;o.lv=v.lv;o.pt=v.pt||'';o.pl=v.pl||1;o.pr=v.pr||0;o.pn=v.pn||'';o.n=vname(uid,v.n);o.tx=v.x;o.ty=v.y;o.d=v.d|0;o.m=v.m;o.t=v.t;o.h=v.h;
  if(v.a!==o.ra){o.ra=v.a;try{o.app=Object.assign({},DEF_APP,JSON.parse(v.a))}catch(e){}}
  if(v.e!==o.re){o.re=v.e;const e=String(v.e||'').split(',');o.arm={head:e[0]||null,chest:e[1]||null,legs:e[2]||null,feet:e[3]||null}}
  if(!VN[uid])vnameGet(uid).then(n=>{const q=mp.others[uid];if(q)q.n=n||((v.n||'Player')+'?')})}
@@ -260,7 +261,8 @@ $('psMenu').onclick=()=>toMenu();
   p.cd=.6;mpClaim(t).then(ok=>{if(!mp.active)return;if(ok){world.objs[t.i]=t.o;_ia(t);mpDiff(t.x,t.y,1)}else toast('Another player got there first.','bad')}).catch(e=>{console.warn(e);toast('Couldn\'t reach the server. Try again.','bad')})}}
 {const _tr=travel;travel=function(id){if(mp.active){mpTravel(id);return}return _tr(id)}}
 async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]||!MPW.includes(id))return;if(id===world.id){closePanel();return}
- if(!mpWorldOpen(id)){toast(wName(id)+' is locked. Any player on this server must finish the Verdara story first.','bad');SFX.error();return}
+ if(id==='magic'&&!mp.magicOk&&s.lvl>=MAGIC_LVL)await mpMagicClaim();
+ if(!mpWorldOpen(id)){if(id==='magic')toast(mp.magicErr||('Magic Island is locked. Reach Level '+MAGIC_LVL+' yourself to unlock it (you are Level '+s.lvl+').'),'bad');else toast(wName(id)+' is locked. Any player on this server must finish the Verdara story first.','bad');SFX.error();return}
  mp.traveling=true;closePanel();exitBuild();fishing=null;SFX.portal();frozen=true;showLoading('Traveling to '+wName(id),15);
  const prev={world,wid:s.wid,x:p.x,y:p.y,snapO:mp.snapO,snapF:mp.snapF};let swapped=false;
  try{mpDiff(p.x,p.y,7);
@@ -284,7 +286,7 @@ async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]
    fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:prev.world.id,c:cellOf(prev.world.id,prev.x,prev.y),x:+prev.x.toFixed(2),y:+prev.y.toFixed(2),t:TSV()}).catch(()=>{});fbD.update(RR('rooms/'+mp.rid+'/roster/'+acct.user.uid),{w:prev.world.id,t:TSV()}).catch(()=>{});mp.lastC=null;
    ents=[];parts=[];floats=[];proj.length=0;populate(true);scanEnv();cam.x=-9999}
   p.x=prev.x;p.y=prev.y;hideLoading();frozen=false;
-  dlg({title:'Travel failed',body:'<p>'+esc(mpErr(e))+'</p><p>You are still in '+esc(wName(world.id))+'.</p>',buttons:[{label:'OK',primary:1}]})}
+  dlg({title:'Travel failed',body:'<p>'+esc(id==='magic'&&/PERMISSION|refused/i.test(String(mpErr(e)))?'The database refused: Magic Island is not unlocked for your account. Reach Level '+MAGIC_LVL+' yourself to unlock it.':mpErr(e))+'</p><p>You are still in '+esc(wName(world.id))+'.</p>',buttons:[{label:'OK',primary:1}]})}
  mp.traveling=false}
 {const _ts=trySleep;trySleep=function(t){if(mp.active){toast('Time is shared on this server, so you can\'t sleep through the night. Rest a moment instead.');p.energy=Math.min(100,p.energy+25);return}return _ts(t)}}
 {const _up=update;update=function(dt){_up(dt);if(mp.active&&mode==='play')mpTick(dt)}}
@@ -441,7 +443,7 @@ $('mp').addEventListener('click',async e=>{const b=e.target.closest('button');if
  if(b.dataset.unban){try{await fbD.remove(RR('rooms/'+mp.mgRid+'/bans/'+b.dataset.unban));toast('Player unbanned.','good')}catch(er){toast(mpErr(er),'bad')}return mpManageUI(mp.mgRid)}});
 $('mpClose').onclick=closeMP;
 // create form
-{const W2=$('cWorld');W2.innerHTML=MPW.map((id,k)=>'<button type="button" class="wopt'+(k?'':' on')+'" data-w="'+id+'"><i style="background:'+WCOL(id)+'"></i>'+esc(WNAME(id))+'</button>').join('');
+{const W2=$('cWorld');W2.innerHTML=MPS.map((id,k)=>'<button type="button" class="wopt'+(k?'':' on')+'" data-w="'+id+'"><i style="background:'+WCOL(id)+'"></i>'+esc(WNAME(id))+'</button>').join('');
  W2.onclick=e=>{const b=e.target.closest('.wopt');if(!b)return;W2.querySelectorAll('.wopt').forEach(x=>x.classList.toggle('on',x===b))};
  const opts=[2,4,6,8,10,16,20,30,50,100].map(n=>'<option value="'+n+'">'+n+' players</option>').join('')+'<option value="0">Unlimited</option>';$('cMax').innerHTML=opts;$('mgMax').innerHTML=opts;$('cMax').value=8;
  $('cVis').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('cVis').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('cVisNote').textContent=b.dataset.v==='1'?'Listed under Public Servers so anyone can join.':'Only people with the code can join.'}}
@@ -604,7 +606,7 @@ function pvpHit(att,v){if(!pvpOn()||v.w!==world.id)return;const age=mpNow()-(v.t
  PVP.lastHitBy=att;PVP.lastHitAt=Date.now();const hp0=p.hp;p.inv=0;hurtPlayer(Math.min(PVP.maxDmg,v.d));
  if(p.hp<=0&&hp0>0){PVP.kb={att,t:v.t,w:v.w,at:Date.now()};p.hp=-1} // exactly 0 must not be rescued by the per-frame regeneration
  if(o){const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy)||1;const nx=p.x+dx/d*.45,ny=p.y+dy/d*.45;if(!blocked(nx,ny)){p.x=nx;p.y=ny}}
- if(p.hp<hp0&&Date.now()-PVP.lastToast>1200){PVP.lastToast=Date.now();toast(nm+' hit you for '+Math.round(hp0-p.hp)+'!','bad')}
+ if(p.hp<hp0&&Date.now()-PVP.lastToast>1200){PVP.lastToast=Date.now();toast(nm+(v.c&&ENTD[v.c]?'\'s '+ENTD[v.c].n+' (companion)':'')+' hit you for '+Math.round(hp0-p.hp)+'!','bad')}
  mpSendHp()}
 function mpSendHp(){if(!mp.active||!mp.onlineReady)return;mp.lastH=Math.round(p.hp);fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{h:Math.max(0,Math.round(p.hp)||0),t:TSV()}).catch(()=>{})}
 function pvpKill(kid,v){if(!v||!mp.active)return;const me=acct.user.uid,isNew=typeof v.xp==='number';
@@ -646,7 +648,8 @@ $('pBody').addEventListener('click',e=>{if(e.target.closest('#kingSwitch'))royal
 const STORY_N=QUESTS.length,STORY_GAP=5000; // must match q0..q6 and the 5000 ms gap in database.rules.json
 mp.story={m:{},done:null};
 function mpStoryDone(){return !!(mp.active&&mp.story&&mp.story.done)}
-function mpWorldOpen(id){if(!mp.active)return false;return id==='island'||(!!mp.meta&&id===mp.meta.world)||mpStoryDone()}
+function mpWorldOpen(id){if(!mp.active)return false;if(id==='magic')return !!mp.magicOk; // personal: only your own /magic/{uid} record counts
+ return id==='island'||(!!mp.meta&&id===mp.meta.world)||mpStoryDone()}
 mpStoryOpen=()=>mpStoryDone();
 mpPortalAwake=()=>MPW.some(id=>id!==world.id&&mpWorldOpen(id));
 for(const id of MPW){const u=WORLDS[id].unlocked;WORLDS[id].unlocked=()=>mp.active?mpWorldOpen(id):u()}
@@ -757,7 +760,3 @@ function drawLootBag(c,b){const x=Math.round(b.x*16),y=Math.round(b.y*16);
 {const _do=mpDrawOther;mpDrawOther=function(c,o){if(o&&o.bag){drawLootBag(c,o.bag);return}_do(c,o)}}
 {const _mt=mpTick;mpTick=function(dt){_mt(dt);if(mp.active&&mp.onlineReady&&mp.lastLv!==s.lvl&&!dead)mpSendLv()}}
 window.__LImp=mp;window.__LIking=king;window.__LIroyal={ROY,RS,myRole,royalOf};window.__LIpvp=PVP;window.__LImpApi={mpCreate,mpJoin,mpJoinCode,mpEveryone,mpLeave,mpTravel,kingToggle,royalToggle,mpWorldOpen,cellOf,mpServiceCheck,pvpAttackUid:uid=>{const o=mp.others[uid];if(o){p.cd=0;return pvpAttack(o)}},loot:LOOT,lootTake,lootOpen,lootDbg:()=>({pick:!!lootPick(),choice:!!lootChoice(),pt:!!pvpTarget(),bags:Object.values(LOOT.bags).map(b=>[b.w,b.x,b.y,lootLeft(b).length])}),lifeXP:()=>lifeXP(),storyHTML:()=>mpStoryHTML(),hurt:d=>hurtPlayer(d),blocked:(x,y)=>blocked(x,y),get fbD(){return fbD}};
-}
-</script>
-</body>
-</html>

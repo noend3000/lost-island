@@ -103,7 +103,7 @@ function openStorage(o,name){storageObj=o;storageName=name;openPanel('storage')}
 function openShop(id){shopId=id;shopMode='buy';openPanel('shop')}
 function renderPanel(){if(!panelTab)return;const b=$('pBody'),st=b.scrollTop;
  for(const t of document.querySelectorAll('#tabs .tab'))t.classList.toggle('on',t.dataset.tab===panelTab);
- const R2={inv:renderInv,armor:renderArmor,craft:renderCraft,quests:renderQuests,map:renderMap,worlds:renderWorlds,char:renderChar,shop:renderShop,storage:renderStorage};
+ const R2={inv:renderInv,armor:renderArmor,craft:renderCraft,quests:renderQuests,map:renderMap,worlds:renderWorlds,zoo:renderZoo,char:renderChar,shop:renderShop,storage:renderStorage};
  b.innerHTML=(R2[panelTab]||renderInv)();
  b.scrollTop=st;if(panelTab==='map')drawMap();if(panelTab==='char')drawCharPrev();if(panelTab==='armor')drawArmPrev();if(panelTab==='worlds')drawWorldMap()}
 function slotHTML(sl,attr,on){if(!sl)return '<button class="slot" '+attr+' aria-label="Empty slot"></button>';const it=ITEMS[sl.id],rc=it.rare?' rare':it.biome?' bio':'',dur=it.dur&&sl.d!==undefined?sl.d/it.dur:1;return '<button class="slot'+rc+(on?' on':'')+'" '+attr+' aria-label="'+esc(it.n)+'"><img src="'+iconURL(sl.id)+'" alt=""><b>'+(sl.n>1?sl.n:'')+'</b>'+(dur<1?'<span class="sdur"><i style="width:'+Math.round(dur*100)+'%"></i></span>':'')+'</button>'}
@@ -275,7 +275,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;auInit();con
  if(!$('settings').hidden){if(c==='Escape')$('settings').hidden=true;return}
  if(!$('pause').hidden){if(c==='Escape')$('pause').hidden=true;return}
  if(mode!=='play')return;
- const tabKey={KeyI:'inv',KeyB:'inv',KeyG:'armor',KeyC:'craft',KeyJ:'quests',KeyQ:'quests',KeyM:'map',KeyO:'worlds',KeyK:'char'}[c];
+ const tabKey={KeyI:'inv',KeyB:'inv',KeyG:'armor',KeyC:'craft',KeyJ:'quests',KeyQ:'quests',KeyM:'map',KeyO:'worlds',KeyK:'char',KeyP:'zoo'}[c];
  if(!$('panel').hidden){if(c==='Escape'||(tabKey&&tabKey===panelTab))closePanel();else if(tabKey){storageObj=null;panelTab=tabKey;renderPanel()}return}
  keys[c]=true;
  if(e.repeat)return;
@@ -299,7 +299,7 @@ cv.addEventListener('contextmenu',e=>{e.preventDefault();if(build)exitBuild()});
  z.addEventListener('pointerup',end);z.addEventListener('pointercancel',end)}
 {const a=$('tA');a.addEventListener('pointerdown',e=>{e.preventDefault();auInit();if(isPaused())return;actHeld=true;doAction()});for(const ev of ['pointerup','pointercancel','pointerleave'])a.addEventListener(ev,()=>actHeld=false)}
 $('tRun').onclick=()=>{runToggle=!runToggle;$('tRun').classList.toggle('on',runToggle)};
-$('tX').onclick=pickUp;$('tR').onclick=rotate;$('tEat').onclick=quickEat;
+$('tX').onclick=pickUp;$('tTame').onclick=()=>zooTame();$('tR').onclick=rotate;$('tEat').onclick=quickEat;
 addEventListener('resize',()=>{resize();if(mode==='play')showHud(true)});
 
 /* ===== HUD icons & boot ===== */

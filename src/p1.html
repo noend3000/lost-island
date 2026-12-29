@@ -178,6 +178,11 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
 #tX{right:120px;bottom:104px;width:54px;height:54px;background:#d6f0c8}
 #tR{right:38px;bottom:134px;width:54px;height:54px;background:#d6f0c8}
 #tEat{right:178px;bottom:100px;width:54px;height:54px;background:#ffd0b8}
+#tTame{right:178px;bottom:164px;width:54px;height:54px;background:#ffc0dc}
+.zhead .zhint{font-size:13px;color:var(--mute);margin:4px 0}.zact{display:flex;gap:10px;align-items:center;margin-top:6px;padding:6px;border-radius:10px;background:rgba(255,255,255,.06)}.zact img,.zsp h3 img,.zw img{width:40px;height:40px;image-rendering:pixelated}.zsp h3{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.zsp h3 small{font-size:12px;color:var(--mute);font-weight:400}
+.zchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.zchip{display:flex;align-items:center;gap:4px;border-radius:999px;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:13px;padding:3px 10px 3px 4px;cursor:pointer}.zchip img{width:26px;height:26px;image-rendering:pixelated}.zchip.on{border-color:var(--gold);background:rgba(255,200,80,.15)}
+.zrow{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:8px 6px;border-top:1px solid rgba(255,255,255,.08)}.zrow.on{background:rgba(120,200,255,.08);border-radius:8px}.zl{flex:1 1 260px}.zl small{display:block;color:var(--mute);font-size:12px}.zl .zab{font-size:11px;margin-top:2px}.zbtns{display:flex;gap:4px;flex-wrap:wrap}.zbar{height:5px;background:rgba(0,0,0,.4);border-radius:3px;margin:4px 0;max-width:220px}.zbar i{display:block;height:100%;background:#7bd35e;border-radius:3px}.zst{font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.12);margin-left:4px}.zst.act{background:#2f7a3a}.zst.down{background:#7a2f3a}
+.zwild{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.zw{display:flex;gap:6px;align-items:center;font-size:13px}
 @media (max-width:820px){.tbtns{flex-direction:column;align-items:flex-end}.tb kbd{display:none}.clock{padding:5px 10px;font-size:13px}}
 #tracker{cursor:pointer;pointer-events:auto}
 @media (max-width:520px){.clock small{display:none}}
@@ -200,6 +205,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
    <button class="tb" data-open="craft">Craft <kbd>C</kbd></button>
    <button class="tb" data-open="quests">Quests <kbd>J</kbd></button>
    <button class="tb" data-open="map">Map <kbd>M</kbd></button>
+   <button class="tb" data-open="zoo">Animals <kbd>P</kbd></button>
    <button class="tb" data-open="char">Me <kbd>K</kbd></button>
    <button class="tb" id="bPause" aria-label="Pause">II</button>
   </div>
@@ -217,6 +223,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
   <button class="tbtn" id="tX" hidden>Take</button>
   <button class="tbtn" id="tR" hidden>Turn</button>
   <button class="tbtn" id="tEat">Eat</button>
+  <button class="tbtn" id="tTame" hidden>Tame</button>
  </div>
 </div>
 
@@ -329,6 +336,7 @@ window.LI_ACCOUNT_OPTIONS = { usernameLogin: true };
     <button class="tab" data-tab="quests">Quests</button>
     <button class="tab" data-tab="map">Map</button>
     <button class="tab" data-tab="worlds">Worlds</button>
+    <button class="tab" data-tab="zoo">Animals</button>
     <button class="tab" data-tab="char">Character</button>
    </div>
    <button class="x" id="pClose" aria-label="Close">✕</button>
