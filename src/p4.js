@@ -265,7 +265,7 @@ function objDone(f){const r=f();return Array.isArray(r)?r[0]>=r[1]:!!r}
 function giveRewards(rw){if(!rw)return;let k=0;for(const [id,n] of Object.entries(rw))later(()=>gain(id,n),.3*k++)}
 function checkQuests(){
  if(s.q<QUESTS.length){const q=QUESTS[s.q];if(q.o.every(o=>objDone(o[1]))){s.q++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Mission complete',q.t,s.q<QUESTS.length?'Next: '+QUESTS[s.q].t:'You uncovered the secret of Lost Island.');if(s.q===QUESTS.length)later(storyDoneIsland,3);saveGame()}}
- for(const w2 of ['ember','wilds']){const Q=QUESTS_W[w2],qi=s.wq[w2]||0;if(!WORLDS[w2].unlocked()||qi>=Q.length)continue;const q=Q[qi];if(q.o.every(o=>objDone(o[1]))){s.wq[w2]=qi+1;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner(WORLDS[w2].n+' · mission complete',q.t,qi+1<Q.length?'Next: '+Q[qi+1].t:'Story complete!');if(qi+1===Q.length)later(()=>storyDoneW(w2),3);saveGame()}}
+ for(const w2 of ['ember','wilds','magic']){const Q=QUESTS_W[w2],qi=s.wq[w2]||0;if(!Q)continue;if(!WORLDS[w2].unlocked()||qi>=Q.length)continue;const q=Q[qi];if(q.o.every(o=>objDone(o[1]))){s.wq[w2]=qi+1;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner(WORLDS[w2].n+' · mission complete',q.t,qi+1<Q.length?'Next: '+Q[qi+1].t:'Story complete!');if(qi+1===Q.length)later(()=>storyDoneW(w2),3);saveGame()}}
  if(!iceUnlocked()){}else if(s.iq<QUESTS_ICE.length){const q=QUESTS_ICE[s.iq];if(q.o.every(o=>objDone(o[1]))){s.iq++;addXP(q.xp);giveRewards(q.rw);SFX.quest();banner('Cryolune · mission complete',q.t,s.iq<QUESTS_ICE.length?'Next: '+QUESTS_ICE[s.iq].t:'The endless winter is broken.');if(s.iq===QUESTS_ICE.length)later(storyDoneIce,3);saveGame()}}
  for(const sq of SIDES){if(s.side[sq.id]||!sideAvail(sq))continue;if(sq.o.every(o=>objDone(o[1]))){s.side[sq.id]=1;addXP(sq.xp);giveRewards(sq.rw);SFX.quest();toast('Side quest complete: '+sq.t,'gold')}}
  const sb=setBonus();if(sb==='iron')s.flags.ironset=1;if(sb==='crystal')s.flags.crystalset=1;
@@ -289,7 +289,7 @@ function migrate(sv){if(!sv.worlds)sv.worlds={island:{objs:sv.objs||[],floors:sv
  for(const k in sv.eq)if(sv.eq[k]&&!ITEMS[sv.eq[k]])sv.eq[k]=null;
  sv.inv=(sv.inv||[]).map(sl=>sl&&ITEMS[sl.id]?sl:null);while(sv.inv.length<24)sv.inv.push(null);
  sv.v=2;return sv}
-function getWorld(id){if(wcache[id])return wcache[id];const w=id==='ice'?genIce(s.seed+7919):id==='island'?gen(s.seed):WORLDS[id].gen(s.seed+(id==='ember'?3331:id==='sky'?7717:5557));const d=s.worlds[id];
+function getWorld(id){if(wcache[id])return wcache[id];const w=id==='ice'?genIce(s.seed+7919):id==='island'?gen(s.seed):WORLDS[id].gen(s.seed+(id==='ember'?3331:id==='sky'?7717:id==='magic'?9173:5557));const d=s.worlds[id];
  if(d){w.objs.fill(null);for(const [i,b] of d.objs)w.objs[i]=b;w.floors.fill(null);for(const i of d.floors)w.floors[i]='floor';if(d.exp)w.explored=unrle(d.exp,W*H)}
  ensureWorld(w);for(const r in w.poi.ways||{}){const o=w.objs[w.poi.ways[r]];if(o)o.on=regListW(id)&&waysOf(id).includes(+r)?1:0}buildGround(w);wcache[id]=w;return w}
 function loadFrom(sv){sv=migrate(sv);wcache={};s=sv;
