@@ -1,13 +1,15 @@
 Lost Island
-A 2D pixel-art survival adventure game that runs in the browser. You wash ashore on a mysterious island. Survive, craft, build a home, and explore five worlds with 34 biomes: Verdara (Tropical Island), Cryolune (Ice Kingdom), Ignivar (Fire Kingdom), Faevelia (Fairy Kingdom) and Aetherion (Sky Kingdom). In single player, Aetherion opens after the Faevelia story.
+A 2D pixel-art survival adventure game that runs in the browser. You wash ashore on a mysterious island. Survive, craft, build a home, and explore six worlds with 42 biomes: Verdara (Tropical Island), Cryolune (Ice Kingdom), Ignivar (Fire Kingdom), Faevelia (Fairy Kingdom), Aetherion (Sky Kingdom) and Magic Island (Realm of Wonders). In single player, Aetherion opens after the Faevelia story. Magic Island opens only when your own character reaches Level 100.
 The home screen has three modes:
 Single Player: your own island. Works as a guest or with an account.
 Multiplayer: create a private server, share its invitation code (like `ISLAND-7K3P`), and play in the same world with friends.
-World for Everyone: public worlds anyone with an account can join. Players are placed in a world with space, and a new one opens when they're all full.
+World for Everyone: public worlds anyone with an account can join. Everyone is placed in the same shared public world, with no fixed player limit.
 What's in this repository
 Path	What it is
 `index.html`	The complete game. HTML, CSS and JavaScript in one file. This is what GitHub Pages serves.
 `src/`	The same game split into source parts, for easier editing.
+`src/p4d.js`	Magic Island: map, creatures, companions, items, recipes and story.
+`src/p9.js`	Magic Island in multiplayer: the personal Level 100 unlock record.
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
 `database.rules.json`	Security rules for the Realtime Database (multiplayer servers, live positions, shared world, chat, trades).
@@ -150,6 +152,47 @@ the target is not the Creator King or Creator Queen with protection ON
 Only the hit player can read their hits. Defeat records (`rooms/{id}/kills`) can only be written by the defeated player and must name someone who actually hit them.
 Limits on the free (Spark) plan
 The rules stop illegal attacks, but each player's health still lives in their own browser. A modified game could ignore hits it legitimately received, or report a false health value. Making health fully server-owned needs Cloud Functions, which require the pay-as-you-go Blaze plan.
+Magic Island (sixth world)
+Magic Island is a world of floating islands under a starry sky. It has eight biomes: Glowing Forest, Giant Mushroom Grove, Fairy Gardens, Enchanted Lake (with a magical waterfall), Crystal Caves, Wizard Towers, Hidden Ruins and the Floating Isles, joined by floating bridges.
+It has its own music scale, colour tints, glowing plants and drifting light.
+Unlock: personal Level 100
+Personal. Every player must reach Level 100 with their own character. Another player's level, achievements or unlock never opens it for you, and finishing the shared Verdara story doesn't open it either. The story still opens the original five worlds for the whole server, exactly as before.
+Single player. Your single-player character must reach Level 100 once. The unlock is then kept in that save, even if your level drops later.
+Multiplayer (private servers and World for Everyone). When your multiplayer character reaches Level 100, the game writes a permanent record to `/magic/{your UID}` in the Realtime Database. The rules allow this record only:
+for your own signed-in UID;
+once (it can't be changed or deleted);
+with a level of 100 or more.
+The same record works on every server, so the unlock survives reconnecting, joining another server, or losing levels in a PvP defeat.
+What the database refuses. Without your own record, the database refuses:
+travel into Magic Island (presence, roster and saved position);
+edits to Magic Island tiles.
+So following another player's portal, or changing a variable in the browser, doesn't get anyone in.
+Honest limitation. The level number itself is calculated by the game in the player's browser, like the rest of the character. The database can't recalculate XP, so a determined cheater with a modified game could claim Level 100. Making this cheat-proof needs a trusted server that tracks XP, for example Cloud Functions, which require the Blaze plan.
+Reaching it. Level 100 takes about 204,000 XP in total.
+The Magic Portal
+In single player, a Magic Portal stands next to the Ancient Portal in Verdara. It glows only for players who have unlocked Magic Island, and stays sealed and dark for everyone else.
+The Worlds panel shows:
+Locked: "Magic Island — LOCKED" and "Reach Level 100 personally to unlock this mysterious world."
+Unlocked: "MAGIC ISLAND — UNLOCKED"
+In multiplayer you can travel from the Worlds panel. Every player with access meets in the same shared Magic Island on that server.
+Creatures and companions
+Hostile: Crystal Dragons, Spell Guardians and Magical Golems.
+Boss: the Elder Crystal Dragon. It wakes after you set four Ancient Runes in the Star Seal in the Hidden Ruins.
+Tameable: Moonlight Fox and Enchanted Deer love moonberries; the Fairy Wolf loves fairy dust. Feed one three times and it becomes your companion:
+Fox: lights the way and finds fairy dust.
+Deer: heals you slowly.
+Wolf: fights hostile creatures near you.
+Companions travel with you to every world. Other players see them in multiplayer. Switch companions in the Character panel.
+Resources, gear and story
+New resources: Magic Crystals, Moonstones, Ancient Runes and Enchanted Wood, plus moonberries. Fairy Dust is the same item as in Faevelia.
+New gear (recipes unlock at Level 100):
+Arcane Pickaxe and Enchanted Axe
+Crystal Blade and Moonstone Staff
+the four-piece Arcane armor set: +10 defence and fast regeneration
+Fairy Lantern, Rune Amulet and Moonlight Wings
+Moonberry Pie and Starlight Elixir
+Shop: Archmage Lumen's apprentice runs the Arcane Emporium.
+Story: five Magic Island missions, plus three side quests and three achievements.
 Server capacity
 There is no fixed 20-player limit any more. Owners choose a limit (2 to 100) or Unlimited. World for Everyone has no limit, and everyone who presses Play now goes to the same busiest public world, never into a silently split copy. The real limits come from the Firebase plan, so the game shows them instead of pretending:
 Your Firebase plan sets the real ceiling. The free Spark plan allows 100 simultaneous Realtime Database connections for the whole project, across all servers together, and Firebase can't raise this. The Blaze plan allows 200,000 per database.
