@@ -104,6 +104,20 @@ Store it. Firebase console → Realtime Database → Data. Open the `config` nod
 Or with the Firebase CLI: `firebase database:set /config/queen --data '"THE_UID"'` (double quotes inside single quotes, so it's stored as text).
 Check it. The person opens Account → Royal status and presses Check again. It should say "/config/queen matches your UID: you are the CREATOR QUEEN". If not, the box names the exact problem: rules not published, the value having spaces or quotes, or the value belonging to a different account.
 The console and CLI use your owner access, which security rules don't restrict. No one using the game can create, change or delete `/config/king` or `/config/queen`.
+How the game reads the royal UIDs. Each check reads `/config` twice:
+Directly from the server: a REST request to `<databaseURL>/config.json` with the player's sign-in token. The same rules apply.
+Through the live connection: the Firebase SDK's `get()`.
+The Royal status box shows what each read returned:
+the exact database address the game uses;
+the keys found under `/config`;
+the HTTP status;
+what the live connection returned.
+"Empty" appears only when the server itself confirms there is nothing at that exact path. A refused read, a missing database or a network problem is shown as an error, and the check retries on its own.
+While you are not recognised, the game re-checks every 5 minutes, so a UID added while the game is open is picked up without reloading. Check again re-checks immediately.
+If the box says `/config` has no keys, or shows a different key such as `"King"`, the UID is not where the game reads it:
+a different database (compare the address);
+a misspelled key;
+Cloud Firestore instead of the Realtime Database.
 What each royal gets:
 Look: a crown (golden for the King; golden and pink for the Queen), a KING or QUEEN title beside the username, and a royal aura (golden; golden and pink).
 Badges: a CREATOR KING or CREATOR QUEEN badge in player lists, server members and chat.
