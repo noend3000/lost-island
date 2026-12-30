@@ -12,6 +12,7 @@ Path	What it is
 `src/p9.js`	Magic Island in multiplayer: the personal Level 100 unlock record.
 `src/p4e.js`	Taming and the Animal Collection: every aggressive creature, companions, levels, rarity.
 `src/p4f.js`	Trees: chopping with hands or an axe, drops (wood, species leaves, saplings), planting and growth.
+`src/p9b.js`	Hidden command box (Ctrl + Shift + Q).
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
 `database.rules.json`	Security rules for the Realtime Database (multiplayer servers, live positions, shared world, chat, trades).
@@ -264,6 +265,16 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+Hidden commands (Ctrl + Shift + Q)
+While playing, press Ctrl + Shift + Q to open a small command box. No button or menu leads to it. Type a command and press Enter; press Escape to close the box. Commands are not case-sensitive.
+Command	Effect
+`LEVELUP100`	Adds 100 levels with the normal level-up effects: max health and energy rise, both are refilled, and new recipes unlock. Levels stop at 999, the highest level the multiplayer database rules accept.
+`GET1000COINS`	Adds 1,000 gold coins. For the Creator King and Queen, coins stay unlimited.
+Where it works: for every player, in single player, private servers and World for Everyone, in all six worlds. No administrator permission is needed.
+What it changes: only your own character. It is saved the normal way: the single-player save and cloud save, or your multiplayer character.
+Multiplayer: in multiplayer, your new level is shown to other players.
+One run per Enter: each Enter press runs the command once, and holding Enter does not repeat it.
+Firefox: Firefox on Windows uses Ctrl + Shift + Q to quit the browser, and a web page can't stop that. Chrome and Edge don't use it.
 Trees: chopping, drops and saplings
 Chopping
 All 11 tree species in the six worlds work the same way:
@@ -315,6 +326,7 @@ Less frequent position updates: at most one every 0.15 s instead of every 0.11 s
 No duplicates: each player has exactly one record (keyed by their account UID), so reconnecting, refreshing or many players joining at once can't create duplicates.
 What this means in practice (estimates):
 A position update is roughly 120 bytes, and a moving player sends up to about 7 a second (say 4 on average).
+
 Situation	Old design (everyone hears everyone)	New design (only your area)
 20 players spread over a world	20 × 4 × 120 B × 19 ≈ 180 KB/s	about 3 neighbours each ≈ 29 KB/s
 50 players, all crowded at one spot	≈ 1.2 MB/s	≈ 1.2 MB/s (everyone is a neighbour)
