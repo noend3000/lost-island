@@ -11,6 +11,7 @@ Path	What it is
 `src/p4d.js`	Magic Island: map, creatures, companions, items, recipes and story.
 `src/p9.js`	Magic Island in multiplayer: the personal Level 100 unlock record.
 `src/p4e.js`	Taming and the Animal Collection: every aggressive creature, companions, levels, rarity.
+`src/p4f.js`	Trees: chopping with hands or an axe, drops (wood, species leaves, saplings), planting and growth.
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
 `database.rules.json`	Security rules for the Realtime Database (multiplayer servers, live positions, shared world, chat, trades).
@@ -263,6 +264,41 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+Trees: chopping, drops and saplings
+Chopping
+All 11 tree species in the six worlds work the same way:
+Verdara: Palm, Coconut Palm, Tree, Jungle Tree, Bamboo, Mangrove
+Cryolune: Snow Pine
+Ignivar: Charred Tree
+Faevelia: Moonwood Tree, Shade Tree
+Aetherion: Tree
+Magic Island: Enchanted Tree
+Only bare hands or an axe chop trees; weapons and other tools don't help. Hits needed:
+Tree size	Bare hands	Wooden Axe	Iron Axe	Enchanted Axe
+Small (Bamboo, Charred Tree)	6	3	2	2
+Medium (most trees)	9	5	3	2
+Large (Jungle Tree, Shade Tree, Enchanted Tree)	14	7	5	3
+After the last hit: the whole tree disappears at once. There is no stump and no falling animation, and the chopping visuals and sounds are unchanged.
+Regrowth: the spot is kept invisibly, so a tree can grow back there later, as trees did before.
+Older saves: stumps left by older versions are converted the same way.
+Coconut Palm: shake it for coconuts first; when it has none, you can chop it.
+Drops
+Drops go straight into your inventory through the normal "+N" pickup.
+Wood: always. Larger trees give more.
+Species wood: Snow Pine gives Snow Pine Wood, Bamboo gives Bamboo, Moonwood gives Moonwood, Shade Tree gives Shadewood, and Enchanted Tree gives Enchanted Wood.
+Leaves of that species: Palm Fronds, Leaves, Jungle Leaves, Bamboo Leaves, Mangrove Leaves, Pine Needles, Ash Leaves, Moonwood Leaves, Shade Leaves or Enchanted Leaves. Every kind counts as "Leaves" in recipes, so crafting works as before.
+Sapling: a 30–35% chance of one for the same species.
+Earlier extra drops: these are kept (fiber, herbs, stardew, fairy dust).
+Saplings
+Planting: plant a sapling in Build mode, like seeds, on open ground (not water, floors or towns).
+Growing: it grows through three stages into its species. Times run from 3 minutes (Bamboo) to 15 minutes (Enchanted Tree), and growth continues while the game is closed.
+Checking: walk up to a sapling to see how far it has grown.
+Saving: planted saplings and grown trees are saved with the world.
+Multiplayer
+Tree damage, felling and planting are shared through the existing world sync.
+Drops only once: the hit that fells a tree is claimed on the server first, the same way chest loot is. If two players swing at the same moment, only one gets the drops; the other sees "Another player got there first."
+Growth: saplings grow for everyone on the server.
+Rules: no database rule changes were needed.
 Server capacity
 There is no fixed 20-player limit any more. Owners choose a limit (2 to 100) or Unlimited. World for Everyone has no limit, and everyone who presses Play now goes to the same busiest public world, never into a silently split copy. The real limits come from the Firebase plan, so the game shows them instead of pretending:
 Your Firebase plan sets the real ceiling. The free Spark plan allows 100 simultaneous Realtime Database connections for the whole project, across all servers together, and Firebase can't raise this. The Blaze plan allows 200,000 per database.
