@@ -4197,24 +4197,67 @@ const royalSafe=()=>!!acct.user&&protOf(acct.user.uid),kingSafe=royalSafe;
 const royalBadge=uid=>{const r=royalOf(uid);return r?' <span class="pill '+r+'">'+ROY[r].B+'</span>':''};
 const royalShout=(r,name)=>'👑 '+String(name||ROY[r].N).toUpperCase()+', THE '+ROY[r].B+', HAS ENTERED THE WORLD!';
 // value check, used only to explain problems: the comparison itself is exact, exactly like the database rules
-const royalShape=v=>v===undefined?'unread':v===null?'empty':typeof v!=='string'?'not-text':v!==v.trim()?'spaces':/^["']|["']$/.test(v)?'quotes':v.length<6?'short':'ok';
-function royalReset(){for(const u of RS.unsubs){try{u()}catch(e){}}RS.unsubs=[];for(const r of Object.values(ROY)){r.uid=null;r.raw=undefined;r.protect=false;r.ready=false;r.read='idle';r.err=null}
- RS.ok=false;RS.err=null;RS.tries=0;RS.next=0}
+const royalShape=v=>v===undefined?'unread':v===null?'empty':typeof v!=='string'?'not-text':/[\u200B-\u200D\uFEFF\u00A0]/.test(v)?'invisible':v!==v.trim()?'spaces':/^["']|["']$/.test(v)?'quotes':v.length<6?'short':'ok';
+function royalReset(){for(const u of RS.unsubs){try{u()}catch(e){}}RS.unsubs=[];for(const r of Object.values(ROY)){r.uid=null;r.raw=undefined;r.protect=false;r.ready=false;r.read='idle';r.err=null;r.src=null;r.sdk=null;r.rest=null;r.perr=null}
+ RS.ok=false;RS.err=null;RS.tries=0;RS.next=0;RS.dbg=null;RS.verifyAt=0}
 const withTimeout=(pr,ms,what)=>Promise.race([pr,new Promise((_,j)=>setTimeout(()=>j({code:'timeout',message:'No answer from the Realtime Database after '+ms/1000+' s ('+what+')'}),ms))]);
 // Runs as soon as someone is signed in (single player too), retries with a growing delay if anything fails,
 // and never waits forever on a blocked connection.
-async function royalInit(){if(RS.busy||RS.ok||!acct.user||!acct.on||!MPURL||Date.now()<RS.next)return;RS.busy=true;RS.tries++;const forUid=acct.user.uid;
- try{await withTimeout(mpLib(),15000,'loading');mpOnline(true); // the check needs a live connection (it drops again ~20 s later if you aren't royal or online)
-  for(const r of Object.values(ROY)){r.read='reading';
-   try{const sn=await withTimeout(fbD.get(RR(r.cfg)),12000,r.cfg);r.raw=sn.exists()?sn.val():null;r.uid=typeof r.raw==='string'?r.raw:null;r.read='ok';r.err=null}
-   catch(e){r.read='error';r.err=(e&&(e.code||e.message))||'error';throw e}}
+// ---------- Royal check ----------
+// Each royal value is read twice and the results are kept for the Royal status panel:
+//  1. REST: GET <databaseURL>/config.json?auth=<your sign-in token>. This asks the server directly (same rules, no
+//     shortcuts) and does not depend on the live connection, so "not set" is only ever shown when the server itself
+//     answered "nothing there".
+//  2. Live connection (Firebase Database SDK get()), as a cross-check and for live updates of the protection switches.
+// A refused read (permission), a missing database or a network problem is shown as exactly that, never as "not set".
+const restBase=()=>String(MPURL||'').trim().replace(/\/+$/,'');
+async function restGet(path,token,ms){const url=restBase()+'/'+path+'.json?auth='+encodeURIComponent(token);const ctl=typeof AbortController!=='undefined'?new AbortController():null;const tm=setTimeout(()=>ctl&&ctl.abort(),ms||10000);
+ try{const res=await fetch(url,{signal:ctl&&ctl.signal,cache:'no-store'});const txt=await res.text();let body;try{body=JSON.parse(txt)}catch(e){body=txt}
+  if(res.status===200)return {ok:true,status:200,val:body};
+  const msg=(body&&typeof body==='object'&&body.error)||String(body||'').slice(0,160)||('HTTP '+res.status);
+  return {ok:false,status:res.status,err:msg,kind:res.status===401||res.status===403?'denied':res.status===404?'nodb':res.status===423?'disabled':'http'}}
+ catch(e){const to=e&&e.name==='AbortError';return {ok:false,status:0,err:to?'no answer after '+((ms||10000)/1000)+' s':String((e&&e.message)||e),kind:to?'timeout':'network'}}
+ finally{clearTimeout(tm)}}
+function royalApply(r,v,src){r.raw=v===undefined?null:v;r.uid=typeof r.raw==='string'?r.raw:null;r.read='ok';r.err=null;r.src=src}
+async function royalInit(){if(RS.busy||RS.ok||!acct.user||!acct.on||!MPURL||Date.now()<RS.next)return;RS.busy=true;RS.tries++;const u=acct.user,forUid=u.uid;
+ const D=RS.dbg={at:Date.now(),url:restBase(),uid:forUid,token:'waiting',rest:null,restProt:{},sdk:{},sdkState:'waiting'};
+ try{
+  // 1. wait for Firebase Authentication: the read must carry this account's sign-in token
+  let token;try{token=await withTimeout(u.getIdToken(),12000,'getting your sign-in token');D.token='ok'}catch(e){D.token='error: '+((e&&(e.code||e.message))||e);throw {code:'auth/token',message:'Couldn\'t get your sign-in token ('+((e&&(e.code||e.message))||e)+')'}}
   if(!acct.user||acct.user.uid!==forUid)return;
-  for(const r of Object.values(ROY)){
-   RS.unsubs.push(fbD.onValue(RR(r.cfg),sn=>{r.raw=sn.exists()?sn.val():null;r.uid=typeof r.raw==='string'?r.raw:null;r.read='ok';royalUI();royalLists()},e=>{r.read='error';r.err=e.code||e.message}));
-   RS.unsubs.push(fbD.onValue(RR(r.prot),sn=>{const was=r.protect;r.protect=sn.val()===true;if(r.ready&&was!==r.protect)royalProtectChanged(r.key);r.ready=true;royalUI();royalLists()},e=>{r.perr=e.code||e.message;console.warn(r.prot,e)}))}
-  RS.ok=true;RS.err=null;royalUI();setTimeout(()=>mpOnline(false),1000)}
- catch(e){console.warn('royal status check failed',e);RS.err=e;RS.next=Date.now()+Math.min(60000,4000*RS.tries)}
+  // 2. ask the server directly
+  for(const r of Object.values(ROY))r.read='reading';
+  const rc=await restGet('config',token);D.rest=rc;if(!acct.user||acct.user.uid!==forUid)return;
+  D.keys=rc.ok?(rc.val&&typeof rc.val==='object'?Object.keys(rc.val):[]):null;
+  if(rc.ok){for(const r of Object.values(ROY))royalApply(r,rc.val&&typeof rc.val==='object'?rc.val[r.key]:null,'server');
+   for(const r of Object.values(ROY)){const pr=await restGet(r.key,token);D.restProt[r.key]=pr;if(pr.ok){r.protect=!!(pr.val&&typeof pr.val==='object'&&pr.val.protect===true);r.ready=true;r.perr=null}else r.perr=pr.err}
+   RS.ok=true;RS.err=null;RS.verifyAt=Date.now();royalUI();royalLists()}
+  // 3. live connection: cross-check, live updates (and the fallback when REST is blocked on this network)
+  let sdkErr=null;
+  try{await withTimeout(mpLib(),15000,'loading the Firebase Database library');mpOnline(true);
+   await Promise.all(Object.values(ROY).map(async r=>{try{const sn=await withTimeout(fbD.get(RR(r.cfg)),12000,'/'+r.cfg);D.sdk[r.key]={ok:true,val:sn.exists()?sn.val():null}}catch(e){D.sdk[r.key]={ok:false,err:String((e&&(e.code||e.message))||e)}}}));
+   D.sdkState=mp.connOk?'connected':'not connected'}
+  catch(e){sdkErr=e;D.sdkState='error: '+((e&&(e.code||e.message))||e)}
+  if(!acct.user||acct.user.uid!==forUid)return;
+  if(!rc.ok){ // REST failed: use the live connection only if it really answered
+   let bad=null;for(const r of Object.values(ROY)){const s=D.sdk[r.key];if(s&&s.ok)royalApply(r,s.val,'live connection');else{r.read='error';r.err='server check: '+rc.err+(s?' · live connection: '+s.err:'');bad=bad||{code:rc.kind==='denied'?'PERMISSION_DENIED':rc.kind,message:r.err}}}
+   if(bad)throw bad}
+  for(const r of Object.values(ROY)){const s=D.sdk[r.key];r.sdk=s||null;r.mismatch=!!(s&&s.ok&&rc.ok&&JSON.stringify(s.val)!==JSON.stringify(r.raw))}
+  // live updates (only while the live connection works; the server check above already decided)
+  for(const f of RS.unsubs){try{f()}catch(e){}}RS.unsubs=[];
+  if(fbD&&mp.db&&!sdkErr){for(const r of Object.values(ROY)){
+   RS.unsubs.push(fbD.onValue(RR(r.cfg),sn=>{const v=sn.exists()?sn.val():null;if(JSON.stringify(v)===JSON.stringify(r.raw))return;if(RS.dbg&&RS.dbg.rest&&RS.dbg.rest.ok)royalVerify(true);else{royalApply(r,v,'live connection');royalUI();royalLists()}},e=>{r.lerr=e.code||e.message}));
+   RS.unsubs.push(fbD.onValue(RR(r.prot),sn=>{const was=r.protect;r.protect=sn.val()===true;if(r.ready&&was!==r.protect)royalProtectChanged(r.key);r.ready=true;r.perr=null;royalUI();royalLists()},e=>{r.perr=e.code||e.message;console.warn(r.prot,e)}))}}
+  RS.ok=true;RS.err=null;RS.verifyAt=Date.now();royalUI();royalLists();setTimeout(()=>mpOnline(false),1000)}
+ catch(e){console.warn('royal status check failed',e);RS.err=e;RS.ok=false;RS.next=Date.now()+Math.min(60000,3000*Math.pow(2,Math.min(5,RS.tries-1)))}
  finally{RS.busy=false}}
+// re-ask the server (REST) when a live update looks different, and every 5 minutes while you are not recognised
+async function royalVerify(now){if(!acct.user||RS.busy||!RS.ok||RS.verifying)return;RS.verifying=true;try{const forUid=acct.user.uid,token=await acct.user.getIdToken(),rc=await restGet('config',token);
+  if(!acct.user||acct.user.uid!==forUid)return;if(RS.dbg){RS.dbg.rest=rc;RS.dbg.at=Date.now();RS.dbg.keys=rc.ok?(rc.val&&typeof rc.val==='object'?Object.keys(rc.val):[]):RS.dbg.keys}
+  if(rc.ok){for(const r of Object.values(ROY))royalApply(r,rc.val&&typeof rc.val==='object'?rc.val[r.key]:null,'server');RS.verifyAt=Date.now();royalUI();royalLists()}
+  else if(!myRole()){RS.ok=false;RS.next=0;RS.verifyAt=Date.now()}}  // REST unavailable: check again through the live connection
+ catch(e){console.warn('royal verify',e)}finally{RS.verifying=false}}
+setInterval(()=>{if(acct.user&&RS.ok&&!myRole()&&Date.now()-(RS.verifyAt||0)>300000)royalVerify()},20000);
 const kingInit=royalInit;
 setInterval(()=>{const u=acct.user?acct.user.uid:null;if(u!==RS.forUid){RS.forUid=u;royalReset();royalUI()}if(u&&!RS.ok)royalInit()},800);
 function royalLists(){if(mp.active&&!$('mpPlayers').hidden)mpPlayersUI()}
@@ -4263,20 +4306,31 @@ function royalDecor(c,x,y,r,name,ty,protect){royalCrown(c,x,y-22,r);
 {const _do=mpDrawOther;mpDrawOther=function(c,o){const r=o&&!o.bag?royalOf(o.uid):null,x=o&&o.x!=null?Math.round(o.x*16):0,y=o&&o.y!=null?Math.round(o.y*16):0;if(r)royalAura(c,x,y,r);_do(c,o);if(r)royalDecor(c,x,y,r,o.n,y-27,ROY[r].protect)}}
 {const _rp=renderProfile;renderProfile=function(){_rp();const r=myRole();if(r)$('pName').insertAdjacentHTML('beforeend',royalBadge(acct.user.uid));royalStatusRender()}}
 // ---------- Royal status check (Account panel): shows exactly which step works and which doesn't ----------
-function royalStatusLines(){const L=[],u=acct.user;
+function royalStatusLines(){const L=[],u=acct.user,D=RS.dbg;
  if(!acct.on)return [['bad','Firebase isn\'t connected in this copy of the game.']];
  if(!u)return [['bad','Not signed in. Royal roles need your Lost Island account.']];
- L.push(['ok','Signed in. Your player ID (UID): <code>'+esc(u.uid)+'</code> <button class="btn alt sm" id="rsCopy" type="button">Copy</button>']);
+ L.push(['ok','Signed in. Your player ID (UID): <code>'+esc(u.uid)+'</code> ('+u.uid.length+' characters) <button class="btn alt sm" id="rsCopy" type="button">Copy</button>']);
  if(!MPURL){L.push(['bad','No Realtime Database address (databaseURL) in the Firebase config.']);return L}
+ const host=(()=>{try{return new URL(restBase()).host}catch(e){return restBase()}})(),pid=(ACFG&&ACFG.projectId)||'?',same=host.indexOf(pid)===0;
+ L.push([same?'mute':'bad','Database this game reads: <code>'+esc(restBase())+'</code> · Firebase project <code>'+esc(pid)+'</code>'+(same?'':' — this address does not belong to that project!')+'. In the Firebase console, the Realtime Database page must show exactly this address above the data.']);
+ if(!D){L.push(['wait',RS.busy?'Checking…':'Waiting to check…']);return L}
+ L.push([D.token==='ok'?'ok':D.token==='waiting'?'wait':'bad','Sign-in token: '+esc(D.token)+'.']);
+ const rc=D.rest;
+ if(!rc)L.push(['wait','Asking the server…']);
+ else if(rc.ok)L.push(['ok','Server answered (HTTP 200). Keys under <code>/config</code>: '+(D.keys&&D.keys.length?D.keys.map(k=>'<code>'+esc(JSON.stringify(k))+'</code>').join(', '):'<b>none</b>')+'.']);
+ else L.push(['bad','Server check failed (HTTP '+(rc.status||'–')+'): <b>'+esc(rc.err)+'</b>. '+({denied:'The database rules refused the read: publish the latest <code>database.rules.json</code> in Firebase console → Realtime Database → Rules (they must allow signed-in players to read <code>/config</code>).',nodb:'There is no Realtime Database at this address: copy the exact address from the Firebase console into databaseURL.',disabled:'This database is disabled in the Firebase console.',timeout:'The server didn\'t answer; your network may block it.',network:'The request didn\'t reach the server (network or browser block).'}[rc.kind]||'')]);
+ L.push([D.sdkState==='connected'?'mute':D.sdkState==='waiting'?'wait':'bad','Live connection: '+esc(D.sdkState)+(Object.keys(D.sdk).length?' · '+Object.values(ROY).map(r=>{const s=D.sdk[r.key];return '/'+r.cfg+' → '+(!s?'…':s.ok?(s.val===null?'null':'"…'+esc(String(s.val).slice(-4))+'"'):'error '+esc(s.err))}).join(' · '):'')+'.']);
  if(RS.busy&&!RS.ok)L.push(['wait','Checking the Realtime Database…']);
- else if(RS.err&&!RS.ok){const e=RS.err,c=String((e&&(e.code||e.message))||e);
-  L.push(['bad','Couldn\'t read the royal settings: <b>'+esc(c)+'</b>. '+(/permission/i.test(c)?'The Realtime Database refused the read: publish the latest <code>database.rules.json</code> in Firebase console → Realtime Database → Rules.':/timeout/i.test(c)?'The Realtime Database didn\'t answer. Check the connection; some networks block it.':'')+' Trying again automatically.'])}
- for(const r of Object.values(ROY)){const sh=royalShape(r.raw),tail=typeof r.raw==='string'&&r.raw.length>4?' (ends in …'+esc(r.raw.trim().replace(/^["']|["']$/g,'').slice(-4))+')':'';
-  if(r.read!=='ok'){if(r.read==='error')L.push(['bad','<code>/'+r.cfg+'</code>: couldn\'t be read ('+esc(r.err)+').']);continue}
-  if(r.uid===u.uid)L.push(['ok','<code>/'+r.cfg+'</code> matches your UID: you are the <b>'+r.B+'</b>.'+(r.ready?' Protection is '+(r.protect?'ON':'OFF')+'.':r.perr?' Your protection switch couldn\'t be read ('+esc(r.perr)+'): publish the latest rules.':'')]);
-  else if(sh==='empty')L.push(['mute','<code>/'+r.cfg+'</code> is not set.']);
-  else if(sh!=='ok')L.push(['bad','<code>/'+r.cfg+'</code> is set but '+({'not-text':'isn\'t plain text (it must be the UID itself, not an object or number)','spaces':'has extra spaces','quotes':'includes quote marks','short':'is too short to be a UID'}[sh])+tail+'. In the Firebase console, set it to exactly the UID shown above, with nothing around it.']);
-  else L.push(['mute','<code>/'+r.cfg+'</code> is set to a different account'+tail+'.'])}
+ for(const r of Object.values(ROY)){const sh=royalShape(r.raw),tail=typeof r.raw==='string'&&r.raw.length>4?' (ends in …'+esc(r.raw.trim().replace(/^["']|["']$/g,'').slice(-4))+', '+r.raw.length+' characters)':'';
+  if(r.read==='error'){L.push(['bad','<code>/'+r.cfg+'</code>: couldn\'t be read — '+esc(r.err)+'. This is a read failure, not an empty value. Trying again automatically.']);continue}
+  if(r.read!=='ok'){L.push(['wait','<code>/'+r.cfg+'</code>: reading…']);continue}
+  const src=' <small>(source: '+esc(r.src||'?')+(r.mismatch?'; the live connection returned something different: '+esc(JSON.stringify(r.sdk&&r.sdk.val))+'':'')+')</small>';
+  if(r.uid===u.uid)L.push(['ok','<code>/'+r.cfg+'</code> matches your UID exactly: you are the <b>'+r.B+'</b>.'+(r.ready?' Protection is '+(r.protect?'ON':'OFF')+'.':r.perr?' Your protection switch couldn\'t be read ('+esc(r.perr)+'): publish the latest rules.':'')+src]);
+  else if(sh==='empty'){const near=(D.keys||[]).filter(k=>k!==r.key&&k.trim().toLowerCase()===r.key);
+   L.push(['bad','<code>/'+r.cfg+'</code> is empty: the server confirmed there is no value at exactly this path in the database above.'+(near.length?' Found '+near.map(k=>'<code>'+esc(JSON.stringify(k))+'</code>').join(', ')+' instead: keys are case- and space-sensitive, rename it to <code>'+r.key+'</code>.':D.keys&&!D.keys.length?' <code>/config</code> has no keys at all here: the values are probably in a different database (check the address above) or in Cloud Firestore instead of the Realtime Database.':'')+src])}
+  else if(sh!=='ok')L.push(['bad','<code>/'+r.cfg+'</code> is set but '+({'not-text':'isn\'t plain text (it must be the UID itself, not an object or number)','spaces':'has extra spaces','quotes':'includes quote marks','invisible':'contains an invisible character','short':'is too short to be a UID'}[sh])+tail+'. In the Firebase console, set it to exactly the UID shown above, with nothing around it.'+src]);
+  else L.push(['mute','<code>/'+r.cfg+'</code> is set to a different account'+tail+'.'+src])}
+ if(D.at)L.push(['mute','Last checked '+new Date(D.at).toLocaleTimeString()+'.']);
  return L}
 function royalStatusRender(){const box=$('royalStatus');if(!box)return;const lines=royalStatusLines(),r=myRole();
  box.innerHTML='<h3>Royal status'+(r?' · '+ROY[r].B:'')+'</h3>'+lines.map(([k,h])=>'<p class="rs '+k+'">'+h+'</p>').join('')+'<button class="btn alt sm" id="rsCheck" type="button">Check again</button>'}
