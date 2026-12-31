@@ -265,6 +265,13 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+Update: Magic Island at high levels (publish the rules)
+This update changes `database.rules.json`. Publish it in Firebase console → Realtime Database → Rules. Otherwise multiplayer stays broken for characters above about Level 190.
+What was wrong: the multiplayer rules only accepted health up to 2,000 and max health up to 5,000. A Level 999 character has about 10,000. The server then refused that player's online data, and the game never recorded the Magic Island unlock. The portal then said "reach Level 100" by mistake.
+Rules: both health limits are now 20,000, which covers Level 999 with any charm. Nothing else in the rules changed.
+One unlock rule everywhere: the portal, the Worlds panel and travel all check your own signed-in character's level. At Level 100 or higher, travel first records your personal unlock on the server, then lets you through. The server only lets you into Magic Island once that record exists. Another player's level never counts.
+Existing characters: characters already above Level 100 are unlocked automatically when they join. If the server refuses, the game tries again every 20 seconds and shows the server's real reason instead of "reach Level 100".
+No progress changes: no levels or progress are reset.
 Hidden commands (Ctrl + Shift + Q)
 While playing, press Ctrl + Shift + Q to open a small command box. No button or menu leads to it. Type a command and press Enter; press Escape to close the box. Commands are not case-sensitive.
 Command	Effect
@@ -326,7 +333,6 @@ Less frequent position updates: at most one every 0.15 s instead of every 0.11 s
 No duplicates: each player has exactly one record (keyed by their account UID), so reconnecting, refreshing or many players joining at once can't create duplicates.
 What this means in practice (estimates):
 A position update is roughly 120 bytes, and a moving player sends up to about 7 a second (say 4 on average).
-
 Situation	Old design (everyone hears everyone)	New design (only your area)
 20 players spread over a world	20 × 4 × 120 B × 19 ≈ 180 KB/s	about 3 neighbours each ≈ 29 KB/s
 50 players, all crowded at one spot	≈ 1.2 MB/s	≈ 1.2 MB/s (everyone is a neighbour)
