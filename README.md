@@ -12,6 +12,7 @@ Path	What it is
 `src/p9.js`	Magic Island in multiplayer: the personal Level 100 unlock record.
 `src/p4e.js`	Taming and the Animal Collection: every aggressive creature, companions, levels, rarity.
 `src/p4f.js`	Trees: chopping with hands or an axe, drops (wood, species leaves, saplings), planting and growth.
+`src/p4g.js`	Stone Golem automatic storage: Master Storage Chest, item labels on Storage Boxes, sorting, ownership.
 `src/p9b.js`	Hidden command box (Ctrl + Shift + Q).
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
@@ -265,6 +266,29 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+Stone Golem automatic storage
+Setting up
+Craft a Master Storage Chest (Building, Level 4): 20 Wood, 15 Stone, 4 Iron Ingots and 1 Rare Crystal. It holds 16 stacks. The ordinary Storage Box recipe is unchanged.
+Craft a Stone Golem (Building, Level 6, at a smelter): 40 Stone, 10 Iron Ingots, 3 Rare Crystals and 2 Rope.
+Place them. Put the Master Storage Chest, your Storage Boxes and the golem close together. The golem uses boxes within 14 tiles of its Master Storage Chest.
+Label your boxes. Open a Storage Box and type an exact item name, such as Wood, Coconut or Iron Ore. A list of every item name helps you pick one.
+Misspelt names are refused.
+You can rename or remove a label at any time.
+A labelled box only accepts that item, also when you store things by hand.
+Organizing
+Talk to the golem (E) to open its menu: Start, Pause or Resume Organizing, Check Sorting Status, View Unsorted Items, and Rename Golem. It shows what it is doing, for example "Taking Wood to Storage…" or "Chest Full. Searching for Another Chest…".
+The golem walks a real path between chests and carries one stack at a time, which is shown above its head.
+Which box it fills: for each exact item, boxes that already hold that item come first, fullest first. An empty labelled box is only used once all of those are full.
+Items it can't place stay in the Master Storage Chest; they are never deleted. You get a message such as "No chest found for Rare Crystal." or "All Iron Ore chests are full."
+How items move: each deposit takes the items out of the Master Storage Chest and puts them into the box in one step. In multiplayer that step is one atomic database update, so a disconnect can't duplicate or lose items. The stack the golem is carrying is still counted in the Master Storage Chest until it arrives.
+Pausing and saving: the golem's name, position, its Master Storage Chest, the labels, chest contents and whether it is organizing are saved with the world. After you reload or reconnect, an interrupted run continues by itself.
+When it works: only while its owner is in that world.
+Multiplayer ownership
+In multiplayer, a Master Storage Chest, Storage Box or Stone Golem you place is yours.
+Other players can't use it: they can't open, label, pick up or control it.
+Server check: `database.rules.json` refuses any change to an owned object from another account, even from a modified browser.
+Shared boxes from before this update stay shared. You can claim one by labelling it, but only when it is empty.
+Limitation: like the rest of the game, item amounts are calculated in your browser. The database checks who may change an object, not whether the numbers inside are legitimate.
 Update: Magic Island at high levels (publish the rules)
 This update changes `database.rules.json`. Publish it in Firebase console → Realtime Database → Rules. Otherwise multiplayer stays broken for characters above about Level 190.
 What was wrong: the multiplayer rules only accepted health up to 2,000 and max health up to 5,000. A Level 999 character has about 10,000. The server then refused that player's online data, and the game never recorded the Magic Island unlock. The portal then said "reach Level 100" by mistake.
