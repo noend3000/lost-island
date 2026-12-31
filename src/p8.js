@@ -168,7 +168,7 @@ const mpPresence=()=>({n:mp.name,w:world.id,c:cellOf(world.id,p.x,p.y),lv:s.lvl,
 async function mpOnlineSet(){if(!mp.active)return;mp.onlineReady=false;const uid=acct.user.uid,r=RR('rooms/'+mp.rid+'/online/'+uid),ro=RR('rooms/'+mp.rid+'/roster/'+uid),st=RR('status/'+uid);
  try{await Promise.all([fbD.onDisconnect(r).remove(),fbD.onDisconnect(ro).remove(),fbD.onDisconnect(st).remove()]);
   const pr=mpPresence();mp.lastC=pr.c;await fbD.set(r,pr);await fbD.set(ro,{w:world.id,t:TSV()});fbD.set(st,TSV()).catch(()=>{});
-  mp.lastBeat=Date.now();mp.lastRoster=Date.now();mp.onlineReady=true}catch(e){console.warn('presence',e)}}
+  mp.lastBeat=Date.now();mp.lastRoster=Date.now();mp.onlineReady=true}catch(e){console.warn('presence',e);if(/PERMISSION/i.test(String(e&&(e.code||e.message)))&&Date.now()-(mp.presWarn||0)>60000){mp.presWarn=Date.now();toast('The server refused your player data (Level '+s.lvl+', health '+maxHp()+'). If you are the game owner, publish the latest database.rules.json.','bad')}}}
 // ---------- who is on the server (roster: small, changes only on join / leave / travel / every 2 minutes) ----------
 function mpRosterIn(uid,v){if(!v||!mp.active)return;const me=acct.user.uid,old=mp.roster[uid],nw=v.w&&MPW.includes(v.w)?v.w:mp.meta.world;mp.roster[uid]={w:nw,t:v.t};
  if(uid===me){mpCountUI();return}
@@ -262,8 +262,8 @@ $('psMenu').onclick=()=>toMenu();
   p.cd=.6;mpClaim(t).then(ok=>{if(!mp.active)return;if(ok){world.objs[t.i]=t.o;_ia(t);mpDiff(t.x,t.y,1)}else toast('Another player got there first.','bad')}).catch(e=>{console.warn(e);toast('Couldn\'t reach the server. Try again.','bad')})}}
 {const _tr=travel;travel=function(id){if(mp.active){mpTravel(id);return}return _tr(id)}}
 async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]||!MPW.includes(id))return;if(id===world.id){closePanel();return}
- if(id==='magic'&&!mp.magicOk&&s.lvl>=MAGIC_LVL)await mpMagicClaim();
- if(!mpWorldOpen(id)){if(id==='magic')toast(mp.magicErr||('Magic Island is locked. Reach Level '+MAGIC_LVL+' yourself to unlock it (you are Level '+s.lvl+').'),'bad');else toast(wName(id)+' is locked. Any player on this server must finish the Verdara story first.','bad');SFX.error();return}
+ if(id==='magic'){if(!mp.magicOk&&magicEligible())await mpMagicClaim(true);if(!mp.magicOk){toast(magicLockMsg(),'bad');SFX.error();return}}
+ else if(!mpWorldOpen(id)){toast(wName(id)+' is locked. Any player on this server must finish the Verdara story first.','bad');SFX.error();return}
  mp.traveling=true;closePanel();exitBuild();fishing=null;SFX.portal();frozen=true;showLoading('Traveling to '+wName(id),15);
  const prev={world,wid:s.wid,x:p.x,y:p.y,snapO:mp.snapO,snapF:mp.snapF};let swapped=false;
  try{mpDiff(p.x,p.y,7);
@@ -287,7 +287,7 @@ async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]
    fbD.update(RR('rooms/'+mp.rid+'/online/'+acct.user.uid),{w:prev.world.id,c:cellOf(prev.world.id,prev.x,prev.y),x:+prev.x.toFixed(2),y:+prev.y.toFixed(2),t:TSV()}).catch(()=>{});fbD.update(RR('rooms/'+mp.rid+'/roster/'+acct.user.uid),{w:prev.world.id,t:TSV()}).catch(()=>{});mp.lastC=null;
    ents=[];parts=[];floats=[];proj.length=0;populate(true);scanEnv();cam.x=-9999}
   p.x=prev.x;p.y=prev.y;hideLoading();frozen=false;
-  dlg({title:'Travel failed',body:'<p>'+esc(id==='magic'&&/PERMISSION|refused/i.test(String(mpErr(e)))?'The database refused: Magic Island is not unlocked for your account. Reach Level '+MAGIC_LVL+' yourself to unlock it.':mpErr(e))+'</p><p>You are still in '+esc(wName(world.id))+'.</p>',buttons:[{label:'OK',primary:1}]})}
+  dlg({title:'Travel failed',body:'<p>'+esc(id==='magic'&&/PERMISSION|refused/i.test(String(mpErr(e)))?(s.lvl>=MAGIC_LVL?'The database refused travel to Magic Island although your character is Level '+s.lvl+'. If you are the game owner, publish the latest database.rules.json in the Firebase console.':'The database refused: Magic Island is not unlocked for your account. Reach Level '+MAGIC_LVL+' yourself to unlock it.'):mpErr(e))+'</p><p>You are still in '+esc(wName(world.id))+'.</p>',buttons:[{label:'OK',primary:1}]})}
  mp.traveling=false}
 {const _ts=trySleep;trySleep=function(t){if(mp.active){toast('Time is shared on this server, so you can\'t sleep through the night. Rest a moment instead.');p.energy=Math.min(100,p.energy+25);return}return _ts(t)}}
 {const _up=update;update=function(dt){_up(dt);if(mp.active&&mode==='play')mpTick(dt)}}
@@ -703,7 +703,7 @@ $('pBody').addEventListener('click',e=>{if(e.target.closest('#kingSwitch'))royal
 const STORY_N=QUESTS.length,STORY_GAP=5000; // must match q0..q6 and the 5000 ms gap in database.rules.json
 mp.story={m:{},done:null};
 function mpStoryDone(){return !!(mp.active&&mp.story&&mp.story.done)}
-function mpWorldOpen(id){if(!mp.active)return false;if(id==='magic')return !!mp.magicOk; // personal: only your own /magic/{uid} record counts
+function mpWorldOpen(id){if(!mp.active)return false;if(id==='magic')return !!mp.magicOk||(magicEligible()&&!mp.magicErr); // personal: your own /magic/{uid} record, or your own character at Level 100+ (travel records it first)
  return id==='island'||(!!mp.meta&&id===mp.meta.world)||mpStoryDone()}
 mpStoryOpen=()=>mpStoryDone();
 mpPortalAwake=()=>MPW.some(id=>id!==world.id&&mpWorldOpen(id));

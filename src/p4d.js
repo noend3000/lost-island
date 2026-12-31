@@ -240,7 +240,7 @@ ACH.push(
 /* ---------- magic objects: interaction ---------- */
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'){const o=t.o;
   if(o.t==='starseal')return s.flags.starseal?'Star Seal (awake)':'Set Ancient Runes in the Star Seal ('+invCount('arune')+'/4)';
-  if(o.t==='mportal')return magicPortalOn()?'Enter the Magic Portal':'Magic Portal (sealed · reach Level 100)';
+  if(o.t==='mportal')return magicPortalOn()?'Enter the Magic Portal':mp.active&&magicEligible()?'Magic Portal (try again: your unlock is not saved yet)':'Magic Portal (sealed · reach Level 100)';
   if(o.t==='npc'&&o.who==='lumen')return 'Talk to Archmage Lumen';
   if(o.t==='portal'&&world.id==='magic')return 'Use the portal'}
  if(t&&t.kind==='ent'&&t.e.pet)return 'Pet your '+ENTD[t.e.t].n;
@@ -270,6 +270,7 @@ function ensureMagicPortal(w){if(w.id!=='island'||!w.poi.portal)return;for(let i
 {const _ew=ensureWorld;ensureWorld=function(w){_ew(w);ensureMagicPortal(w)}}
 {const _ap=atPortal;atPortal=function(){if(_ap())return true;const pt=world&&world.poi&&world.poi.mportal;return !!pt&&Math.hypot(pt[0]+.5-p.x,pt[1]+1-p.y)<2.6}}
 function magicPortalUse(){if(world.id==='magic'){openPanel('worlds');return}
+ if(mp.active){mpTravel('magic');return} // multiplayer: same rule and server record as travel from the Worlds panel
  if(!magicPortalOn()){toast('The Magic Portal is sealed. Reach Level '+MAGIC_LVL+' yourself to open it (you are Level '+s.lvl+').','bad');SFX.error();openPanel('worlds');return}
  if(mp.active)mpTravel('magic');else travel('magic')}
 {const _tr=travel;travel=function(id){const first=id==='magic'&&!s.flags.arr_magic&&WORLDS.magic.unlocked()&&atPortal()&&id!==world.id;_tr(id);if(first){s.flags.arr_magic=1;later(()=>dlg({title:'Magic Island',body:'<div class="paper"><p>You step out under a sky full of stars. Trees glow from the inside, crystals hum in the distance and wizard towers rise to the north.\n\nArchmage Lumen in the towers knows this place. Be kind to the creatures here: some of them will become your companions.</p></div>',buttons:[{label:'Explore',primary:1}]}),1.2)}}}
