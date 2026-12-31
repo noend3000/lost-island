@@ -209,7 +209,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
             },
             "h": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000"
             },
             "t": {
               ".validate": "newData.val() == now"
@@ -224,7 +224,7 @@
               ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/) && ((newData.val() == 'magic' && root.child('magic').child(auth.uid).exists()) || (newData.val() != 'magic' && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))"
             },
             "mh": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5000"
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000"
             },
             "sp": {
               ".validate": "newData.isNumber() && newData.val() <= now"
