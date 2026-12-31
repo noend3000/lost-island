@@ -274,7 +274,8 @@ Place them. Put the Master Storage Chest, your Storage Boxes and the golem close
 Label your boxes. Open a Storage Box and type an exact item name, such as Wood, Coconut or Iron Ore. A list of every item name helps you pick one.
 Misspelt names are refused.
 You can rename or remove a label at any time.
-A labelled box only accepts that item, also when you store things by hand.
+A box can be labelled even if it already holds other items.
+New items stored by hand must match the label.
 Organizing
 Talk to the golem (E) to open its menu: Start, Pause or Resume Organizing, Check Sorting Status, View Unsorted Items, and Rename Golem. It shows what it is doing, for example "Taking Wood to Storage…" or "Chest Full. Searching for Another Chest…".
 The golem walks a real path between chests and carries one stack at a time, which is shown above its head.
@@ -283,12 +284,25 @@ Items it can't place stay in the Master Storage Chest; they are never deleted. Y
 How items move: each deposit takes the items out of the Master Storage Chest and puts them into the box in one step. In multiplayer that step is one atomic database update, so a disconnect can't duplicate or lose items. The stack the golem is carrying is still counted in the Master Storage Chest until it arrives.
 Pausing and saving: the golem's name, position, its Master Storage Chest, the labels, chest contents and whether it is organizing are saved with the world. After you reload or reconnect, an interrupted run continues by itself.
 When it works: only while its owner is in that world.
-Multiplayer ownership
-In multiplayer, a Master Storage Chest, Storage Box or Stone Golem you place is yours.
-Other players can't use it: they can't open, label, pick up or control it.
-Server check: `database.rules.json` refuses any change to an owned object from another account, even from a modified browser.
-Shared boxes from before this update stay shared. You can claim one by labelling it, but only when it is empty.
-Limitation: like the rest of the game, item amounts are calculated in your browser. The database checks who may change an object, not whether the numbers inside are legitimate.
+Multiplayer ownership and sharing
+In multiplayer, a Master Storage Chest, Storage Box or Stone Golem you place is yours. Other players can't open, label, pick up or control it.
+Sharing a chest. Open your chest and use Who can use this chest:
+Allow: pick a player who is on the server and click Allow to share this chest.
+Allow on all my chests here: shares every chest you own in this world.
+Remove: takes a player off the list again.
+Players you allow can take and store items. They can't label, pick up, delete or take over the chest, can't add anyone else, and can't control your golem.
+Server checks. `database.rules.json` enforces all of this, even against a modified browser:
+The access list is stored at `rooms/<id>/acl/<world>/<tile>`, and only the chest's owner can change it.
+Changes to an owned chest are accepted only from the owner or an allowed player, and must keep the same owner.
+No duplicates or losses. Every item move in or out of a chest is a server transaction on the chest's latest contents. If two players grab the same stack at the same moment, only one of them gets it. Your bag changes only after the server accepts the move.
+The golem moves each load in three steps:
+The Master Storage Chest records the load as "being carried".
+The box stores it together with a receipt.
+The Master Storage Chest clears the record.
+If a disconnect interrupts this, it is finished safely later.
+Labels work on any box you own, even one that already holds other items; those items stay. Only new items you add must match the label.
+Shared boxes from before ownership existed have no owner yet. Labelling one makes it yours, even if items are inside, so label only boxes you mean to take over.
+Limitation: item amounts are calculated in the browser, as in the rest of the game. The database checks who may change a chest, not whether the numbers inside are legitimate.
 Update: Magic Island at high levels (publish the rules)
 This update changes `database.rules.json`. Publish it in Firebase console → Realtime Database → Rules. Otherwise multiplayer stays broken for characters above about Level 190.
 What was wrong: the multiplayer rules only accepted health up to 2,000 and max health up to 5,000. A Level 999 character has about 10,000. The server then refused that player's online data, and the game never recorded the Magic Island unlock. The portal then said "reach Level 100" by mistake.
