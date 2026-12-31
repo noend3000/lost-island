@@ -1,10 +1,13 @@
 /* ===== Stone Golem automatic storage =====
    Master Storage Chest (input) -> Stone Golem walks -> Storage Boxes labelled with one exact item.
    Labels store the item's internal id (ITEMS key); the player picks it by its exact item name.
-   Every deposit is one transfer: Master Chest and target box change together (in multiplayer
-   with a single atomic multi-path update), so a disconnect can never duplicate or lose items.
-   In multiplayer the golem, its Master Chest and labelled boxes carry the owner's uid ("ow");
-   the database rules only let that uid change them. */
+   Multiplayer: chests, the golem and labelled boxes carry the owner's uid ("ow"). The owner can let
+   other players use a chest: the list lives at rooms/<id>/acl/<world>/<tile> and only the owner can
+   change it. Every change to a chest's contents is a server transaction on that chest's latest copy,
+   so two players (or a player and a golem) can never take the same items twice.
+   A golem move is a two-step hand-off with a receipt: the Master Chest records what is being carried
+   ("gc"), the box records the receipt ("gx"), then the Master Chest clears it. A disconnect at any
+   point is finished safely the next time, without duplicating or losing items. */
 const GOLEM_R=14,GOLEM_SPD=2.2,MCH_SLOTS=16;
 Object.assign(ITEMS,{
  mchest:{n:'Master Storage Chest',k:'place',place:'mchest',d:'Holds 16 stacks of unsorted items. A Stone Golem carries them into Storage Boxes labelled with each exact item name.'},
@@ -47,13 +50,47 @@ function gPath(fx,fy,ti){const tx=ti%W,ty=(ti/W)|0,goal=new Set();for(const [dx,
   const cx=c%W,cy=(c/W)|0;if(Math.abs(cx-tx)>GOLEM_R+4||Math.abs(cy-ty)>GOLEM_R+4)continue;
   for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=cx+dx,ny=cy+dy,n=I(nx,ny);if(!prev.has(n)&&gWalk(nx,ny)){prev.set(n,c);q.push(n)}}}
  return null}
-// ---- saving: SP saves with the world; MP writes the changed tiles together in one atomic update
+
+// ---- golem tile saving (only its owner ever writes it)
 function gCommit(list){if(!mp.active||!mp.snapO)return Promise.resolve(true);const up={};
  for(const i of list){const str=mpStr(world.objs[i]);if(str.length>1000){toast('Too much to store in one object.','bad');return Promise.resolve(false)}mp.snapO[i]=str;up['obj/'+i]=str||'0'}
  return fbD.update(RR(mpWBase(world.id).replace(/\/$/,'')),up).then(()=>true).catch(e=>{console.warn('golem sync',e);toast('The golem\'s work could not be saved to the server.','bad');return false})}
+/* ---- chest transactions. fn edits a copy of the chest (in multiplayer: the server's latest copy)
+   and returns false to cancel or '0' to remove it. Resolves to the new chest, or null if nothing changed. */
+let chestBusy=0;
+function objTxn(i,fn){
+ if(!mp.active||!mp.snapO){const o=world.objs[i];if(!o)return Promise.resolve(null);const r=fn(o);if(r===false)return Promise.resolve(null);if(r==='0'){world.objs[i]=null;return Promise.resolve({})}return Promise.resolve(o)}
+ chestBusy++;
+ return fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+i),cur=>{const base=cur==null?mpStr(world.objs[i]):cur;if(!base||base==='0')return;let o;try{o=JSON.parse(base)}catch(e){return}
+   const r=fn(o);if(r===false)return;if(r==='0')return '0';const str=mpStr(o);if(str.length>1000)return;return str},{applyLocally:false})
+  .then(res=>{if(!res.committed)return null;const v=res.snapshot.val(),old=world.objs[i],o=v&&v!=='0'?JSON.parse(v):null;world.objs[i]=o;mp.snapO[i]=o?v:'';if(storageObj&&storageObj===old)storageObj=o;return o||{}})
+  .catch(e=>{console.warn('chest',e);toast(/PERMISSION/i.test(String(e&&(e.code||e.message)))?'You don\'t have access to that chest.':'That chest change could not be saved. Try again.','bad');return null})
+  .finally(()=>{chestBusy--})}
+function gAddItems(its,id,n,d){const mx=maxStack(id);let left=n;if(mx>1)for(const z of its)if(z&&z.id===id&&z.n<mx&&left){const a=Math.min(mx-z.n,left);z.n+=a;left-=a}
+ while(left>0){const j=its.findIndex(z=>!z);if(j<0)break;const a=mx>1?Math.min(mx,left):1;its[j]={id,n:a};if(mx===1&&d!==undefined)its[j].d=d;left-=a}return n-left}
+function gTakeItems(its,id,n){let left=n;for(let k=its.length-1;k>=0&&left>0;k--){const q=its[k];if(!q||q.id!==id)continue;const a=Math.min(q.n,left);q.n-=a;left-=a;if(!q.n)its[k]=null}return n-left}
+const gTx=()=>Math.random().toString(36).slice(2,10);
+// step 1: take one load out of the Master Chest and record it there as "being carried"
+async function gPickup(mi,id,bi){const tx=gTx();let got=0,dd;
+ const m=await objTxn(mi,o=>{got=0;dd=undefined;if(o.t!=='mchest'||o.gc)return false;const its=gItems(o),b=world.objs[bi];const want=Math.min(gCount(o,id),b?gSpace(b,id):0,maxStack(id));if(want<=0)return false;
+  if(maxStack(id)===1){const k=its.findIndex(q=>q&&q.id===id);dd=its[k].d;its[k]=null;got=1}else got=gTakeItems(its,id,want);o.gc={id,n:got,to:bi,tx};if(dd!==undefined)o.gc.d=dd});
+ return m&&got?{id,n:got,to:bi,tx,d:dd}:null}
+// step 3: clear the record; anything the box could not take goes back into the Master Chest
+async function gFinish(mi,c,put){let ok=0;await objTxn(mi,o=>{ok=0;if(!o.gc||o.gc.tx!==c.tx)return false;const left=c.n-put;
+  if(left>0){const back=gAddItems(gItems(o),c.id,left,c.d);if(back<left){o.gc=Object.assign({},o.gc,{n:left-back,to:-1,tx:gTx()});return}}delete o.gc;ok=1});
+ const m=world.objs[mi];return !(m&&m.gc)}
+// step 2: put the load into the box with a receipt, so doing it twice never stores it twice
+async function gDeposit(mi,c){let put=0;
+ await objTxn(c.to,o=>{put=0;if(o.gx===c.tx){put=o.gp|0;return false}if(o.t!=='box'||o.lb!==c.id)return false;put=gAddItems(gItems(o),c.id,c.n,c.d);o.gx=c.tx;o.gp=put});
+ const b=world.objs[c.to];if(b&&b.gx===c.tx)put=b.gp|0;
+ await gFinish(mi,c,put);return put}
+// a load left "in transit" (disconnect, paused golem picked up): finish it safely
+async function gSettle(mi){const m=world.objs[mi];if(!m||!m.gc)return true;const c=m.gc,b=c.to>=0?world.objs[c.to]:null;
+ if(b&&b.gx===c.tx)return gFinish(mi,c,b.gp|0);return gFinish(mi,c,0)}
 // ---- the golem's work (runs on its owner's game only)
 const GV={}; // anchor index -> live walking state {x,y,path,f,busy,goal}
 function gAct(o,ai,t,list){o.act=t;return gCommit(list||[ai])}
+const gMine=golemMine;
 function gStart(ai){const o=world.objs[ai];if(!o||o.t!=='golem')return;const mi=gFindMaster(o,ai);
  if(mi<0){toast('Place a Master Storage Chest within '+GOLEM_R+' tiles of your golem first.','bad');return}
  for(const k in GV){const g=world.objs[k];if(+k!==ai&&g&&g.t==='golem'&&g.run&&g.mi===mi){toast('Another golem already organizes that Master Storage Chest.','bad');return}}
@@ -61,50 +98,48 @@ function gStart(ai){const o=world.objs[ai];if(!o||o.t!=='golem')return;const mi=
 function gPause(ai,on){const o=world.objs[ai];if(!o)return;const v=GV[ai]||{};o.pz=on?1:0;if(v.x!=null){o.gx=+v.x.toFixed(2);o.gy=+v.y.toFixed(2)}
  if(on)o.pth=[];gAct(o,ai,on?'Paused.':(o.act==='Paused.'?'Checking Master Storage Chest…':o.act));if(!on){v.path=null;v.goal=o.cy?'box':'master'}}
 function gStandAt(o,v){o.gx=+v.x.toFixed(2);o.gy=+v.y.toFixed(2)}
-function gDepart(ai,o,v,ti,goal){const p2=gPath(v.x,v.y,ti);if(!p2){o.run=0;o.cy=null;gAct(o,ai,'I can\'t reach that chest. Clear a path for me.');toast(o.nm+' can\'t reach a chest. Clear a path.','bad');return}
+function gStop(ai,v,t){const o=world.objs[ai];if(!o)return;o.run=0;o.cy=null;o.pth=[];gStandAt(o,v);gAct(o,ai,t)}
+function gDepart(ai,o,v,ti,goal){const p2=gPath(v.x,v.y,ti);if(!p2){gStop(ai,v,'I can\'t reach that chest. Clear a path for me.');toast(o.nm+' can\'t reach a chest. Clear a path.','bad');return}
  v.path=p2.map(([x,y])=>[x+.5,y+.75]);v.goal=goal;o.pth=p2;gStandAt(o,v);gCommit([ai])}
-function gAtMaster(ai,o,v){const m=world.objs[o.mi];if(!m||m.t!=='mchest'){o.run=0;gAct(o,ai,'My Master Storage Chest is gone.');return}
+function gChestNo(o,id,bi){return gBoxes(o.mi,o.ow).filter(i=>world.objs[i].lb===id).sort((a,b)=>a-b).indexOf(bi)+1}
+async function gAtMaster(ai,v,depth=0){let o=world.objs[ai];if(!o||depth>3)return;const mi=o.mi,m=world.objs[mi];
+ if(!m||m.t!=='mchest'){gStop(ai,v,'My Master Storage Chest is gone.');return}
+ if(m.gc){const c=Object.assign({},m.gc),b=c.to>=0?world.objs[c.to]:null; // an unfinished load from before
+  if(b&&b.gx===c.tx){await gFinish(mi,c,b.gp|0);return gAtMaster(ai,v,depth+1)}
+  let bi=(b&&b.t==='box'&&b.lb===c.id&&(!mp.active||b.ow===o.ow)&&gSpace(b,c.id)>0)?c.to:gPickBox(mi,o.ow,c.id);
+  if(bi<0){const done=await gFinish(mi,c,0);if(!done){gStop(ai,v,'The Master Storage Chest is full: I can\'t put back '+c.n+' '+ITEMS[c.id].n+'.');return}return gAtMaster(ai,v,depth+1)}
+  if(bi!==c.to){const tx=gTx();const ok=await objTxn(mi,q=>{if(!q.gc||q.gc.tx!==c.tx)return false;q.gc.to=bi;q.gc.tx=tx});if(!ok)return gAtMaster(ai,v,depth+1);c.to=bi;c.tx=tx}
+  o=world.objs[ai];o.cy=c;o.dst=bi;o.act='Taking '+ITEMS[c.id].n+' to Storage… (filling '+ITEMS[c.id].n+' Chest '+gChestNo(o,c.id,bi)+')';gDepart(ai,o,v,bi,'box');return}
  const ids=[...new Set(gItems(m).filter(Boolean).map(q=>q.id))];
- if(!ids.length){o.run=0;o.cy=null;o.pth=[];gStandAt(o,v);gAct(o,ai,o.done?'Organizing Complete!':'Master Storage Chest Empty.');if(o.done)toast(o.nm+': Organizing Complete!','good');o.done=0;return}
- for(const id of ids){const bi=gPickBox(o.mi,o.ow,id);
-  if(bi<0){if(!(o.miss||[]).includes(id)){o.miss=(o.miss||[]).concat(id).slice(-20);const any=gBoxes(o.mi,o.ow).some(i=>world.objs[i].lb===id);toast(any?'All '+ITEMS[id].n+' chests are full.':'No chest found for '+ITEMS[id].n+'.','bad')}continue}
-  const n=Math.min(gCount(m,id),gSpace(world.objs[bi],id),maxStack(id));if(n<=0)continue;
-  o.cy={id,n};o.dst=bi;const k=gBoxes(o.mi,o.ow).filter(i=>world.objs[i].lb===id).sort((a,b)=>a-b).indexOf(bi)+1;
-  o.act='Taking '+ITEMS[id].n+' to Storage… (filling '+ITEMS[id].n+' Chest '+k+')';gDepart(ai,o,v,bi,'box');return}
+ if(!ids.length){const done=o.done;o.done=0;gStop(ai,v,done?'Organizing Complete!':'Master Storage Chest Empty.');if(done)toast(o.nm+': Organizing Complete!','good');return}
+ for(const id of ids){const bi=gPickBox(mi,o.ow,id);
+  if(bi<0){if(!(o.miss||[]).includes(id)){o.miss=(o.miss||[]).concat(id).slice(-20);const any=gBoxes(mi,o.ow).some(i=>world.objs[i].lb===id);toast(any?'All '+ITEMS[id].n+' chests are full.':'No chest found for '+ITEMS[id].n+'.','bad')}continue}
+  const c=await gPickup(mi,id,bi);if(!c)continue;o=world.objs[ai];if(!o)return;
+  o.cy=c;o.dst=bi;o.act='Taking '+ITEMS[id].n+' to Storage… (filling '+ITEMS[id].n+' Chest '+gChestNo(o,id,bi)+')';gDepart(ai,o,v,bi,'box');return}
  // everything left has no chest with space
- o.run=0;o.cy=null;o.pth=[];gStandAt(o,v);const bx=gBoxes(o.mi,o.ow),full=ids.filter(id=>bx.some(i=>world.objs[i].lb===id)),none=ids.filter(id=>!full.includes(id));
- gAct(o,ai,(o.done?'Organizing Complete! ':'')+[none.length?'No Matching Chest Found for: '+none.map(id=>ITEMS[id].n).join(', ')+'.':'',full.length?'Chest Full: no space left for '+full.map(id=>ITEMS[id].n).join(', ')+'.':''].filter(Boolean).join(' '));o.done=0}
-function gAtBox(ai,o,v){const bi=o.dst,m=world.objs[o.mi],b=world.objs[bi],c=o.cy;o.cy=null;
- if(!c||!m||m.t!=='mchest'||!b||b.t!=='box'||b.lb!==c.id){o.dst=-1;gAct(o,ai,'Checking Master Storage Chest…');v.goal='master';v.path=null;return}
- // the transfer itself: take from the Master Chest and put into this box in the same step
- let n=Math.min(c.n,gCount(m,c.id),gSpace(b,c.id));const before=n,mx=maxStack(c.id);
- const mI=gItems(m),bI=gItems(b);
- for(let k=mI.length-1;k>=0&&n>0;k--){const q=mI[k];if(!q||q.id!==c.id)continue;
-  while(q.n>0&&n>0){let put=0;const dst=mx>1?bI.find(z=>z&&z.id===c.id&&z.n<mx):null;
-   if(dst){put=Math.min(mx-dst.n,q.n,n);dst.n+=put}else{const j=bI.findIndex(z=>!z);if(j<0)break;put=mx>1?Math.min(mx,q.n,n):1;bI[j]=Object.assign({},q,{n:put})}
-   q.n-=put;n-=put}
-  if(q.n<=0)mI[k]=null;if(n>0&&!bI.some(z=>!z)&&!(mx>1&&bI.some(z=>z&&z.id===c.id&&z.n<mx)))break}
- const moved=before-n;o.done=1;o.dst=-1;emit(v.x*16,(v.y-.8)*16,'dust',6);SFX.pick();
- o.act=gFull(b,c.id)?'Chest Full. Searching for Another Chest…':'Sorting '+ITEMS[c.id].n+'… ('+moved+' stored)';gStandAt(o,v);o.pth=[];
- gCommit([ai,o.mi,bi]); // golem, Master Chest and box are saved together
- v.goal='master';v.path=null;v.lastBox=null}
+ const bx=gBoxes(mi,o.ow),full=ids.filter(id=>bx.some(i=>world.objs[i].lb===id)),none=ids.filter(id=>!full.includes(id));const done=o.done;o.done=0;
+ gStop(ai,v,(done?'Organizing Complete! ':'')+[none.length?'No Matching Chest Found for: '+none.map(id=>ITEMS[id].n).join(', ')+'.':'',full.length?'Chest Full: no space left for '+full.map(id=>ITEMS[id].n).join(', ')+'.':''].filter(Boolean).join(' '))}
+async function gAtBox(ai,v){let o=world.objs[ai];const c=o&&o.cy;if(!c){v.goal='master';v.path=null;return}
+ const put=await gDeposit(o.mi,c);o=world.objs[ai];if(!o)return;o.cy=null;o.dst=-1;o.done=1;emit(v.x*16,(v.y-.8)*16,'dust',6);SFX.pick();
+ const b=world.objs[c.to];o.act=put<=0?'Chest Full. Searching for Another Chest…':(b&&gFull(b,c.id)?'Chest Full. Searching for Another Chest…':'Sorting '+ITEMS[c.id].n+'… ('+put+' stored)');
+ gStandAt(o,v);o.pth=[];gCommit([ai]);v.goal='master';v.path=null}
 function golemTick(dt){if(!world||mode!=='play')return;
  for(let ai=0;ai<world.objs.length;ai++){const o=world.objs[ai];if(!o||o.t!=='golem')continue;
   let v=GV[ai];if(!v)v=GV[ai]={x:o.gx??(ai%W+.5),y:o.gy??((ai/W|0)+.75),path:null,f:0};
   if(!o.nm)o.nm='Stone Golem';
-  const mine=golemMine(o);
-  if(!mine||!o.run||o.pz){ // remote viewers (and idle golems) walk along the shared path toward the saved spot
-   const tgt=o.pth&&o.pth.length&&!mine?o.pth.map(([x,y])=>[x+.5,y+.75]):[[o.gx??v.x,o.gy??v.y]];
-   if(!v.rp||v.rpSig!==JSON.stringify(tgt)){v.rp=tgt.slice();v.rpSig=JSON.stringify(tgt)}
+  const mine=gMine(o);
+  if(!mine||!o.run||o.pz){ // other players (and idle golems) walk along the shared path toward the saved spot
+   const tgt=o.pth&&o.pth.length&&!mine?o.pth.map(([x,y])=>[x+.5,y+.75]):[[o.gx??v.x,o.gy??v.y]];const sig=JSON.stringify(tgt);
+   if(!v.rp||v.rpSig!==sig){v.rp=(tgt.length===1&&v.rp&&v.rp.length?v.rp.concat(tgt):tgt.slice());v.rpSig=sig}
    if(o.pz&&mine){v.moving=0;continue}
    gStep(v,v.rp,dt);continue}
-  // owner simulation
   if(v.busy)continue;
   if(!v.path){if(v.goal==='box'&&o.cy&&o.dst>=0){gDepart(ai,o,v,o.dst,'box');continue}
-   const m=world.objs[o.mi];if(!m||m.t!=='mchest'){o.run=0;gAct(o,ai,'My Master Storage Chest is gone.');continue}
-   if(o.cy){o.cy=null}gDepart(ai,o,v,o.mi,'master');continue}
+   const m=world.objs[o.mi];if(!m||m.t!=='mchest'){gStop(ai,v,'My Master Storage Chest is gone.');continue}
+   o.cy=null;gDepart(ai,o,v,o.mi,'master');continue}
   if(gStep(v,v.path,dt)){v.path=null;v.busy=1;const goal=v.goal;
-   later(()=>{v.busy=0;const g=world.objs[ai];if(!g||g.t!=='golem'||!g.run||g.pz)return;if(goal==='box')gAtBox(ai,g,v);else gAtMaster(ai,g,v)},.45)}}}
+   later(()=>{const g=world.objs[ai];if(!g||g.t!=='golem'||!g.run||g.pz){v.busy=0;return}
+    (goal==='box'?gAtBox(ai,v):gAtMaster(ai,v)).catch(e=>console.warn('golem',e)).finally(()=>{v.busy=0})},.45)}}}
 function gStep(v,path,dt){if(!path||!path.length){v.moving=0;return true}const [tx,ty]=path[0],dx=tx-v.x,dy=ty-v.y,d=Math.hypot(dx,dy),st=GOLEM_SPD*dt;
  v.moving=1;v.f+=dt;if(Math.abs(dx)>Math.abs(dy))v.dir=dx>0?3:2;else v.dir=dy>0?0:1;
  if(d<=st){v.x=tx;v.y=ty;path.shift();return !path.length}v.x+=dx/d*st;v.y+=dy/d*st;if(Math.random()<dt*2)emit(v.x*16,v.y*16,'dust',1);return false}
@@ -121,31 +156,50 @@ function golemList(list,x0,x1,y0,y1){if(mode!=='play'||!world)return;for(const k
  if(r&&r.kind==='ent')return r;const d=DIRS[p.dir],fx=p.x+d[0]*.6,fy=p.y-.2+d[1]*.6;let best=null,bd=1.15;
  for(const [k,o] of hid){const v=GV[k];const dd=Math.hypot(v.x-fx,v.y-.4-fy);if(dd<bd){bd=dd;best={kind:'obj',x:k%W,y:(k/W)|0,i:k,o}}}
  return best||r}}
+// ---- who may use a chest: its owner, plus players the owner allowed (multiplayer)
+const ACL={key:null,unsub:null,map:{}};
+const aclWk=()=>(!mp.meta||world.id===mp.meta.world)?'home':world.id;
+const aclBase=()=>'rooms/'+mp.rid+'/acl/'+aclWk();
+setInterval(()=>{const k=mp.active&&world&&mp.rid?mp.rid+'/'+aclWk():null;if(k===ACL.key)return;if(ACL.unsub){try{ACL.unsub()}catch(e){}ACL.unsub=null}ACL.map={};ACL.key=k;if(!k)return;
+ try{ACL.unsub=fbD.onValue(RR(aclBase()),sn=>{ACL.map=sn.val()||{};if(!$('panel').hidden&&panelTab==='storage')renderPanel()},e=>console.warn('chest access',e))}catch(e){console.warn(e)}},800);
+function chestUse(o,i){if(!mp.active||!o||!o.ow)return true;const me=acct.user&&acct.user.uid;if(o.ow===me)return true;if(i==null)i=world.objs.indexOf(o);const a=ACL.map[i];return !!(a&&a.ow===o.ow&&a.a&&a.a[me])}
+const isChest=o=>o&&(o.t==='box'||o.t==='mchest');
+function aclAllow(uid,idx){const me=acct.user.uid,up={};for(const i of idx){up[i+'/ow']=me;up[i+'/a/'+uid]=true}
+ return fbD.update(RR(aclBase()),up).then(()=>{toast(vname(uid)+' can now use '+(idx.length>1?idx.length+' of your chests':'this chest')+'.','good');return true}).catch(e=>{console.warn(e);toast('The server refused the change ('+((e&&(e.code||e.message))||'error')+'). If you are the game owner, publish the latest database.rules.json.','bad');return false})}
+function aclRemove(uid,i){return fbD.remove(RR(aclBase()+'/'+i+'/a/'+uid)).then(()=>toast(vname(uid)+' can no longer use this chest.','good')).catch(e=>toast('The server refused the change.','bad'))}
+let chestIdx=-1; // tile of the chest open in the panel (its object is replaced when another player changes it)
+function chestNow(){if(storageObj&&isChest(storageObj)&&chestIdx>=0){const o=world.objs[chestIdx];if(o&&o.t===storageObj.t){storageObj=o;return o}}return storageObj}
 // ---- ownership, placing, picking up
 {const _pb=placeBuild;placeBuild=function(){const b=build,id=b&&b.id,pl=id&&ITEMS[id]&&ITEMS[id].place;const bt=pl?buildTarget():null;const was=bt?world.objs[I(bt.x,bt.y)]:null;_pb();
  if(!['box','mchest','golem'].includes(pl)||!inb(bt.x,bt.y))return;const i=I(bt.x,bt.y);if(!world.objs[i]||world.objs[i]===was||world.objs[i].t!==pl)return;const o=world.objs[i];
-
- if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
+ if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||'';fbD.remove(RR(aclBase()+'/'+i)).catch(()=>{})} // a fresh chest starts private
  if(o.t==='mchest'){o.items=Array(MCH_SLOTS).fill(null);toast('Master Storage Chest placed. Put unsorted items in it, then talk to your Stone Golem.','good')}
  if(o.t==='golem'){o.nm='Stone Golem';o.gx=(i%W)+.5;o.gy=((i/W)|0)+.75;o.mi=-1;o.run=0;o.act='Waiting for orders.';GV[i]={x:o.gx,y:o.gy,f:0};const m=gFindMaster(o,i);if(m>=0)o.mi=m;
   banner('Stone Golem','Ready to organize',m>=0?'Talk to it and choose Start Organizing.':'Place a Master Storage Chest within '+GOLEM_R+' tiles, then talk to it.')}
  if(mp.active)gCommit([i])}}
-// mark existing ones so a placement is recognised as new
 {const _ew=ensureWorld;ensureWorld=function(...a){const r=_ew(...a);for(const k in GV)delete GV[k];return r}}
-{const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&['box','mchest','golem'].includes(t.o.t)){
-  if(!golemMine(t.o)){toast('This belongs to '+(t.o.on||'another player')+'.','bad');return}
-  if(t.o.t==='golem'&&t.o.run&&!t.o.pz){toast('Pause your golem before picking it up.','bad');return}
-  if(t.o.t==='golem'){delete GV[t.i]}}
+{const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&['box','mchest','golem'].includes(t.o.t)){const o=t.o,i=t.i;
+  if(!gMine(o)){toast('This belongs to '+(o.on||'another player')+'.','bad');return}
+  if(o.t==='golem'){if(o.run&&!o.pz){toast('Pause your golem before picking it up.','bad');return}
+   const mi=o.mi;if(mi>=0&&world.objs[mi]&&world.objs[mi].gc){gSettle(mi).then(()=>toast('Your golem put its load back first. Pick it up again.','good'));return}delete GV[i]}
+  if(isChest(o)&&mp.active){ // removing a chest is a transaction too, so items another player just stored are never lost
+   if(chestBusy)return;if((o.items||[]).some(Boolean)||o.gc){toast('Empty it first.','bad');return}
+   objTxn(i,q=>{if((q.items||[]).some(Boolean)||q.gc)return false;return '0'}).then(r=>{if(!r){toast('Someone just put something in it. Empty it first.','bad');return}
+    fbD.remove(RR(aclBase()+'/'+i)).catch(()=>{});invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'. Place it again from your bag.');uiDirty()});return}}
  _pu()}}
 {const _ia=interact;interact=function(t){const o=t&&t.o;
- if(t&&t.kind==='obj'&&o&&(o.t==='box'||o.t==='mchest'||o.t==='golem')&&!golemMine(o)){toast('This '+OBJ[o.t].n+' belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
- if(t&&t.kind==='obj'&&o&&o.t==='mchest'){gItems(o);openStorage(o,'Master Storage Chest');return}
+ if(t&&t.kind==='obj'&&o&&o.t==='golem'&&!gMine(o)){toast('This Stone Golem belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
+ if(t&&t.kind==='obj'&&isChest(o)&&!chestUse(o,t.i)){toast('This '+OBJ[o.t].n+' belongs to '+(o.on||'another player')+'. Ask them to let you use it.','bad');SFX.error();return}
+ if(t&&t.kind==='obj'&&isChest(o))chestIdx=t.i;
+ if(t&&t.kind==='obj'&&o&&o.t==='mchest'){gItems(o);if(o.gc&&gMine(o)){const busy=Object.keys(GV).some(k=>{const g=world.objs[k];return g&&g.t==='golem'&&g.mi===t.i&&g.run})||null;if(!busy)gSettle(t.i)}openStorage(o,'Master Storage Chest');return}
  if(t&&t.kind==='obj'&&o&&o.t==='golem'){golemMenu(t.i);return}
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o){const o=t.o;
- if((o.t==='box'||o.t==='mchest'||o.t==='golem')&&!golemMine(o))return OBJ[o.t].n+' ('+(o.on||'another player')+'\'s)';
+ if(o.t==='golem'&&!gMine(o))return 'Stone Golem ('+(o.on||'another player')+'\'s)';
+ if(isChest(o)&&!chestUse(o,t.i))return OBJ[o.t].n+' ('+(o.on||'another player')+'\'s)';
  if(o.t==='golem')return 'Talk to '+(o.nm||'Stone Golem')+' · '+(o.pz?'Paused':o.run?'Working':'Idle');
- if(o.t==='box'&&o.lb&&ITEMS[o.lb])return 'Open '+ITEMS[o.lb].n+' box ('+gCount(o,o.lb)+')'}
+ if(o.t==='box'&&o.lb&&ITEMS[o.lb])return 'Open '+ITEMS[o.lb].n+' box ('+gCount(o,o.lb)+')'+(gMine(o)?'':' · shared');
+ if(isChest(o)&&!gMine(o))return 'Open '+OBJ[o.t].n+' · shared by '+(o.on||'its owner')}
  return _pf(t)}}
 // ---- golem control menu
 function golemMenu(ai){const o=world.objs[ai];if(!o)return;const m=o.mi>=0?world.objs[o.mi]:null;
@@ -171,24 +225,49 @@ function golemRename(ai){const o=world.objs[ai];if(!o)return;
  dlg({title:'Rename golem',body:'<p>Names can be 1 to 16 letters, numbers or spaces.</p><input id="golemName" class="inp" maxlength="16" value="'+esc(o.nm||'Stone Golem')+'" style="width:100%;font-size:18px;padding:8px">',buttons:[{label:'Cancel',fn:()=>golemMenu(ai)},{label:'Save name',primary:1,fn:()=>{
   const v=(($('golemName')||{}).value||'').trim().replace(/\s+/g,' ');if(!/^[A-Za-z0-9 ]{1,16}$/.test(v)){toast('Use 1 to 16 letters, numbers or spaces.','bad');return}o.nm=v;gCommit([ai]);toast('Your golem is now called '+v+'.','good');golemMenu(ai)}}]});
  setTimeout(()=>{const i=$('golemName');if(i){i.focus();i.select()}},50)}
-// ---- exact item-name labels on Storage Boxes
+// ---- exact item-name labels on Storage Boxes, and the sharing card
 const ITEM_NAME_ID={};for(const id in ITEMS){const k=ITEMS[id].n.toLowerCase();if(!(k in ITEM_NAME_ID))ITEM_NAME_ID[k]=id}
 function labelFromName(v){v=String(v||'').trim().replace(/\s+/g,' ');return ITEM_NAME_ID[v.toLowerCase()]||null}
-{const _rs=renderStorage;renderStorage=function(){const o=storageObj;let h=_rs();if(!o)return h;
- if(o.t==='mchest')return '<p class="stock">Put unsorted items here. Your Stone Golem carries each one to a Storage Box labelled with its exact item name.</p>'+h;
+function accessCard(o){if(!mp.active||!o||!o.ow)return '';const i=gIdx(o),me=acct.user&&acct.user.uid;
+ if(o.ow!==me)return '<div class="card" style="margin-bottom:8px"><p class="stock" style="margin:0">Shared with you by '+esc(o.on||vname(o.ow))+'. You can take and store items.</p></div>';
+ const a=(ACL.map[i]&&ACL.map[i].ow===me&&ACL.map[i].a)||{},who=Object.keys(a);
+ const online=Object.keys(mp.others||{}).filter(u=>u!==me&&!a[u]&&(mp.roster?mp.roster[u]!==undefined||mp.others[u]:1));
+ return '<div class="card" style="margin-bottom:8px"><h3>Who can use this chest</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">'+(who.length?'You, and:':'Only you. Allow players on this server to take and store items here.')+'</p>'+
+  (who.length?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+who.map(u=>'<span class="stock" style="display:inline-flex;gap:6px;align-items:center">'+esc(vname(u))+' <button class="btn sm coral" data-acrm="'+esc(u)+'">Remove</button></span>').join('')+'</div>':'')+
+  (online.length?'<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="acSel" class="inp" style="flex:1;min-width:140px;padding:7px">'+online.map(u=>'<option value="'+esc(u)+'">'+esc(vname(u,(mp.others[u]||{}).n))+'</option>').join('')+'</select><button class="btn sm" data-acadd="1">Allow</button><button class="btn sm alt" data-acall="1">Allow on all my chests here</button></div>':'<p style="color:var(--mute);font-size:13px;margin:0">Players appear here while they are on this server.</p>')+'</div>'}
+{const _rs=renderStorage;renderStorage=function(){const o=chestNow();let h=_rs();if(!o)return h;
+ const acc=accessCard(o);
+ if(o.t==='mchest'){const c=o.gc&&ITEMS[o.gc.id]?'<p class="stock">Your golem is carrying '+o.gc.n+' '+esc(ITEMS[o.gc.id].n)+' from here.</p>':'';
+  return acc+'<p class="stock">Put unsorted items here. The owner\'s Stone Golem carries each one to a Storage Box labelled with its exact item name.</p>'+c+h}
  if(o.t!=='box')return h;
  if(!document.getElementById('itemNames')){const dl=document.createElement('datalist');dl.id='itemNames';dl.innerHTML=Object.values(ITEMS).map(it=>it.n).filter((n,i,a)=>a.indexOf(n)===i).sort().map(n=>'<option value="'+esc(n)+'">').join('');document.body.appendChild(dl)}
  const lb=o.lb&&ITEMS[o.lb]?ITEMS[o.lb].n:'';
- return '<div class="card" style="margin-bottom:8px"><h3>Item label'+(lb?': '+esc(lb):'')+'</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">A labelled box holds one exact item. Your Stone Golem fills it from the Master Storage Chest.</p>'+
+ if(!gMine(o))return acc+(lb?'<p class="stock">Labelled: '+esc(lb)+'</p>':'')+h;
+ return acc+'<div class="card" style="margin-bottom:8px"><h3>Item label'+(lb?': '+esc(lb):'')+'</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">A labelled box takes one exact item. Your Stone Golem fills it from the Master Storage Chest.</p>'+
   '<div style="display:flex;gap:6px;flex-wrap:wrap"><input id="boxLabel" class="inp" list="itemNames" maxlength="40" placeholder="Exact item name, e.g. Wood" value="'+esc(lb)+'" style="flex:1;min-width:150px;padding:7px"><button class="btn sm" data-blabel="1">'+(lb?'Rename label':'Save label')+'</button>'+(lb?'<button class="btn sm coral" data-blabel="0">Remove label</button>':'')+'</div></div>'+h}}
-$('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s||!storageObj||b.dataset.blabel===undefined)return;e.stopImmediatePropagation();const o=storageObj;
- if(!golemMine(o)){toast('This box belongs to '+(o.on||'another player')+'.','bad');return}
- if(b.dataset.blabel==='0'){delete o.lb;toast('Label removed.','good');gCommitNear(o);renderPanel();return}
+function gIdx(o){if(o&&o===chestNow()&&chestIdx>=0)return chestIdx;return world.objs.indexOf(o)}
+$('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s||!storageObj)return;const d=b.dataset,o=chestNow(),i=gIdx(o);
+ if(d.acadd!==undefined||d.acall!==undefined||d.acrm!==undefined){e.stopImmediatePropagation();if(!mp.active||!gMine(o)||i<0)return;
+  if(d.acrm!==undefined){aclRemove(d.acrm,i);return}const u=($('acSel')||{}).value;if(!u)return;
+  const idx=d.acall!==undefined?world.objs.map((q,k)=>isChest(q)&&q.ow===acct.user.uid?k:-1).filter(k=>k>=0):[i];aclAllow(u,idx);return}
+ if(d.blabel===undefined)return;e.stopImmediatePropagation();if(i<0)return;
+ if(!gMine(o)){toast('Only '+(o.on||'the owner')+' can label this box.','bad');return}
+ if(d.blabel==='0'){objTxn(i,q=>{if(mp.active&&q.ow&&q.ow!==acct.user.uid)return false;delete q.lb}).then(r=>{if(r){toast('Label removed.','good');renderPanel()}});return}
  const v=($('boxLabel')||{}).value,id=labelFromName(v);if(!id){toast('No item is called "'+String(v||'').trim()+'". Pick a name from the list.','bad');return}
- if(mp.active&&!o.ow){if(o.items&&o.items.some(Boolean)){toast('This shared box was placed before ownership existed. Empty it first to claim and label it.','bad');return}o.ow=acct.user.uid;o.on=mp.name||''}
- const other=(o.items||[]).filter(q=>q&&q.id!==id).length;o.lb=id;toast('Label set: '+ITEMS[id].n+(other?'. Move the other items out: this box should hold only '+ITEMS[id].n+'.':'.'),other?'bad':'good');gCommitNear(o);renderPanel()},true);
-function gCommitNear(o){const i=world.objs.indexOf(o);if(i>=0)gCommit([i])}
-// never mix item types in a labelled box, and keep others' boxes closed
-$('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s||!storageObj)return;const o=storageObj,d=b.dataset;
- if((d.st!==undefined||d.bs!==undefined)&&!golemMine(o)){e.stopImmediatePropagation();toast('This belongs to '+(o.on||'another player')+'.','bad');return}
- if(d.bs!==undefined&&o.t==='box'&&o.lb){const sl=s.inv[+d.bs];if(sl&&sl.id!==o.lb){e.stopImmediatePropagation();toast('This box is labelled '+ITEMS[o.lb].n+'. Put '+ITEMS[sl.id].n+' in the Master Storage Chest or another box.','bad')}}},true);
+ // labelling works whatever is inside; in multiplayer it also claims a shared box from before ownership existed
+ objTxn(i,q=>{if(mp.active){if(q.ow&&q.ow!==acct.user.uid)return false;if(!q.ow){q.ow=acct.user.uid;q.on=mp.name||''}}q.lb=id}).then(r=>{if(!r)return;
+  const other=(r.items||[]).filter(q=>q&&q.id!==id).length;toast('Label set: '+ITEMS[id].n+'.'+(other?' The other items already inside stay; new items you add must be '+ITEMS[id].n+'.':''),'good');renderPanel()})},true);
+/* ---- moving items in and out. Multiplayer: a server transaction on the chest's latest contents,
+   and your bag changes only after the server accepted it (so nothing is taken or stored twice). */
+function bagRoom(id){const mx=maxStack(id);let f=0;for(const q of s.inv)if(!q)f+=mx;else if(q.id===id&&mx>1)f+=mx-q.n;return f}
+$('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s||!storageObj)return;const o=chestNow(),d=b.dataset;
+ if(d.st===undefined&&d.bs===undefined)return;
+ if(isChest(o)&&!chestUse(o,gIdx(o))){e.stopImmediatePropagation();toast('This belongs to '+(o.on||'another player')+'.','bad');return}
+ if(d.bs!==undefined&&o.t==='box'&&o.lb){const sl=s.inv[+d.bs];if(sl&&sl.id!==o.lb){e.stopImmediatePropagation();toast('This box is labelled '+ITEMS[o.lb].n+'. Put '+ITEMS[sl.id].n+' in the Master Storage Chest or another box.','bad');return}}
+ if(!mp.active||!isChest(o))return; // single player: the normal storage code
+ e.stopImmediatePropagation();if(chestBusy)return;const i=gIdx(o);if(i<0)return;
+ if(d.st!==undefined){const k=+d.st,sl=(o.items||[])[k];if(!sl)return;const id=sl.id,dd=sl.d,room=bagRoom(id);if(room<=0){toast('Your bag is full.','bad');return}let got=0;
+  objTxn(i,q=>{got=0;const z=(q.items||[])[k];if(!z||z.id!==id||(dd!==undefined&&z.d!==dd))return false;got=Math.min(z.n,room);z.n-=got;if(!z.n)q.items[k]=null}).then(r=>{if(r&&got){invAdd(id,got,dd);SFX.click()}else if(!r)toast('Someone else just moved that. Try again.','bad');renderPanel();uiDirty()});return}
+ const k=+d.bs,sl=s.inv[k];if(!sl)return;const id=sl.id,n=sl.n,dd=sl.d;let put=0;
+ objTxn(i,q=>{put=0;if(q.t==='box'&&q.lb&&q.lb!==id)return false;put=gAddItems(gItems(q),id,n,dd);if(!put)return false}).then(r=>{
+  if(r&&put){const z=s.inv[k];if(z&&z.id===id){z.n-=put;if(z.n<=0)s.inv[k]=null}else invRemove(id,put);SFX.click()}else if(!r)toast('Storage is full.','bad');renderPanel();uiDirty()})},true);
