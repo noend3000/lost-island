@@ -266,6 +266,15 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+No maximum level
+Levels have no cap: not in the game, not for `LEVELUP100`, and not in the database rules.
+Rules: the rules still require a whole number of at least 1, but no longer set an upper limit on:
+your level
+your current and maximum health
+the level stored with the Magic Island unlock
+the XP a defeated player drops in PvP
+Large numbers: very large health values are shortened in the top-left panel (for example 25.0B).
+Technical limit: browsers count exactly up to 9,007,199,254,740,991. Past that, numbers start to lose precision, but nothing breaks.
 Stone Golem automatic storage
 Setting up
 Craft a Master Storage Chest (Building, Level 4): 20 Wood, 15 Stone, 4 Iron Ingots and 1 Rare Crystal. It holds 16 stacks. The ordinary Storage Box recipe is unchanged.
@@ -306,14 +315,14 @@ Limitation: item amounts are calculated in the browser, as in the rest of the ga
 Update: Magic Island at high levels (publish the rules)
 This update changes `database.rules.json`. Publish it in Firebase console → Realtime Database → Rules. Otherwise multiplayer stays broken for characters above about Level 190.
 What was wrong: the multiplayer rules only accepted health up to 2,000 and max health up to 5,000. A Level 999 character has about 10,000. The server then refused that player's online data, and the game never recorded the Magic Island unlock. The portal then said "reach Level 100" by mistake.
-Rules: both health limits are now 20,000, which covers Level 999 with any charm. Nothing else in the rules changed.
+Rules: both health limits were raised at the time. Since the no-level-cap update they have no upper limit at all.
 One unlock rule everywhere: the portal, the Worlds panel and travel all check your own signed-in character's level. At Level 100 or higher, travel first records your personal unlock on the server, then lets you through. The server only lets you into Magic Island once that record exists. Another player's level never counts.
 Existing characters: characters already above Level 100 are unlocked automatically when they join. If the server refuses, the game tries again every 20 seconds and shows the server's real reason instead of "reach Level 100".
 No progress changes: no levels or progress are reset.
 Hidden commands (Ctrl + Shift + Q)
 While playing, press Ctrl + Shift + Q to open a small command box. No button or menu leads to it. Type a command and press Enter; press Escape to close the box. Commands are not case-sensitive.
 Command	Effect
-`LEVELUP100`	Adds 100 levels with the normal level-up effects: max health and energy rise, both are refilled, and new recipes unlock. Levels stop at 999, the highest level the multiplayer database rules accept.
+`LEVELUP100`	Adds 100 levels with the normal level-up effects: max health and energy rise, both are refilled, and new recipes unlock. There is no maximum level.
 `GET1000COINS`	Adds 1,000 gold coins. For the Creator King and Queen, coins stay unlimited.
 Where it works: for every player, in single player, private servers and World for Everyone, in all six worlds. No administrator permission is needed.
 What it changes: only your own character. It is saved the normal way: the single-player save and cloud save, or your multiplayer character.
