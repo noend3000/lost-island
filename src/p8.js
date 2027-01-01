@@ -735,7 +735,7 @@ setInterval(()=>{try{mpStorySync()}catch(e){console.warn('story sync',e)}},1000)
 // same world, once per hit, with XP that matches the level the player showed everyone. The killer claims the XP
 // once (xpc/{id}); each item in the bag can be claimed by exactly one player (loot/{id}/c/{slot}).
 const LOOT={bags:{},claimed:{},busy:false,unsub:[]};
-const lifeXP=()=>{let n=Math.floor(s.xp||0);for(let l=1;l<s.lvl;l++)n+=xpNeed(l);return n};
+const lifeXP=()=>{const L=Math.max(1,Math.floor(s.lvl))-1;return Math.floor(s.xp||0)+60*L+20*L*(L+1)}; // total XP for every level reached, without a loop (levels have no cap)
 function lootFromChar(){const out=[];
  for(const sl of s.inv)if(sl&&sl.n>0&&ITEMS[sl.id]){const it={id:sl.id,n:Math.floor(sl.n)};if(typeof sl.d==='number')it.d=Math.max(0,Math.round(sl.d));out.push(it)}
  for(const k of Object.keys(s.eq)){const id=s.eq[k];if(id&&ITEMS[id]){const it={id,n:1};if(ITEMS[id].dur&&typeof s.eqd[k]==='number')it.d=Math.max(0,Math.round(s.eqd[k]));out.push(it)}}

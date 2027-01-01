@@ -12,14 +12,14 @@ async function mpMagicRead(){mp.magicErr=null;if(!acct.user)return false;
  catch(e){console.warn('magic read',e);mp.magicErr='Couldn\'t check your Magic Island unlock ('+((e&&(e.code||e.message))||'error')+'). If you are the game owner, publish the latest database.rules.json.';return false}}
 let magicClaiming=null;
 // the one personal rule, used by the portal, the Worlds panel and travel: your own signed-in character's level
-function magicEligible(){return !!(mp.active&&acct.user&&s&&(s.lvl|0)>=MAGIC_LVL)}
+function magicEligible(){return !!(mp.active&&acct.user&&s&&(Math.floor(s.lvl||0))>=MAGIC_LVL)}
 function magicLockMsg(){if(!magicEligible())return 'Magic Island is locked. Reach Level '+MAGIC_LVL+' yourself to unlock it (you are Level '+(s?s.lvl:1)+').';
  return mp.magicErr||('Your character is Level '+s.lvl+', so Magic Island is yours, but the unlock could not be saved to the server yet. Check your connection and try again.')}
 let magicRetryAt=0;
 function mpMagicClaim(manual){if(magicClaiming)return magicClaiming;if(!mp.active||mp.magicOk||!magicEligible())return Promise.resolve(mp.magicOk);
  if(manual)mp.magicErr=null;
  magicClaiming=(async()=>{const uid=acct.user.uid;
-  try{await withTimeout(fbD.set(RR('magic/'+uid),{lv:Math.min(999,s.lvl|0),t:TSV()}),10000,'recording your Magic Island unlock');mp.magicOk=true;mp.magicErr=null;
+  try{await withTimeout(fbD.set(RR('magic/'+uid),{lv:Math.floor(s.lvl),t:TSV()}),10000,'recording your Magic Island unlock');mp.magicOk=true;mp.magicErr=null;
    banner('Magic Island unlocked','MAGIC ISLAND — UNLOCKED','You reached Level '+MAGIC_LVL+'. This unlock is yours forever, on every server.');SFX.discover();mpSys('✨ You unlocked Magic Island.')}
   catch(e){const ok=await mpMagicRead(); // already recorded earlier (records can't be overwritten)
    if(ok){mp.magicOk=true;mp.magicErr=null}else{magicRetryAt=Date.now()+20000;mp.magicErr='The database refused your Magic Island unlock ('+((e&&(e.code||e.message))||'error')+'). If you are the game owner, publish the latest database.rules.json.'}}
