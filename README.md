@@ -13,6 +13,7 @@ Path	What it is
 `src/p4e.js`	Taming and the Animal Collection: every aggressive creature, companions, levels, rarity.
 `src/p4f.js`	Trees: chopping with hands or an axe, drops (wood, species leaves, saplings), planting and growth.
 `src/p4g.js`	Stone Golem automatic storage: Master Storage Chest, item labels on Storage Boxes, sorting, ownership.
+`src/p4h.js`	Iron Golem Spawner: one guardian golem per spawner, 25-block patrol, defence, respawning.
 `src/p9b.js`	Hidden command box (Ctrl + Shift + Q).
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
@@ -275,6 +276,35 @@ the level stored with the Magic Island unlock
 the XP a defeated player drops in PvP
 Large numbers: very large health values are shortened in the top-left panel (for example 25.0B).
 Technical limit: browsers count exactly up to 9,007,199,254,740,991. Past that, numbers start to lose precision, but nothing breaks.
+Iron Golem Spawner
+Crafting: at a smelter, Level 10, Building tab: 24 Iron Ingots, 40 Stone, 5 Rare Crystals and 3 Rope.
+Placing: a golem is built at once.
+One golem per spawner: each spawner keeps exactly one Iron Golem. A second one is never created while the first is alive.
+Respawning: when the golem falls, the spawner builds a replacement after 30 seconds.
+Saving: the spawner remembers its golem (health, position, alive or rebuilding) across saves, reloads and reconnects.
+Patrol
+Range: the golem stays within 25 blocks of its spawner. The distance is always measured from the spawner.
+How it patrols: it walks short routes and some longer ones across the area, following paths around walls. It stops now and then to look around, and picks a new route if it gets stuck.
+Outside the area: if it ends up outside, for example after being pushed, it walks straight back and does nothing else until it is inside again.
+Never teleports: it always walks. The only jump is when a new golem is built at the spawner.
+Defence
+Creatures: it attacks hostile creatures that are inside its area and within sight. It also goes after creatures that attack you there.
+Chasing: it chases only inside the area. If an enemy leaves, it lets go and goes back to patrolling.
+Taking damage: creatures next to it fight back. It slowly heals when out of combat.
+Players (multiplayer): it attacks a player who attacked you in the last 8 seconds while that player is inside its area. It never attacks you or players who haven't attacked you.
+Server checks on players:
+The existing PvP rules still apply, so its hits on players only land while you are within 2.5 tiles of that player.
+The Creator King and Queen stay protected when their protection is on.
+Creatures are per player: in multiplayer, creatures exist separately in each player's game, as before. The golem fights the creatures in its owner's game.
+When it's active: the golem only moves and fights while its owner is in that world. Other players see it walk from the position the owner's game shares.
+Managing it
+Spawner menu (owner only): talk to the spawner to see the golem's status, the 25-block radius, health, position and respawn status, and to enable or disable the spawner. Disabling powers the golem down; enabling builds a new one.
+Picking up the spawner: this stops respawning and powers the golem down.
+Multiplayer safety
+Ownership: the spawner belongs to whoever placed it. Other players can't manage, pick up or change it, and `database.rules.json` refuses such changes from any other account.
+Transactions: building the golem, its death and its respawn are transactions on the spawner, so two golems can never exist for one spawner. This holds even with two tabs open or slow synchronisation.
+Two devices: if you have the game open in two places, only one of them runs the golem.
+Rules: no database rule changes were needed.
 Stone Golem automatic storage
 Setting up
 Craft a Master Storage Chest (Building, Level 4): 20 Wood, 15 Stone, 4 Iron Ingots and 1 Rare Crystal. It holds 16 stacks. The ordinary Storage Box recipe is unchanged.
