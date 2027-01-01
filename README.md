@@ -279,7 +279,7 @@ Stone Golem automatic storage
 Setting up
 Craft a Master Storage Chest (Building, Level 4): 20 Wood, 15 Stone, 4 Iron Ingots and 1 Rare Crystal. It holds 16 stacks. The ordinary Storage Box recipe is unchanged.
 Craft a Stone Golem (Building, Level 6, at a smelter): 40 Stone, 10 Iron Ingots, 3 Rare Crystals and 2 Rope.
-Place them. Put the Master Storage Chest, your Storage Boxes and the golem close together. The golem uses boxes within 14 tiles of its Master Storage Chest.
+Place them. Put the Master Storage Chest, your Storage Boxes and the golem close together. The golem uses boxes within 20 tiles of its Master Storage Chest.
 Label your boxes. Open a Storage Box and type an exact item name, such as Wood, Coconut or Iron Ore. A list of every item name helps you pick one.
 Misspelt names are refused.
 You can rename or remove a label at any time.
@@ -293,6 +293,27 @@ Items it can't place stay in the Master Storage Chest; they are never deleted. Y
 How items move: each deposit takes the items out of the Master Storage Chest and puts them into the box in one step. In multiplayer that step is one atomic database update, so a disconnect can't duplicate or lose items. The stack the golem is carrying is still counted in the Master Storage Chest until it arrives.
 Pausing and saving: the golem's name, position, its Master Storage Chest, the labels, chest contents and whether it is organizing are saved with the world. After you reload or reconnect, an interrupted run continues by itself.
 When it works: only while its owner is in that world.
+Reliability and the error log
+Matching:
+The golem always matches by internal item id (for example Wolf Fur is `fur`), never by display name.
+Typed label names are checked against the same item list the name picker shows. Capitals, extra spaces and invisible characters don't matter.
+Older labels that were saved as a name are read correctly.
+Before reporting a problem:
+It checks every labelled chest.
+In multiplayer it reads the chests again from the server first.
+It only says "No chest found" when no box has that label at all. When a chest exists but can't be used, it says why: too far away, owned by another player, or full.
+Failures and retries:
+A transfer that fails because of the network is retried up to four times.
+The receipt system means a retry never stores items twice.
+If the server can't be reached, the load stays recorded in the Master Storage Chest and is finished the next time you start the golem.
+One device at a time: if you have the game open on two devices or tabs, only one of them runs your golem.
+Error log: open it with View Error Log in the golem's menu. For every decision it shows:
+the item name and id
+each chest labelled for that item, with its label, label id and free space
+whether a usable chest was found
+the transfer result
+the exact reason for any failure
+The log is kept on this device.
 Multiplayer ownership and sharing
 In multiplayer, a Master Storage Chest, Storage Box or Stone Golem you place is yours. Other players can't open, label, pick up or control it.
 Sharing a chest. Open your chest and use Who can use this chest:
