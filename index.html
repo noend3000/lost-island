@@ -3603,7 +3603,7 @@ function reqHTML(req){return '<div class="req">'+Object.entries(req).map(([id,n]
 const coinHTML=n=>'<span class="price"><img src="'+iconURL('coin')+'" alt="">'+n+'</span>';
 let trackSig='';
 function hud(){
- const mh=maxHp(),me=maxEn();$('fHp').style.width=(p.hp/mh*100)+'%';$('vHp').textContent=Math.ceil(p.hp);$('fHu').style.width=p.hunger+'%';$('vHu').textContent=Math.ceil(p.hunger);$('fEn').style.width=(p.energy/me*100)+'%';$('vEn').textContent=Math.ceil(p.energy);
+ const mh=maxHp(),me=maxEn();$('fHp').style.width=(p.hp/mh*100)+'%';$('vHp').textContent=bigNum(Math.ceil(p.hp));$('fHu').style.width=p.hunger+'%';$('vHu').textContent=Math.ceil(p.hunger);$('fEn').style.width=(p.energy/me*100)+'%';$('vEn').textContent=Math.ceil(p.energy);
  $('vLv').textContent='Lv '+s.lvl;$('fXp').style.width=(s.xp/xpNeed(s.lvl)*100)+'%';$('vCoins').textContent=coinShow();$('vCoins').classList.toggle('inf',royalCoins());
  const cold=!!WD().cold,hot=!!WD().hot&&((s.heat||0)>1||WD().hotR[regionAt(p.x,p.y)]>0);$('tempRow').hidden=!(cold||hot);const ic=cold?'_tp':'_heat';if($('icTp').dataset.k!==ic){$('icTp').dataset.k=ic;$('icTp').src=iconURL(ic)}
  if(cold){$('fTp').style.width=s.temp+'%';$('fTp').style.background=s.temp<25?'#5fa8ff':s.temp<55?'#9fd3ff':'#ffb35a';$('vTp').textContent=Math.ceil(s.temp)+'°'}else if(hot){$('fTp').style.width=s.heat+'%';$('fTp').style.background=s.heat>80?'#ff3a1a':s.heat>50?'#ff8a3a':'#ffcf4a';$('vTp').textContent=Math.ceil(s.heat)+'%'}
@@ -3774,6 +3774,8 @@ $('crGo').onclick=()=>{auInit();const name=($('crName').value.trim()||'Castaway'
 $('crBack').onclick=()=>{$('create').hidden=true;if($('create').dataset.edit)openPanel('char');else $('menu').hidden=false};
 function refreshMenu(){const sv=readSave();{const un={island:1,ice:sv&&sv.q>=7,ember:sv&&sv.q>=7,wilds:sv&&(sv.iq>=6||(sv.wq&&sv.wq.ember>=5)),sky:sv&&sv.wq&&sv.wq.wilds>=QUESTS_W.wilds.length,magic:sv&&((sv.flags&&sv.flags.magic)||sv.lvl>=100)};$('mWorlds').innerHTML=['island','ice','ember','wilds','sky','magic'].map(id=>'<span class="wchip'+(un[id]?'':' lock')+'"><i style="background:'+WORLDS[id].col+'"></i>'+(un[id]?esc(WORLDS[id].n):'Locked world')+'</span>').join('')}$('mContinue').disabled=!sv;$('mMeta').textContent=sv?(sv.name+' · Day '+(Math.floor(sv.time/1440)+1)+' · Level '+sv.lvl+(sv.wid==='ice'?' · Cryolune':'')):'No saved island yet'}
 function showHud(on){$('hud').hidden=!on;$('touch').hidden=!(on&&isTouch());document.body.classList.toggle('mobile',isTouch())}
+// compact numbers so very high levels still fit the HUD (25000001090 -> 25.0B)
+function bigNum(n){if(n<100000)return String(n);const u=[[1e15,'Q'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];for(const [v,k] of u)if(n>=v)return (n/v).toFixed(n/v<100?1:0)+k;return String(n)}
 function beginPlay(){mode='play';ents=[];proj.length=0;parts=[];floats=[];populate(true);scanEnv();reveal();cam.x=p.x*16;cam.y=p.y*16;cam.x=-9999;$('menu').hidden=true;showHud(true);trackSig='';uiDirty();hud()}
 function startNew(name,app){if(!world||world.used||world.id!=='island'){world=gen(Math.floor(Math.random()*1e9));buildGround(world)}world.used=1;wcache={island:world};ensureWorld(world);world.explored=new Uint8Array(W*H);s=freshState(world,name,app);p=s.p;beginPlay();saveGame();
  later(()=>dlg({title:'Washed ashore',body:'<div class="paper"><p>The storm is gone, and so is your ship. Warm sand, a broken hull, and an island that should not exist.\n\nFind something to eat, search the wreck, and make yourself a home before night falls. Strangely, a few traders have set up stalls nearby.</p></div><p style="margin-top:12px;font-size:14px">'+(isTouch()?'Drag on the left side of the screen to move. Tap Act to interact.':'Move with WASD, interact with E or a click. Press J to see your missions.')+'</p>',buttons:[{label:"Let's survive",primary:1}]}),.6)}
@@ -4795,7 +4797,7 @@ setInterval(()=>{try{mpStorySync()}catch(e){console.warn('story sync',e)}},1000)
 // same world, once per hit, with XP that matches the level the player showed everyone. The killer claims the XP
 // once (xpc/{id}); each item in the bag can be claimed by exactly one player (loot/{id}/c/{slot}).
 const LOOT={bags:{},claimed:{},busy:false,unsub:[]};
-const lifeXP=()=>{let n=Math.floor(s.xp||0);for(let l=1;l<s.lvl;l++)n+=xpNeed(l);return n};
+const lifeXP=()=>{const L=Math.max(1,Math.floor(s.lvl))-1;return Math.floor(s.xp||0)+60*L+20*L*(L+1)}; // total XP for every level reached, without a loop (levels have no cap)
 function lootFromChar(){const out=[];
  for(const sl of s.inv)if(sl&&sl.n>0&&ITEMS[sl.id]){const it={id:sl.id,n:Math.floor(sl.n)};if(typeof sl.d==='number')it.d=Math.max(0,Math.round(sl.d));out.push(it)}
  for(const k of Object.keys(s.eq)){const id=s.eq[k];if(id&&ITEMS[id]){const it={id,n:1};if(ITEMS[id].dur&&typeof s.eqd[k]==='number')it.d=Math.max(0,Math.round(s.eqd[k]));out.push(it)}}
@@ -4889,14 +4891,14 @@ async function mpMagicRead(){mp.magicErr=null;if(!acct.user)return false;
  catch(e){console.warn('magic read',e);mp.magicErr='Couldn\'t check your Magic Island unlock ('+((e&&(e.code||e.message))||'error')+'). If you are the game owner, publish the latest database.rules.json.';return false}}
 let magicClaiming=null;
 // the one personal rule, used by the portal, the Worlds panel and travel: your own signed-in character's level
-function magicEligible(){return !!(mp.active&&acct.user&&s&&(s.lvl|0)>=MAGIC_LVL)}
+function magicEligible(){return !!(mp.active&&acct.user&&s&&(Math.floor(s.lvl||0))>=MAGIC_LVL)}
 function magicLockMsg(){if(!magicEligible())return 'Magic Island is locked. Reach Level '+MAGIC_LVL+' yourself to unlock it (you are Level '+(s?s.lvl:1)+').';
  return mp.magicErr||('Your character is Level '+s.lvl+', so Magic Island is yours, but the unlock could not be saved to the server yet. Check your connection and try again.')}
 let magicRetryAt=0;
 function mpMagicClaim(manual){if(magicClaiming)return magicClaiming;if(!mp.active||mp.magicOk||!magicEligible())return Promise.resolve(mp.magicOk);
  if(manual)mp.magicErr=null;
  magicClaiming=(async()=>{const uid=acct.user.uid;
-  try{await withTimeout(fbD.set(RR('magic/'+uid),{lv:Math.min(999,s.lvl|0),t:TSV()}),10000,'recording your Magic Island unlock');mp.magicOk=true;mp.magicErr=null;
+  try{await withTimeout(fbD.set(RR('magic/'+uid),{lv:Math.floor(s.lvl),t:TSV()}),10000,'recording your Magic Island unlock');mp.magicOk=true;mp.magicErr=null;
    banner('Magic Island unlocked','MAGIC ISLAND — UNLOCKED','You reached Level '+MAGIC_LVL+'. This unlock is yours forever, on every server.');SFX.discover();mpSys('✨ You unlocked Magic Island.')}
   catch(e){const ok=await mpMagicRead(); // already recorded earlier (records can't be overwritten)
    if(ok){mp.magicOk=true;mp.magicErr=null}else{magicRetryAt=Date.now()+20000;mp.magicErr='The database refused your Magic Island unlock ('+((e&&(e.code||e.message))||'error')+'). If you are the game owner, publish the latest database.rules.json.'}}
@@ -4953,7 +4955,6 @@ Object.assign(window.__LI,{RECIPES,ITEMS,canPlace:(i,x,y)=>canPlace(i,x,y),start
    Exactly two commands: LEVELUP100 and GET1000COINS. No button or menu opens this box.
    Works in single player, private multiplayer and World for Everyone, in every world:
    it changes only this player's own character, then saves it the normal way. */
-const CHEAT_MAX_LV=999; // the multiplayer database rules accept levels 1-999
 const cheatBox=(()=>{const w=document.createElement('div');w.id='cheatBox';w.hidden=true;
  w.innerHTML='<input id="cheatIn" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Command">';
  const st=document.createElement('style');st.textContent='#cheatBox{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:9000;background:rgba(6,30,36,.94);border:2px solid var(--sand,#e8d49a);border-radius:10px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.45)}#cheatBox[hidden]{display:none}#cheatIn{width:210px;background:#0c2a30;color:#fff;border:0;border-radius:6px;padding:7px 10px;font:700 15px Nunito,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;outline:none}';
@@ -4964,12 +4965,12 @@ function cheatClose(){cheatBox.hidden=true;cheatIn.blur();keys={};actHeld=false}
 function cheatSave(){ // the game's own save paths
  if(mp.active){mpSaveChar(true);mpSendLv();return}
  saveGame();if(acct.user)pushCloud(true)}
-function cheatLevel(){const l0=s.lvl;if(l0>=CHEAT_MAX_LV){toast('You are already at the maximum level ('+CHEAT_MAX_LV+').','bad');return false}
- const l1=Math.min(CHEAT_MAX_LV,l0+100);s.lvl=l1;s.xp=Math.max(0,Math.min(s.xp|0,xpNeed(l1)-1));
+function cheatLevel(){const l0=s.lvl; // levels have no maximum
+ const l1=l0+100;s.lvl=l1;s.xp=Math.max(0,Math.min(Math.floor(s.xp||0),xpNeed(l1)-1));
  p.hp=maxHp();p.energy=maxEn(); // the normal level-up refill; max health and energy follow the level
  const un=RECIPES.filter(r=>r.lvl>l0&&r.lvl<=l1).map(r=>ITEMS[r.id].n);
  banner('Level up','Level '+l0+' → '+l1,(un.length?'New recipes: '+un.join(', ')+'. ':'')+'Max health and energy increased.');SFX.lvl();emit(p.x*16,(p.y-.6)*16,'gold',18);
- uiDirty();cheatSave();toast('+'+(l1-l0)+' levels · now Level '+l1+(l1-l0<100?' (maximum)':''),'good');return true}
+ uiDirty();cheatSave();toast('+100 levels · now Level '+l1.toLocaleString(),'good');return true}
 function cheatCoins(){s.coins=(s.coins|0)+1000;SFX.coin();floatText((p.x-.5+.5)*16,(p.y-1.4+.1)*16,'+1000 gold','#ffd24a');uiDirty();cheatSave();
  toast('+1,000 coins'+(royalCoins()?' (your royal coins stay unlimited)':' · now '+s.coins.toLocaleString()),'good');return true}
 function cheatRun(raw){const c=String(raw||'').trim().toUpperCase();
