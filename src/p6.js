@@ -103,7 +103,7 @@ function openStorage(o,name){storageObj=o;storageName=name;openPanel('storage')}
 function openShop(id){shopId=id;shopMode='buy';openPanel('shop')}
 function renderPanel(){if(!panelTab)return;const b=$('pBody'),st=b.scrollTop;
  for(const t of document.querySelectorAll('#tabs .tab'))t.classList.toggle('on',t.dataset.tab===panelTab);
- const R2={inv:renderInv,armor:renderArmor,craft:renderCraft,quests:renderQuests,map:renderMap,worlds:renderWorlds,zoo:renderZoo,char:renderChar,shop:renderShop,storage:renderStorage};
+ const R2={inv:renderInv,armor:renderArmor,craft:renderCraft,quests:renderQuests,map:renderMap,worlds:renderWorlds,zoo:renderZoo,farm:renderFarm,char:renderChar,shop:renderShop,storage:renderStorage};
  b.innerHTML=(R2[panelTab]||renderInv)();
  b.scrollTop=st;if(panelTab==='map')drawMap();if(panelTab==='char')drawCharPrev();if(panelTab==='armor')drawArmPrev();if(panelTab==='worlds')drawWorldMap()}
 function slotHTML(sl,attr,on){if(!sl)return '<button class="slot" '+attr+' aria-label="Empty slot"></button>';const it=ITEMS[sl.id],rc=it.rare?' rare':it.biome?' bio':'',dur=it.dur&&sl.d!==undefined?sl.d/it.dur:1;return '<button class="slot'+rc+(on?' on':'')+'" '+attr+' aria-label="'+esc(it.n)+'"><img src="'+iconURL(sl.id)+'" alt=""><b>'+(sl.n>1?sl.n:'')+'</b>'+(dur<1?'<span class="sdur"><i style="width:'+Math.round(dur*100)+'%"></i></span>':'')+'</button>'}
@@ -121,7 +121,7 @@ function canCraft(r){return s.lvl>=r.lvl&&stationOK(r.st)&&Object.entries(r.req)
 const STN={pot:'cooking pot',smelter:'Smelter',fire:'campfire'};
 function recipeCard(r){const it=ITEMS[r.id],lock=s.lvl<r.lvl,stn=stationOK(r.st);let stat='';if(it.def)stat+='Defense '+it.def+(it.warm?' · Warmth '+it.warm:'')+(it.dur?' · Durability '+it.dur:'');
  return '<div class="rc'+(lock?' lock':'')+'"><img src="'+iconURL(r.id)+'" alt=""><div><h4>'+esc(r.coins?r.coins+' Gold Coins':it.n)+(r.out>1?' ×'+r.out:'')+'</h4><p>'+esc(r.coins?'Smelt gold ore into coins.':it.d||'')+(stat&&!(it.d||'').includes('Defense')?' '+stat:'')+(it.set?' · '+SETS[it.set].n+' set':'')+'</p>'+reqHTML(r.req)+(lock?'<p>Unlocks at level '+r.lvl+'</p>':!stn?'<p>Stand next to a '+STN[r.st]+'</p>':'')+'<button class="btn sm" data-craft="'+r.id+'"'+(canCraft(r)?'':' disabled')+'>'+(r.cat==='Cooking'?'Cook':r.cat==='Smelting'&&r.id!=='smelter'?'Smelt':'Craft')+'</button></div></div>'}
-function renderCraft(){const cats=['All','Tools','Gear','Armor','Survival','Smelting','Building','Furniture','Cooking'];
+function renderCraft(){const cats=['All','Tools','Gear','Armor','Survival','Smelting','Building','Furniture','Cooking','Farming'];
  const list=RECIPES.filter(r=>craftCat==='All'||r.cat===craftCat).sort((a,b)=>(canCraft(b)-canCraft(a))||(a.lvl-b.lvl));
  return '<div class="chips">'+cats.map(c2=>'<button class="chip'+(c2===craftCat?' on':'')+'" data-cat="'+c2+'">'+c2+'</button>').join('')+'</div><div class="rgrid">'+list.map(recipeCard).join('')+'</div>'}
 function craft(id){const r=RECIPES.find(q=>q.id===id);if(!r||!canCraft(r))return;const n=r.out||1;
