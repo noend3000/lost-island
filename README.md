@@ -14,6 +14,8 @@ Path	What it is
 `src/p4f.js`	Trees: chopping with hands or an axe, drops (wood, species leaves, saplings), planting and growth.
 `src/p4g.js`	Stone Golem automatic storage: Master Storage Chest, item labels on Storage Boxes, sorting, ownership.
 `src/p4h.js`	Iron Golem Spawner: one guardian golem per spawner, 25-block patrol, defence, respawning.
+`src/p4i.js`	Farming: farmland, 35 crops, watering, rain, harvesting, tools, farm recipes, Farm tab.
+`src/p4j.js`	Farm animals: cows, pigs, chickens, pens, breeding, eggs and milk.
 `src/p9b.js`	Hidden command box (Ctrl + Shift + Q).
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
@@ -276,6 +278,77 @@ the level stored with the Magic Island unlock
 the XP a defeated player drops in PvP
 Large numbers: very large health values are shortened in the top-left panel (for example 25.0B).
 Technical limit: browsers count exactly up to 9,007,199,254,740,991. Past that, numbers start to lose precision, but nothing breaks.
+Farming and farm animals
+Fields and crops
+Tilling: craft a Hoe (Farming tab: 4 Wood, 2 Stone), face open ground and press action to make farmland. You can do this while standing on other farmland, so fields of any size are easy.
+Soil: jungle soil grows fastest and sand slowest.
+Tending a plot: press action on farmland.
+Empty plot: plants your selected seeds. Choose them on the Farm tab or in the picker that opens.
+Dry plot: waters it, if you have a Watering Can.
+Growing plot: shows its status.
+Ripe plot: harvests it.
+Growth stages: seed planted → small sprout → young plant → growing plant → ready (sparkles).
+Growth time: crops grow in real time, also while you are away. Times run from 4 minutes (Lettuce) to 16 minutes (Pineapple); the Farm tab lists every crop.
+Watering:
+Watering Can: waters 3×3 plots for 20 minutes. The Iron Watering Can waters 5×5 for 30 minutes.
+Rain: rain (or snow in Cryolune) waters your farms near you.
+Dry soil: grows at half speed and shows a blue drop. Crops never die.
+Harvesting:
+Where items go: produce goes into your bag. If the bag is full it drops on the ground, where you pick it up with action.
+Seeds: crops that must be replanted usually give seeds back.
+Regrowing crops: tomatoes, berries, grapes, sugar cane, cotton, coffee, cocoa, bananas and several world crops regrow.
+Sickle: harvests 3×3 at once, sometimes with a bonus.
+Crops:
+Group	Crops
+Basic	Wheat, Corn, Carrot, Potato, Tomato, Onion, Cabbage, Lettuce
+Fruit	Watermelon, Pumpkin, Strawberry, Blueberry, Grapes, Pineapple (Verdara)
+Special	Sugar Cane (Verdara), Cotton, Coffee, Cocoa, Magical Herb
+Verdara	Banana, Pineapple, Sugar Cane
+Cryolune	Snow Berries, Frost Herb, Frost Turnip
+Ignivar	Fire Pepper, Ash Root
+Faevelia	Fairy Berries, Magic Flower, Enchanted Herb
+Aetherion	Sky Grapes, Cloud Berries, Sky Lily
+Magic Island	Moonlight Herb, Magical Mushroom, Arcane Fruit, Enchanted Wheat
+Where crops grow: world crops grow only in their own world. Basic crops grow everywhere but more slowly in harsh climates (Ignivar 70%, Cryolune 60%).
+Getting seeds:
+General stores sell basic seeds, and some others on rotation.
+Wild plants sometimes drop seeds of their world.
+Harvests give seeds back.
+Sweet potato: the old Seeds can also be planted on farmland for sweet potatoes.
+Coconuts: coconut palms are already planted from palm saplings.
+Cooking and crafting with farm produce:
+Basics: Flour, Sugar, Cloth, and Rope from cotton.
+Meals: Farm Bread, Baked Potato, Roasted Corn, Vegetable Soup, Garden Salad, Pumpkin Pie, Fruit Salad, Berry Jam, Chocolate, Cup of Coffee, Herbal Tonic, Frost Herb Tea, Fire Pepper Stew, Fairy Tart and Moonlight Bread.
+With eggs and milk: Omelette, Cheese, Pancakes and Cake.
+Food value: produce and meals restore hunger, health and energy like other food.
+Animals
+Buying: general stores sell Chicks, Piglets and Calves. Place one to bring it home.
+Growing up: babies become adults after about 10 minutes.
+Home area: animals wander near where they live. Fences and Fence Gates keep them in a pen, and they never disappear.
+Pen buildings:
+Feeding Trough: fill it with food; hungry animals nearby eat from it.
+Water Trough: animals nearby stay healthy and make eggs and milk 30% faster.
+Chicken Nest: eggs are laid into it; without a nest, eggs land on the ground.
+Animal Shelter: animals nearby sleep there at night.
+Checking an animal: press action on it to see its name, species, age, growth, breeding cooldown, health and hunger. You can feed, rename or butcher it there.
+Breeding:
+How: feed two adults of the same kind. Cows eat Wheat, pigs eat Carrots or Potatoes, and chickens eat any seeds.
+The baby: they walk together and a baby is born.
+Cooldown: both parents then rest for 5 minutes, and babies can't breed.
+Products:
+Eggs: chickens lay eggs about every 6 minutes while fed, sometimes with a Chicken Feather.
+Milk: milk adult cows with a Bucket, every 5 minutes.
+Butchering: gives Raw Meat; cows also give Boar Hide, and chickens give feathers.
+Storage
+All farm products are normal items. The Stone Golem sorts them by their exact names, for example Wheat, Carrot, Egg, Milk or Wheat Seeds.
+Multiplayer
+Ownership: farmland, animals, fences, gates, troughs, nests and shelters belong to whoever made or placed them. `database.rules.json` refuses changes from other accounts.
+Sharing: the owner can share a farm with Share this farm… in a plot's status window. This covers all connected plots and uses the same access list as chest sharing.
+Transactions:
+Crops: planting, watering and harvesting are transactions on the plot's latest copy. Two players can never harvest the same crop, and harvested items are given only after the server accepts the harvest.
+Animals: breeding, feeding, milking and egg-laying are also transactions.
+Who moves the animals: the owner's game, as with the golems. Other players see them walk.
+Rules: no database rule changes were needed.
 Iron Golem Spawner
 Crafting: at a smelter, Level 10, Building tab: 24 Iron Ingots, 40 Stone, 5 Rare Crystals and 3 Rope.
 Placing: a golem is built at once.
