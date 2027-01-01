@@ -209,7 +209,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
             },
             "h": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20000"
+              ".validate": "newData.isNumber() && newData.val() >= 0"
             },
             "t": {
               ".validate": "newData.val() == now"
@@ -224,13 +224,13 @@
               ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/) && ((newData.val() == 'magic' && root.child('magic').child(auth.uid).exists()) || (newData.val() != 'magic' && (newData.val() == 'island' || newData.val() == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))"
             },
             "mh": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20000"
+              ".validate": "newData.isNumber() && newData.val() >= 1"
             },
             "sp": {
               ".validate": "newData.isNumber() && newData.val() <= now"
             },
             "lv": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999 && newData.val() % 1 == 0"
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 == 0"
             },
             "c": {
               ".validate": "newData.isString() && newData.val().length <= 24 && newData.val().matches(/^(island|ice|ember|wilds|sky|magic):[0-9]{1,2}:[0-9]{1,2}$/) && newData.val().beginsWith(newData.parent().child('w').val() + ':')"
@@ -456,7 +456,7 @@
               ".validate": "newData.isString() && newData.val().matches(/^(island|ice|ember|wilds|sky|magic)$/)"
             },
             "xp": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && newData.val() % 1 == 0"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0"
             },
             "n": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 48 && newData.val() % 1 == 0"
@@ -615,7 +615,7 @@
         ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
         ".validate": "newData.hasChildren(['lv','t'])",
         "lv": {
-          ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 100 && newData.val() <= 999"
+          ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 100"
         },
         "t": {
           ".validate": "newData.isNumber() && newData.val() == now"
