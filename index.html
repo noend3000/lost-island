@@ -734,7 +734,7 @@ select.inp{appearance:auto}
 {
 'use strict';
 /* ================= CORE ================= */
-const W=140,H=100;
+let W=443,H=316;const LW=140,LH=100; // worlds are 443x316 tiles (10x the original 140x100, which stays in the top-left corner)
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -1380,11 +1380,10 @@ function pattern0(g,v){return spr('g'+g+'_'+v,16,16,c=>{const C=GCOL[g];R(c,0,0,
   if(g===3||g===4)R(c,x,y,1,2,col);else if(g===0||g===1||g===11||g===20){if(k<6)R(c,x,y,3,1,C[2])}else R(c,x,y,1,1,col)}
  if(g===13){R(c,2+v*3,3,1,6,'#e8faff');R(c,3+v*3,8,4,1,'#e8faff')}if(g===19&&v<2)R(c,1,4+v*6,14,1,'#e8faff');if(g===3&&v===3){R(c,4,5,1,1,'#fff6a0');R(c,11,11,1,1,'#ffb0d0')}})}
 const WPAL={14:['#dfe9f3','#9fb3c8','#8197ad','#ffffff'],16:['#2a3550','#46567a','#36445f','#3e4c6a'],18:['#bcd6ea','#8fb2cf','#6f93b2','#e8f4ff'],6:['#8b7d6b','#6b5f52','#574c41','#a3957f'],8:['#2b2430','#463a4e','#352b3c','#3e3546'],10:['#a89b74','#8a7e5c','#6f6448','#c2b68e']};
-function buildGround(w){
- const gc=mk(W*16,H*16),c=gc.getContext('2d'),g=w.g;
+function paintGround(w,c,x0,y0,x1,y1){
+ const g=w.g;
  const gt=(x,y)=>inb(x,y)?g[I(x,y)]:0;
- w.shore=new Uint8Array(W*H);
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=g[I(x,y)],X=x*16,Y=y*16,v=Math.floor(hash(x,y,w.seed+3)*4);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=g[I(x,y)],X=x*16,Y=y*16,v=Math.floor(hash(x,y,w.seed+3)*4);
   if(WALLG[t]){const P=WPAL[t];const below=!WALLG[gt(x,y+1)];
    if(below){R(c,X,Y,16,6,P[0]);R(c,X,Y,16,1,P[3]);R(c,X,Y+6,16,10,P[1]);const o=Math.floor(hash(x,y,9)*4);for(let xx=1+o;xx<16;xx+=5)R(c,X+xx,Y+7,1,9,P[2]);if(t===10){R(c,X,Y+10,16,1,P[2])}R(c,X,Y+15,16,1,P[2])}
    else{R(c,X,Y,16,16,P[0]);for(let k=0;k<8;k++)R(c,X+Math.floor(hash(x+k,y,4)*15),Y+Math.floor(hash(x,y+k,5)*15),2,1,k%2?P[3]:P[2])}
@@ -1400,8 +1399,22 @@ function buildGround(w){
    if(m){const lc=t===0?'#3fb6d4':t===20?'#8fc8e6':t===25?'#5a7a4a':'#7fe6ee';if(m&1)R(c,X,Y+13,16,3,lc);if(m&8)R(c,X,Y,16,3,lc);if(m&2)R(c,X,Y,3,16,lc);if(m&4)R(c,X+13,Y,3,16,lc)}}
   if(WALLG[gt(x,y-1)])R(c,X,Y,16,4,'rgba(0,0,0,.28)');
  }
- w.gc=gc;
 }
+// The ground is painted in 32x32-tile chunks only around the camera (a whole 443x316 world would be a
+// 7088x5056 picture, too big for iPads and phones). Far chunks are dropped and repainted when needed.
+const GCH=32;
+function buildGround(w){w.shore=new Uint8Array(W*H);const g=w.g;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=I(x,y),t=g[i];if(!WATERG[t]||WALLG[t])continue;let m=0;for(let d=0;d<4;d++){const [ax,ay]=DIRS[d],nx=x+ax,ny=y+ay;if(!WATERG[inb(nx,ny)?g[I(nx,ny)]:0])m|=1<<d}w.shore[i]=m}
+ w.gc={chunks:new Map(),tick:0}}
+function groundChunk(w,cx,cy){const C=w.gc,key=cx+','+cy;let e=C.chunks.get(key);if(e){e.t=++C.tick;return e.cv}C.painted=1;
+ const cv=mk(GCH*16+16,GCH*16+16),c=cv.getContext('2d');c.translate(-cx*GCH*16,-cy*GCH*16); // one extra tile of overlap hides seams at odd zoom levels
+ paintGround(w,c,cx*GCH,cy*GCH,Math.min(W-1,cx*GCH+GCH),Math.min(H-1,cy*GCH+GCH));
+ C.chunks.set(key,{cv,t:++C.tick});if(C.chunks.size>28){let old=null,ot=1e18;for(const [k2,v] of C.chunks)if(v.t<ot){ot=v.t;old=k2}C.chunks.delete(old)}return cv}
+function drawGround(c,w,sx,sy,sw,sh){const cs=GCH*16,cx0=Math.floor(sx/cs),cy0=Math.floor(sy/cs),cx1=Math.floor((sx+sw-1)/cs),cy1=Math.floor((sy+sh-1)/cs);w.gc.painted=0;
+ for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++)c.drawImage(groundChunk(w,cx,cy),cx*cs,cy*cs);
+ // on a frame with no new chunk, paint one chunk just outside the view so walking on stays smooth
+ if(!w.gc.painted){const mx=Math.ceil(W/GCH)-1,my=Math.ceil(H/GCH)-1;for(let cy=Math.max(0,cy0-1);cy<=Math.min(my,cy1+1);cy++)for(let cx=Math.max(0,cx0-1);cx<=Math.min(mx,cx1+1);cx++){if(!w.gc.chunks.has(cx+','+cy)){groundChunk(w,cx,cy);return}}}}
+function groundDirty(w,x,y){if(!w||!w.gc||!w.gc.chunks)return;const cx=Math.floor(x/GCH),cy=Math.floor(y/GCH);for(const [a2,b2] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){w.gc.chunks.delete((cx+a2)+','+(cy+b2))}}
 
 /* ===== character sprite ===== */
 function charSprite(a,dir,f,arm){arm=arm||{};const key='ch'+a.skin+a.hair+a.style+a.shirt+a.pants+'_'+dir+f+'_'+(arm.head||'')+(arm.chest||'')+(arm.legs||'')+(arm.feet||'');
@@ -1435,6 +1448,11 @@ function charSprite(a,dir,f,arm){arm=arm||{};const key='ch'+a.skin+a.hair+a.styl
   if(q=P('chest')){if(dir===1||dir===2){R(c,6,9,5,4,q[0]);R(c,6,9,5,1,q[1]);R(c,8+w,9,2,2,q[2])}else{R(c,5,9,6,4,q[0]);R(c,5,9,6,1,q[1]);R(c,3,9,2,2,q[2]);R(c,11,9,2,2,q[2]);if(dir===0)R(c,7,10,2,3,q[2])}}
   if(q=P('head')){if(dir===1||dir===2){R(c,4,0,8,3,q[0]);R(c,4,0,8,1,q[1]);R(c,4,3,3,4,q[2])}else if(dir===0){R(c,4,0,8,3,q[0]);R(c,4,0,8,1,q[1]);R(c,3,2,1,5,q[2]);R(c,12,2,1,5,q[2])}else{R(c,4,0,8,7,q[0]);R(c,4,0,8,1,q[1])}if(AMAT[arm.head]==='crystal')R(c,7,0,2,1,'#ffffff')}
  })}
+
+// where the special objects are: one scan of the world a second instead of one per system per frame
+const OIDX={w:null,at:0,m:{}},OIDX_T=new Set(['golem','igspawn','fanimal','sapling','box','mchest']);
+function objsOf(t){const now=performance.now();if(OIDX.w!==world||now-OIDX.at>1000){OIDX.w=world;OIDX.at=now;const m={};const A=world?world.objs:[];for(let i=0;i<A.length;i++){const o=A[i];if(o&&OIDX_T.has(o.t))(m[o.t]=m[o.t]||[]).push(i)}OIDX.m=m}return OIDX.m[t]||[]}
+function objsDirty(){OIDX.at=Math.min(OIDX.at,performance.now()-800)}
 
 /* ================= BIOME EXPANSION DATA ================= */
 Object.assign(G,{BAMBOO:23,MUD:24,SWAMPW:25,ASH:26,LAVA:27,OBSW:28,MAGMA:29,BASALT:30,ENCH:31,MOSS:32,FLOWERG:33,SHADOW:34,CRYF:35,CRYW:36,RUINF:37,RUINW:38,VOID:39,CLOUD:40,SKYG:41,CASTLEW:42,TUNDRA:43,FALLS:44});
@@ -2266,7 +2284,11 @@ function activeSides(w){return SIDES.filter(sq=>!s.side[sq.id]&&sideAvail(sq)&&(
 function rle(a){const o=[];let v=0,n=0;for(let i=0;i<a.length;i++){if(a[i]===v)n++;else{o.push(n);v=a[i];n=1}}o.push(n);return o.join(',')}
 function unrle(str,len){const a=new Uint8Array(len);let i=0,v=0;for(const n of str.split(',').map(Number)){if(v)a.fill(1,i,i+n);i+=n;v=v?0:1}return a}
 let wcache={};
-function packWorld(w){const o=[];for(let i=0;i<W*H;i++){const b=w.objs[i];if(b){const c=Object.assign({},b);delete c.sh;o.push([i,c])}}const f=[];w.floors.forEach((v,i)=>v&&f.push(i));return {objs:o,floors:f,exp:rle(w.explored)}}
+// Saves keep only what differs from the freshly generated world (mv:2), so a 10x world still fits in browser storage.
+const objStrS=o=>JSON.stringify(o,(k,v)=>k==='sh'?undefined:v);
+function setBase(w){const N=W*H,B=new Array(N);for(let i=0;i<N;i++){const b=w.objs[i];B[i]=b?objStrS(b):''}w.base=B}
+function packWorld(w){const d=[],N=W*H,B=w.base;for(let i=0;i<N;i++){const b=w.objs[i];if(!b&&(!B||!B[i]))continue;const s2=b?objStrS(b):'';if(B&&s2===B[i])continue;d.push([i,b?JSON.parse(s2):0])}
+ const f=[];w.floors.forEach((v,i)=>v&&f.push(i));return {mv:2,d,floors:f,exp:rle(w.explored)}}
 function serialize(){s.pos[world.id]={x:p.x,y:p.y};s.wid=world.id;for(const id in wcache)s.worlds[id]=packWorld(wcache[id]);return Object.assign({},s)}
 function saveGame(){if(!s||!world||mode!=='play')return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(serialize()))}catch(e){}tm.save=0}
 function readSave(){try{const t=localStorage.getItem(SAVE_KEY);return t?JSON.parse(t):null}catch(e){return null}}
@@ -2277,7 +2299,12 @@ function migrate(sv){if(!sv.worlds)sv.worlds={island:{objs:sv.objs||[],floors:sv
  sv.inv=(sv.inv||[]).map(sl=>sl&&ITEMS[sl.id]?sl:null);while(sv.inv.length<24)sv.inv.push(null);
  sv.v=2;return sv}
 function getWorld(id){if(wcache[id])return wcache[id];const w=id==='ice'?genIce(s.seed+7919):id==='island'?gen(s.seed):WORLDS[id].gen(s.seed+(id==='ember'?3331:id==='sky'?7717:id==='magic'?9173:5557));const d=s.worlds[id];
- if(d){w.objs.fill(null);for(const [i,b] of d.objs)w.objs[i]=b;w.floors.fill(null);for(const i of d.floors)w.floors[i]='floor';if(d.exp)w.explored=unrle(d.exp,W*H)}
+ setBase(w);
+ if(d&&d.mv===2){for(const [i,b] of d.d)if(i>=0&&i<W*H)w.objs[i]=b||null;w.floors.fill(null);for(const i of d.floors||[])w.floors[i]='floor';if(d.exp)w.explored=unrle(d.exp,W*H)}
+ else if(d){// an older save of the original 140x100 world: it holds every object of that area, at the same coordinates
+  for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){w.objs[y*W+x]=null;w.floors[y*W+x]=null}
+  for(const [i,b] of d.objs||[])if(i>=0&&i<LEG_N)w.objs[legIdx(i)]=objDec(b);for(const i of d.floors||[])if(i>=0&&i<LEG_N)w.floors[legIdx(i)]='floor';
+  if(d.exp){const e=unrle(d.exp,LEG_N);for(let k=0;k<LEG_N;k++)if(e[k])w.explored[legIdx(k)]=1}}
  ensureWorld(w);for(const r in w.poi.ways||{}){const o=w.objs[w.poi.ways[r]];if(o)o.on=regListW(id)&&waysOf(id).includes(+r)?1:0}buildGround(w);wcache[id]=w;return w}
 function loadFrom(sv){sv=migrate(sv);wcache={};s=sv;
  const base=freshState({seed:s.seed,spawn:{x:0,y:0}},'',{});for(const k in base)if(s[k]===undefined)s[k]=base[k];for(const k in base.stats)if(s.stats[k]===undefined)s.stats[k]=base.stats[k];
@@ -2503,8 +2530,8 @@ WPAL[47]=['#4a3a7a','#2e2454','#221a40','#9a80e0'];
  for(let k=0;k<20;k++){const x=H2(k,1),y=H2(k,2);R(c,x,y,1,2,k%3?C[1]:'#3f8a8a')}
  if(v<3){R(c,H2(5,3),H2(5,4),1,1,C[2]);R(c,H2(6,3),H2(6,4),1,1,v===1?'#ffb0f0':'#c8a0ff')}})}}
 // underside of floating land over the starry sky, glowing crystals in the rock
-{const _bg=buildGround;buildGround=function(w){_bg(w);if(w.id!=='magic')return;const c=w.gc.getContext('2d'),g=w.g,gt=(x,y)=>inb(x,y)?g[I(x,y)]:46;
- for(let y=1;y<H;y++)for(let x=0;x<W;x++){if(g[I(x,y)]!==46)continue;const up=gt(x,y-1);if(up===46||WATERG[up]||up===49)continue;const X=x*16,Y=y*16;
+{const _pg=paintGround;paintGround=function(w,c,x0,y0,x1,y1){_pg(w,c,x0,y0,x1,y1);if(w.id!=='magic')return;const g=w.g,gt=(x,y)=>inb(x,y)?g[I(x,y)]:46;
+ for(let y=Math.max(1,y0);y<=y1;y++)for(let x=x0;x<=x1;x++){if(g[I(x,y)]!==46)continue;const up=gt(x,y-1);if(up===46||WATERG[up]||up===49)continue;const X=x*16,Y=y*16;
   for(let k=0;k<16;k++){const dep=5+Math.floor(hash(x*16+k,y,13)*7);R(c,X+k,Y,1,dep,k%4?'#3a2a5a':'#2a1e44')}
   if(hash(x,y,21)<.35){R(c,X+4+((hash(x,y,22)*6)|0),Y+4,2,3,'#c890ff');R(c,X+4+((hash(x,y,22)*6)|0),Y+4,1,1,'#ffffff')}if(hash(x,y,23)<.2)R(c,X+10,Y+6,1,5,'#5fe0c8')}}}
 const MREGN=['Starry Sky','Glowing Forest','Giant Mushroom Grove','Fairy Gardens','Enchanted Lake','Crystal Caves','Wizard Towers','Hidden Ruins','Floating Isles'];
@@ -2766,6 +2793,195 @@ function magicPortalUse(){if(world.id==='magic'){openPanel('worlds');return}
 // level 100 reached: tell the player (multiplayer records it in the database, see p9.js)
 let magicToldLvl=false;
 setInterval(()=>{if(!s||mode!=='play')return;if(s.lvl>=MAGIC_LVL&&!magicToldLvl){magicToldLvl=true;if(!mp.active&&!s.flags.magicTold){s.flags.magicTold=1;s.flags.magic=1;banner('Magic Island unlocked','MAGIC ISLAND — UNLOCKED','You reached Level '+MAGIC_LVL+'. The Magic Portal beside the Ancient Portal is open to you.');SFX.discover();saveGame()}}if(s.lvl<MAGIC_LVL)magicToldLvl=false},1000);
+/* ===== World expansion: every world is 10x its original area =====
+   Each world's original 140x100 map is generated exactly as before and kept, tile for tile, in the
+   top-left corner of a 443x316 map. So every old coordinate still points at the same place, and saved
+   bases, chests, animals, pets, quests and discoveries stay where they were.
+   The new land around it is generated from the world's own biomes: each biome (region) gets about 9x
+   its original area again, so its total area becomes about 10x. The new land gets the same ground,
+   the same kinds of trees, plants, resources and ores (measured from the original world), plus caves,
+   ruins, lakes, rivers, treasure chests and waystones. It is joined to the original lands by land
+   bridges, so everything can be reached on foot. Chopped trees still never regrow on their own. */
+const LEG_N=LW*LH;
+const WEXP={
+ island:{bg:G.DEEP,coast:G.WATER,bridge:G.SAND,river:G.WATER,lake:G.WATER,rf:G.TFLOOR,rw:G.TWALL,decor:'pillar',scale:.022},
+ ice:{bg:G.IWATER,coast:0,bridge:G.FROZEN,river:G.IWATER,lake:G.IWATER,rf:G.ITFLOOR,rw:G.ITWALL,decor:'icrys',scale:.016},
+ ember:{bg:G.DEEP,coast:0,bridge:G.SAND,river:G.WATER,lake:G.WATER,rf:G.VFLOOR,rw:G.OBSW,decor:'charred',scale:.022},
+ wilds:{bg:G.VOID,coast:0,bridge:G.CLOUD,river:0,lake:0,rf:G.RUINF,rw:G.RUINW,decor:'pebble',scale:.03},
+ sky:{bg:G.VOID,coast:0,bridge:G.CLOUD,river:0,lake:0,rf:G.CLOUD,rw:G.CASTLEW,decor:'pebble',scale:.034},
+ magic:{bg:G.STARV,coast:0,bridge:G.MBRIDGE,river:G.MLAKE,lake:G.MLAKE,rf:G.RUINF,rw:G.ARCW,decor:'glowplant',scale:.03}};
+// object kinds that belong to one story place and are never copied into the new land
+const EXP_NOCOPY=new Set(['waystone','portal','mportal','note','merchant','npc','relic','lever','crack','boulder','tdoor','gate','igate','mgate','vault','rvault','altar','mural','imural','iseal','starseal','pedestal','glyph','statue','vfire','snowman','wtower','cfountain','cbanner','xmark','wreck','ruin','fairyring','chest','cchest','gchest','ichest','bchest','buried','runeslab','rpillar','runenode','mbrazier','brazier','ibrazier','alamp','fossil','clam','shelter','campfire','smelter']);
+const POI_IDX=['levers','cchest','vault','glyphs','seal','peds','runes','braz'];
+// tile index <-> storage key. Keys 0-13999 are the original 140x100 tiles (so old saves and old servers
+// stay valid forever); every new tile uses 14000 + its index.
+function idxToKey(i){const x=i%W,y=(i/W)|0;return x<LW&&y<LH?y*LW+x:LEG_N+i}
+function keyToIdx(k){k=+k;if(!(k>=0))return -1;if(k<LEG_N)return ((k/LW)|0)*W+k%LW;const i=k-LEG_N;return i<W*H?i:-1}
+const legIdx=i=>((i/LW)|0)*W+i%LW;
+// object fields that hold tile indices (Stone Golem jobs); stored as keys
+function objDec(o){if(!o||typeof o!=='object')return o;if(typeof o.mi==='number'&&o.mi>=0)o.mi=keyToIdx(o.mi);if(typeof o.dst==='number'&&o.dst>=0)o.dst=keyToIdx(o.dst);if(o.gc&&typeof o.gc.to==='number'&&o.gc.to>=0)o.gc.to=keyToIdx(o.gc.to);return o}
+function objEnc(o){if(!o||typeof o!=='object')return o;if(!((typeof o.mi==='number'&&o.mi>=0)||(typeof o.dst==='number'&&o.dst>=0)||(o.gc&&o.gc.to>=0)))return o;const c=Object.assign({},o);
+ if(c.mi>=0)c.mi=idxToKey(c.mi);if(c.dst>=0)c.dst=idxToKey(c.dst);if(c.gc&&c.gc.to>=0)c.gc=Object.assign({},c.gc,{to:idxToKey(c.gc.to)});return c}
+function xrng(seed){let a=seed>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}}
+// a small binary heap for the region growth
+function xheap(){const a=[];return {push(c,v){a.push([c,v]);let i=a.length-1;while(i){const p2=(i-1)>>1;if(a[p2][0]<=a[i][0])break;[a[p2],a[i]]=[a[i],a[p2]];i=p2}},
+ pop(){const top=a[0],l=a.pop();if(a.length){a[0]=l;let i=0;for(;;){const L2=2*i+1,R2=L2+1;let m=i;if(L2<a.length&&a[L2][0]<a[m][0])m=L2;if(R2<a.length&&a[R2][0]<a[m][0])m=R2;if(m===i)break;[a[m],a[i]]=[a[i],a[m]];i=m}}return top},get size(){return a.length}}}
+
+function expandWorld(w0,id){
+ const P=WEXP[id]||WEXP.island,N=W*H,seed=(w0.seed|0)^0x5bd1e995,rnd=xrng(seed),bg=P.bg;
+ const g=new Uint8Array(N).fill(bg),reg=new Uint8Array(N),objs=new Array(N).fill(null),floors=new Array(N).fill(null),prot=new Uint8Array(N);
+ // 1. the original map, unchanged, in the top-left corner
+ for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){const a=y*LW+x,b=y*W+x;g[b]=w0.g[a];reg[b]=w0.reg[a];objs[b]=w0.objs[a];floors[b]=w0.floors?w0.floors[a]:null;prot[b]=1}
+ const poi=w0.poi;for(const k of POI_IDX){const v=poi[k];if(typeof v==='number')poi[k]=legIdx(v);else if(Array.isArray(v)&&v.length&&typeof v[0]==='number'&&k!=='pass')poi[k]=v.map(legIdx)}
+ if(poi.ways)for(const r in poi.ways)poi.ways[r]=legIdx(poi.ways[r]);
+ const nb4=i=>{const x=i%W,y=(i/W)|0,o=[];for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx>=0&&ny>=0&&nx<W&&ny<H)o.push(ny*W+nx)}return o};
+ const inZone=(x,y)=>(x>=LW||y>=LH)&&x>=3&&y>=3&&x<W-3&&y<H-3;
+ // 2. measure the original biomes: size, ground mix, objects per ground, distance from the coast
+ const cd0=new Int16Array(LEG_N).fill(999),q0=[];for(let i=0;i<LEG_N;i++)if(!w0.reg[i]){cd0[i]=0;q0.push(i)}
+ for(let h=0;h<q0.length;h++){const i=q0[h],x=i%LW,y=(i/LW)|0;for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx<0||ny<0||nx>=LW||ny>=LH)continue;const j=ny*LW+nx;if(cd0[j]>cd0[i]+1){cd0[j]=cd0[i]+1;q0.push(j)}}}
+ const tcount={};for(let i=0;i<LEG_N;i++){const o=w0.objs[i];if(o)tcount[o.t]=(tcount[o.t]||0)+1}
+ const RS={};for(let i=0;i<LEG_N;i++){const r=w0.reg[i];if(!r)continue;const e=RS[r]||(RS[r]={r,n:0,cdSum:0,gr:{},og:{},ot:[]});e.n++;e.cdSum+=Math.min(cd0[i],40);const gg=w0.g[i];e.gr[gg]=(e.gr[gg]||0)+1;
+  const o=w0.objs[i];const og=e.og[gg]||(e.og[gg]={tiles:0,list:[]});og.tiles++;
+  if(o&&!EXP_NOCOPY.has(o.t)&&(tcount[o.t]||0)>=5&&OBJ[o.t]&&!OBJ[o.t].built&&o.n===undefined&&o.pass===undefined&&o.loot===undefined&&o.k===undefined){const c=Object.assign({},o);delete c.sh;delete c.hp;delete c.at;og.list.push(c)}}
+ const regs=Object.values(RS).filter(e=>e.n>=20);
+ for(const e of regs){e.cd=e.cdSum/e.n;const walk=[],water=[],wall=[];for(const k in e.gr){const t=+k,n=e.gr[k];(SOLIDG[t]?(WATERG[t]?water:wall):walk).push([t,n])}
+  for(const L2 of [walk,water,wall])L2.sort((a,b)=>b[1]-a[1]);e.walk=walk;e.water=water;e.wall=wall;
+  const f=a=>a.reduce((s2,[,n])=>s2+n,0)/e.n;e.fw=f(water);e.fl=f(wall);
+  const dw=wall[0]&&wall[0][0];e.style=!walk.length?'skip':e.fl>=.35&&dw&&WALLG[dw]?'cave':e.fl>=.08&&[G.TWALL,G.ITWALL,G.RUINW,G.CASTLEW,G.ARCW,G.OBSW].includes(dw)?'ruin':e.fl>=.05?'ring':'open'}
+ // 3. new land: a noise field, thresholded so the new land is 9x the original land
+ const want=regs.reduce((s2,e)=>s2+e.n,0)*9;const zone=[];const nz=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!inZone(x,y))continue;const i=y*W+x;const edge=Math.min(x-3,y-3,W-4-x,H-4-y),fall=Math.min(1,edge/18);
+  const near=x<LW?y-LH:y<LH?x-LW:Math.hypot(x-LW,y-LH),gap=Math.min(1,near/6); // a narrow strait only along the original map
+  nz[i]=(fbm(x*P.scale,y*P.scale,seed&0xffff)*.75+fbm(x*P.scale*3.1,y*P.scale*3.1,(seed>>8)&0xffff)*.25)*(.35+.65*fall)*(.55+.45*gap);zone.push(i)}
+ const sorted=zone.map(i=>nz[i]).sort((a,b)=>b-a);const land=new Uint8Array(N);
+ // remove specks of land and fill tiny holes so the shapes look natural
+ const comps=(test)=>{const lab=new Int32Array(N).fill(-1),out=[];for(const s0 of zone){if(lab[s0]>=0||!test(s0))continue;const c2=[s0];lab[s0]=out.length;for(let h=0;h<c2.length;h++){const i=c2[h],x=i%W,y=(i/W)|0;for(const [ax,ay] of DIRS){const j=(y+ay)*W+x+ax;if(x+ax<0||x+ax>=W||y+ay<0||y+ay>=H)continue;if(lab[j]<0&&inZone(x+ax,y+ay)&&test(j)){lab[j]=out.length;c2.push(j)}}}out.push(c2)}return out};
+ let aim=want*1.06;
+ for(let pass=0;pass<4;pass++){const thr=sorted[Math.min(sorted.length-1,Math.max(0,Math.round(aim)-1))];land.fill(0);for(const i of zone)if(nz[i]>=thr)land[i]=1;
+  for(const c2 of comps(i=>land[i]))if(c2.length<120)for(const i of c2)land[i]=0;
+  for(const c2 of comps(i=>!land[i]))if(c2.length<40)for(const i of c2)land[i]=1;
+  let n=0;for(const i of zone)if(land[i])n++;const ratio=n/(want*1.06);if(Math.abs(ratio-1)<.025)break;aim=Math.min(sorted.length,aim/ratio)}
+ // coast distance on the new land
+ const cd=new Int16Array(N).fill(999),qq=[];for(const i of zone)if(!land[i]){cd[i]=0;qq.push(i)}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!inZone(x,y)){cd[y*W+x]=0;qq.push(y*W+x)}
+ for(let h=0;h<qq.length;h++){const i=qq[h],x=i%W,y=(i/W)|0;for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(land[j]&&cd[j]>cd[i]+1){cd[j]=cd[i]+1;qq.push(j)}}}
+ // 4. biomes: every original region grows from a few seeds until it has 9x its original size
+ const landT=zone.filter(i=>land[i]),tot=landT.length,sumN=regs.reduce((s2,e)=>s2+e.n,0);const quota={},owner=new Int16Array(N).fill(-1),H2=xheap(),seeds=[];
+ const order=regs.slice().sort((a,b)=>a.cd-b.cd);
+ for(const e of order){quota[e.r]=Math.round(tot*e.n/sumN);const k=Math.max(2,Math.min(14,Math.round(e.n/240)+1));
+  const cand=landT.filter(i=>Math.abs(cd[i]-e.cd)<=Math.max(1.5,e.cd*.35));for(let t=0,got=0;t<400&&got<k&&cand.length;t++){const i=cand[Math.floor(rnd()*cand.length)];if(owner[i]>=0)continue;
+   if(seeds.some(s2=>Math.hypot(s2.i%W-i%W,((s2.i/W)|0)-((i/W)|0))<(t<200?24:12)))continue;seeds.push({i,r:e.r});owner[i]=e.r;quota[e.r]--;H2.push(0,[i,e.r]);got++}}
+ const cdw=e=>e.cd;const RB={};for(const e of regs)RB[e.r]=e;
+ while(H2.size){const [c0,[i,r]]=H2.pop();const x=i%W,y=(i/W)|0;for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(!land[j]||owner[j]>=0||quota[r]<=0)continue;
+  owner[j]=r;quota[r]--;H2.push(c0+1+Math.min(3,Math.abs(cd[j]-cdw(RB[r]))*.18)+rnd()*.6,[j,r])}}
+ // second phase: biomes that have not reached their share keep growing into unclaimed land
+ for(let round=0;round<3;round++){const H3=xheap();for(const i of landT){if(owner[i]<0||quota[owner[i]]<=0)continue;if(nb4(i).some(j=>land[j]&&owner[j]<0))H3.push(rnd(),[i,owner[i]])}
+  while(H3.size){const [c0,[i,r]]=H3.pop();for(const j of nb4(i)){if(!land[j]||owner[j]>=0||quota[r]<=0)continue;owner[j]=r;quota[r]--;H3.push(c0+1+rnd()*.5,[j,r])}}}
+ // third phase (worlds of many small islands): a biome still short of its share starts again on unclaimed land
+ for(let it=0;it<80;it++){let best=null;for(const e of regs)if(quota[e.r]>20&&(!best||quota[e.r]>quota[best.r]))best=e;if(!best)break;const free=landT.filter(i=>owner[i]<0);if(!free.length)break;
+  let s0=-1;for(let t=0;t<40;t++){const i=free[Math.floor(rnd()*free.length)];if(s0<0||Math.abs(cd[i]-best.cd)<Math.abs(cd[s0]-best.cd))s0=i}
+  owner[s0]=best.r;quota[best.r]--;seeds.push({i:s0,r:best.r});const H4=xheap();H4.push(0,[s0,best.r]);
+  while(H4.size){const [c0,[i,r]]=H4.pop();for(const j of nb4(i)){if(!land[j]||owner[j]>=0||quota[r]<=0)continue;owner[j]=r;quota[r]--;H4.push(c0+1+rnd()*.5,[j,r])}}}
+ // any land left over joins the nearest biome
+ {const qx=[];for(const i of landT)if(owner[i]>=0)qx.push(i);for(let h=0;h<qx.length;h++){const i=qx[h],x=i%W,y=(i/W)|0;for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(land[j]&&owner[j]<0){owner[j]=owner[i];qx.push(j)}}}}
+ for(const i of landT)if(owner[i]>=0)reg[i]=owner[i];
+ // 5. ground for each new biome, in the style of the original
+ const byR={};for(const i of landT){const r=reg[i];if(r)(byR[r]=byR[r]||[]).push(i)}
+ const isR=(i,r)=>reg[i]===r&&land[i];
+ const edgeOf=(i,r)=>nb4(i).some(j=>!isR(j,r));
+ const quant=(list,val,fracs)=>{const v=list.map(val).sort((a,b)=>a-b);let acc=0;return fracs.map(f=>{acc+=f;return v[Math.min(v.length-1,Math.floor(acc*v.length))]})};
+ const chests=[],decor=[];
+ for(const e of regs){const T=byR[e.r];if(!T||!T.length||e.style==='skip')continue;const main=e.walk[0][0],wn=e.walk.reduce((s2,[,n])=>s2+n,0);
+  // walkable ground patches
+  const fr=e.walk.map(([,n])=>n/wn),th=quant(T,i=>fbm((i%W)*.09,((i/W)|0)*.09,e.r*131+seed%977),fr);
+  for(const i of T){const v=fbm((i%W)*.09,((i/W)|0)*.09,e.r*131+seed%977);let k=0;while(k<th.length-1&&v>th[k])k++;g[i]=e.walk[k][0]}
+  if(e.style==='cave'){const wallT=e.wall[0][0];for(const i of T)g[i]=wallT;const cham=[];const nCh=Math.max(2,Math.round(T.length*(1-e.fl)/55));
+   for(let t=0;t<nCh*6&&cham.length<nCh;t++){const c0=T[Math.floor(rnd()*T.length)],cx=c0%W,cy=(c0/W)|0,rx=2.5+rnd()*3.5,ry=2+rnd()*2.5;let ok=0;
+    for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(cx-rx);x<=cx+rx;x++){const i=y*W+x;if(x<0||y<0||x>=W||y>=H||!isR(i,e.r))continue;if(((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2<1){g[i]=main;ok++}}if(ok>6)cham.push(c0)}
+   const carve=(a,b)=>{let x=a%W,y=(a/W)|0;const tx=b%W,ty=(b/W)|0;let guard=0;while((x!==tx||y!==ty)&&guard++<600){if(rnd()<.5&&x!==tx)x+=Math.sign(tx-x);else if(y!==ty)y+=Math.sign(ty-y);else x+=Math.sign(tx-x);const i=y*W+x;if(isR(i,e.r))g[i]=main}};
+   for(let k=1;k<cham.length;k++)carve(cham[k-1],cham[k]);
+   if(cham.length){const far=cham[cham.length-1];chests.push({i:far,r:e.r,deep:1})}}
+  else if(e.style==='ruin'){const wallT=e.wall[0][0];let made=0,want2=Math.round(T.length*e.fl);for(let t=0;t<220&&made<want2;t++){const c0=T[Math.floor(rnd()*T.length)],x0=c0%W,y0=(c0/W)|0,ww=5+Math.floor(rnd()*5),hh=5+Math.floor(rnd()*4);
+    let ok=true;for(let y=y0;y<y0+hh&&ok;y++)for(let x=x0;x<x0+ww;x++){const i=y*W+x;if(x>=W||y>=H||!isR(i,e.r)||g[i]===wallT){ok=false;break}}if(!ok)continue;
+    const dx=x0+(ww>>1),dy=y0+(hh>>1);for(let y=y0;y<y0+hh;y++)for(let x=x0;x<x0+ww;x++){const i=y*W+x,edge2=y===y0||y===y0+hh-1||x===x0||x===x0+ww-1;if(edge2){if((x===dx&&(y===y0||y===y0+hh-1))||(y===dy&&(x===x0||x===x0+ww-1)))g[i]=e.walk[0][0];else{g[i]=wallT;made++}}else g[i]=e.walk[0][0]}
+    chests.push({i:dy*W+dx,r:e.r,deep:rnd()<.5?1:0})}}
+  else if(e.style==='ring'){const wallT=e.wall[0][0];let made=0,want2=Math.round(T.length*e.fl);for(const i of T)if(made<want2&&edgeOf(i,e.r)&&hash(i%W,(i/W)|0,seed+e.r)<.72){g[i]=wallT;made++}}
+  if(e.fw>=.03&&e.style!=='cave'){const watT=e.water[0][0],inner=T.filter(i=>!nb4(i).some(j=>!isR(j,e.r))&&g[i]!==(e.wall[0]&&e.wall[0][0]));const [q]=quant(inner,i=>fbm((i%W)*.11,((i/W)|0)*.11,e.r*71+seed%313),[Math.min(.45,e.fw*1.05)]);
+   for(const i of inner)if(fbm((i%W)*.11,((i/W)|0)*.11,e.r*71+seed%313)<q)g[i]=watT}
+ }
+ // 6. rivers and lakes in the open country
+ const openR=new Set(regs.filter(e=>e.style==='open').map(e=>e.r));
+ if(P.river){for(let n=0;n<4;n++){const start=landT.filter(i=>cd[i]>=12&&openR.has(reg[i]));if(!start.length)break;let i=start[Math.floor(rnd()*start.length)],dir=rnd()*6.28,steps=0;
+  while(steps++<260&&land[i]&&cd[i]>0){const x=i%W,y=(i/W)|0;let best=-1,bd=1e9;for(const [ax,ay] of DIRS){const j=(y+ay)*W+x+ax;const sc=cd[j]+(rnd()-.5)*2.4;if(sc<bd){bd=sc;best=j}}
+   for(const j of [i,i+1])if(land[j]&&openR.has(reg[j]))g[j]=steps%14===7?P.bridge:P.river;i=best;if(!land[i])break}}
+  for(let n=0;n<6;n++){const cand=landT.filter(i=>cd[i]>=8&&openR.has(reg[i]));if(!cand.length)break;const c0=cand[Math.floor(rnd()*cand.length)],cx=c0%W,cy=(c0/W)|0,rx=3+rnd()*5,ry=2.5+rnd()*3.5;
+   for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(cx-rx);x<=cx+rx;x++){const i=y*W+x;if(x<0||y<0||x>=W||y>=H||!land[i]||!openR.has(reg[i]))continue;if(((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2<1-hash(x,y,seed+5)*.25)g[i]=P.lake}}}
+ // 7. small ruins with treasure in the open country
+ for(let n=0;n<14;n++){const cand=landT.filter(i=>cd[i]>=5&&openR.has(reg[i]));if(!cand.length)break;const c0=cand[Math.floor(rnd()*cand.length)],x0=c0%W,y0=(c0/W)|0;let ok=true;
+  for(let y=y0-3;y<=y0+3&&ok;y++)for(let x=x0-3;x<=x0+3;x++){const i=y*W+x;if(x<0||y<0||x>=W||y>=H||!land[i]||SOLIDG[g[i]]){ok=false;break}}if(!ok)continue;
+  for(let y=y0-3;y<=y0+3;y++)for(let x=x0-3;x<=x0+3;x++){const i=y*W+x,ring=Math.max(Math.abs(x-x0),Math.abs(y-y0))===3;g[i]=P.rf;if(ring&&hash(x,y,seed+11)<.55&&!(x===x0||y===y0))g[i]=P.rw}
+  chests.push({i:c0,r:reg[c0],deep:0,ruin:1});for(const [dx,dy] of [[-2,-2],[2,-2],[-2,2],[2,2]])decor.push(c0+dy*W+dx)}
+ // 8. objects: the same kinds and density as on the same ground in the same biome of the original world
+ for(const i of landT){const r=reg[i],e=RS[r];if(!e||SOLIDG[g[i]])continue;const og=e.og[g[i]]||e.og[e.walk[0]&&e.walk[0][0]];if(!og||!og.list.length)continue;
+  if(hash(i%W,(i/W)|0,seed+17)<og.list.length/og.tiles){const src=og.list[Math.floor(hash(i%W,(i/W)|0,seed+23)*og.list.length)];objs[i]=Object.assign({},src)}}
+ for(const i of decor)if(land[i]&&!SOLIDG[g[i]]&&OBJ[P.decor])objs[i]={t:P.decor,v:Math.floor(hash(i,1,seed)*4)};
+ // 9. join every piece of land to the original lands with land bridges
+ {const blockT=new Set(['boulder','gate','igate','mgate','tdoor','rvault','vault','crack','iseal','starseal']);
+  const walk=i=>!SOLIDG[g[i]],src=new Uint8Array(N);const sp=w0.spawn?(Math.floor(w0.spawn.y)*W+Math.floor(w0.spawn.x)):0;const st=[sp];src[sp]=1;
+  for(let h=0;h<st.length;h++){const i=st[h],x=i%W,y=(i/W)|0;for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(src[j]||!walk(j))continue;const o=objs[j];if(prot[j]&&o&&blockT.has(o.t))continue;src[j]=1;st.push(j)}}
+  // 0-1 search outward from the lands you can already reach; crossing sea, void, water or walls costs 1
+  const dist=new Int32Array(N).fill(1e9),par=new Int32Array(N).fill(-1);let cur=[];for(let i=0;i<N;i++)if(src[i]){dist[i]=0;cur.push(i)}
+  const canPass=j=>!prot[j]||src[j]||g[j]===bg||(P.coast&&g[j]===P.coast);
+  for(let d=0;cur.length&&d<400;d++){const next=[];for(let h=0;h<cur.length;h++){const i=cur[h];if(dist[i]!==d)continue;const x=i%W,y=(i/W)|0;
+    for(const [ax,ay] of DIRS){const nx=x+ax,ny=y+ay;if(nx<3||ny<3||nx>=W-3||ny>=H-3)continue;const j=ny*W+nx;if(!canPass(j))continue;const c=walk(j)?0:1,nd=d+c;
+     if(nd<dist[j]){dist[j]=nd;par[j]=i;if(c===0)cur.push(j);else next.push(j)}}}cur=next}
+  const reached=new Uint8Array(N);for(let i=0;i<N;i++)if(src[i])reached[i]=1;
+  const lab=new Int32Array(N).fill(-1);let nl=0;
+  for(const s0 of landT){if(lab[s0]>=0||!walk(s0))continue;const c2=[s0];lab[s0]=nl;let best=s0;
+   for(let h=0;h<c2.length;h++){const i=c2[h];if(dist[i]<dist[best])best=i;for(const j of nb4(i))if(lab[j]<0&&walk(j)&&!prot[j]){lab[j]=nl;c2.push(j)}}nl++;
+   if(c2.length<6||dist[best]===0)continue;let i=best,guard=0,rr=reg[best]||1;
+   while(i>=0&&dist[i]>0&&guard++<4000){if(SOLIDG[g[i]]){const inLand=land[i]&&reg[i];g[i]=inLand?(RS[reg[i]]&&RS[reg[i]].walk[0]?RS[reg[i]].walk[0][0]:P.bridge):P.bridge;if(!reg[i])reg[i]=rr;objs[i]=null}i=par[i]}}}
+ // shallow water along the new coasts
+ if(P.coast){const d2=bfs(i=>!SOLIDG[g[i]]&&(reg[i]>0));for(let i=0;i<N;i++){const x=i%W,y=(i/W)|0;if(g[i]===bg&&d2[i]<=2&&(!prot[i]||d2[i]<=1))g[i]=P.coast}}
+ // 10. treasure chests (about 9x the original number), new waystones and extra buried caches
+ const legChest=Object.entries(tcount).filter(([t])=>['chest','cchest','gchest','ichest','bchest','buried'].includes(t)).reduce((s2,[,n])=>s2+n,0);
+ const wantC=Math.max(12,legChest*9);let made=0;const putChest=(i,deep)=>{if(!SOLIDG[g[i]]&&!objs[i]){objs[i]={t:'bchest',w:id,loot:'exp',v:deep?3+Math.floor(rnd()*5):Math.floor(rnd()*4)};made++;return true}
+  for(const j of nb4(i))if(!SOLIDG[g[j]]&&!objs[j]&&land[j]){objs[j]={t:'bchest',w:id,loot:'exp',v:deep?3+Math.floor(rnd()*5):Math.floor(rnd()*4)};made++;return true}return false};
+ for(const c of chests)putChest(c.i,c.deep);
+ for(let t=0;t<4000&&made<wantC;t++){const i=landT[Math.floor(rnd()*landT.length)];if(cd[i]<3)continue;putChest(i,cd[i]>14)}
+ // a waystone at the heart of each new biome area, named by direction
+ const wayn={};let wk=0;for(const s0 of seeds){let i=s0.i;if(SOLIDG[g[i]]||reg[i]!==s0.r){const c=nb4(i).find(j=>!SOLIDG[g[j]]&&reg[j]===s0.r);if(c===undefined)continue;i=c}
+  const x=i%W,y=(i/W)|0;const dir=(y<LH?'':y>H*.66?'Far South ':'South ')+(x<LW?'':x>W*.66?'Far East':'East');const nmR=WORLDS[id]&&WORLDS[id].regn?WORLDS[id].regn[s0.r]:'Outpost';
+  wk++;const r=100*Math.ceil(wk/ 1)+s0.r;if(objs[i]&&!OBJ[objs[i].t].built)objs[i]=null;for(const j of nb4(i))if(objs[j]&&OBJ[objs[j].t]&&OBJ[objs[j].t].solid)objs[j]=null;
+  objs[i]={t:'waystone',r,nm:nmR+' ('+(dir.trim()||'Outer')+')'};wayn[r]=objs[i].nm}
+ // count land for exploration
+ let landN=0;for(let i=0;i<N;i++)if(reg[i]&&!SOLIDG[g[i]])landN++;
+ return Object.assign(w0,{g,reg,objs,floors,explored:new Uint8Array(N),poi:Object.assign(poi,{wayn}),land:landN,legLand:w0.land,expanded:1})}
+
+// run the original generators at their original size, then expand
+const XLEG={};function xWrapGen(fn,id){XLEG[id]=fn;return function(...a){const w0=W,h0=H;W=LW;H=LH;let w;try{w=fn(...a)}finally{W=w0;H=h0}return expandWorld(w,id||w.id)}}
+gen=xWrapGen(gen,'island');genIce=xWrapGen(genIce,'ice');
+for(const id of ['ember','wilds','sky','magic'])if(WORLDS[id]&&typeof WORLDS[id].gen==='function')WORLDS[id].gen=xWrapGen(WORLDS[id].gen,id);
+// waystones: the extra ones in the new land keep their own names
+function wayName(r,w){w=w||world;r=+r;if(r<100)return WD().regn[r];return (w.poi.wayn&&w.poi.wayn[r])||WD().regn[r%100]+' Outpost'}
+{const _ew=ensureWaystones;ensureWaystones=function(w){_ew(w);const N2=W*H;w.poi.wayn=w.poi.wayn||{};for(let i=0;i<N2;i++){const o=w.objs[i];if(o&&o.t==='waystone'&&o.r>=100){w.poi.ways[o.r]=i;if(o.nm)w.poi.wayn[o.r]=o.nm}}}}
+useWaystone=function(o){const L=waysOf(world.id);if(!L.includes(o.r)){L.push(o.r);o.on=1;SFX.discover();emit(p.x*16,(p.y-1.5)*16,'crystal',16);toast('Waystone attuned: '+wayName(o.r)+'. Fast travel from any waystone.','gold');addXP(15)}openPanel('map')};
+{const _tw=travelWay;travelWay=function(r){const i=(world.poi.ways||{})[r];if(i===undefined||!atWaystone())return;closePanel();SFX.portal();fadeTo(()=>{p.x=i%W+.5;p.y=((i/W)|0)+1.8;if(blocked(p.x,p.y))p.y+=1;ents=ents.filter(e=>ENTD[e.t].boss);parts=[];populate(true);reveal();scanEnv();cam.x=-9999;toast('You arrive at the '+wayName(r)+' waystone.')},'')}}
+// treasure in the new lands: gold, this world's own materials and sometimes a treasure map or an Enchanted Book
+const EXP_LOOT={island:['crystal','ingot','rope','coconut','gold','iron'],ice:['lichen','fur','icrystal','ivory','frostore'],ember:['bamboo','herb','obsidian','magmite','emberpetal','pearl'],wilds:['stardew','moonwood','spore','fairydust','prism','runestone','skyore','cloudsilk'],
+ sky:['skyore','cloudsilk','stardew','crystal'],magic:['mcrystal','moonstone','stardew','fairydust','crystal']};
+{const _bc=biomeChest;biomeChest=function(o,t){if(o.loot!=='exp')return _bc(o,t);if(o.open)return;o.open=1;s.stats.chest++;SFX.chest();emit((t.x+.5)*16,(t.y+.3)*16,'gold',16);
+ const v=o.v||0,L=(EXP_LOOT[o.w]||EXP_LOOT.island).filter(id=>ITEMS[id]),G2=(id,n,k2)=>later(()=>gain(id,n,t.x,t.y-.6*k2),.3*k2);
+ G2('coins',40+v*15,0);if(L.length){G2(L[v%L.length],2+v%3,1);G2(L[(v+2)%L.length],1+(v>3?2:0),2)}if(v>=5&&ITEMS.tmap&&hash(t.x,t.y,v)<.3)G2('tmap',1,3);toast('Treasure!','gold')}}
+
+// map: zoom, and the waystones of the new lands
+let MAPZ=0;
+function extraWaysHTML(here){const P2=world.poi,ways=waysOf(world.id),ex=Object.keys(P2.ways||{}).map(Number).filter(r=>r>=100);if(!ex.length)return '';const att=ex.filter(r=>ways.includes(r));
+ return '<p class="stock" style="margin-top:10px"><b>Waystones in the new lands</b> · '+att.length+'/'+ex.length+' attuned</p>'+att.sort((a,b)=>a-b).map(r=>'<div class="brow"><i style="background:'+regColor(r%100)+'"></i><span>'+esc(wayName(r))+'</span><button class="btn sm" data-way="'+r+'"'+(here&&here!==r?'':' disabled')+'>'+(here===r?'Here':'Travel')+'</button></div>').join('')}
+{const _dm=drawMap;drawMap=function(){_dm();if(!MAPZ)return;const sc=$('mapScroll');if(!sc)return;sc.scrollLeft=Math.max(0,p.x/W*sc.scrollWidth-sc.clientWidth/2);sc.scrollTop=Math.max(0,p.y/H*sc.scrollHeight-sc.clientHeight/2)}}
+$('pBody').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mapz]');if(!b)return;MAPZ=MAPZ?0:1;renderPanel()});
+{const _pb=placeBuild;placeBuild=function(...a){const r=_pb.apply(this,a);objsDirty();return r}}
+{const _ma=mpApplyObj;mpApplyObj=function(...a){const r=_ma.apply(this,a);objsDirty();return r}}
 
 /* ================= TAMING & ANIMAL COLLECTION =================
    Every aggressive creature (and the five bosses, once weakened) can be tamed with its favourite food.
@@ -3059,7 +3275,7 @@ SP.sapling=o=>{const T=TREES[o.sp]||TREES.tree,st=Math.min(2,Math.floor(sapProg(
  else{R(c,7,6,2,12,tr);EL(c,8,6,6,4,a);EL(c,5,8,3,2,b);EL(c,11,5,3,2,b);R(c,6,4,1,1,'#ffffff')}}]};
 // growth: any client that has the world open turns a grown sapling into its tree (same result for everyone)
 setInterval(()=>{if(mode!=='play'||!world||!world.objs)return;const now=Date.now();
- for(let i=0;i<world.objs.length;i++){const o=world.objs[i];if(!o||o.t!=='sapling'||!TREES[o.sp]||!o.pt)continue;if(now-o.pt<TREES[o.sp].grow*60000)continue;
+ for(const i of objsOf('sapling')){const o=world.objs[i];if(!o||o.t!=='sapling'||!TREES[o.sp]||!o.pt)continue;if(now-o.pt<TREES[o.sp].grow*60000)continue;
   const x=i%W,y=(i/W)|0;if(Math.abs(x+.5-p.x)<.9&&Math.abs(y+.5-p.y)<1.1)continue;
   const n={t:o.sp,v:(i*7+3)%4};if(n.t==='cpalm')n.c=2;world.objs[i]=n;emit((x+.5)*16,(y+.2)*16,'leaf',10);
   try{if(mp.active&&typeof mpDiff==='function')mpDiff(x,y,0)}catch(e){}}},2500);
@@ -3068,14 +3284,13 @@ setInterval(()=>{if(mode!=='play'||!world||!world.objs)return;const now=Date.now
 /* ===== Stone Golem automatic storage =====
    Master Storage Chest (input) -> Stone Golem walks -> Storage Boxes labelled with one exact item.
    Labels store the item's internal id (ITEMS key); the player picks it by its exact item name.
-   Multiplayer: chests, the golem and labelled boxes carry the owner's uid ("ow"). The owner can let
-   other players use a chest: the list lives at rooms/<id>/acl/<world>/<tile> and only the owner can
-   change it. Every change to a chest's contents is a server transaction on that chest's latest copy,
+   Multiplayer: the world is shared. Every player on the server can open, fill, empty, label and break
+   any chest, and command any golem. "ow"/"on" only record who placed it. Every change to a chest's contents is a server transaction on that chest's latest copy,
    so two players (or a player and a golem) can never take the same items twice.
    A golem move is a two-step hand-off with a receipt: the Master Chest records what is being carried
    ("gc"), the box records the receipt ("gx"), then the Master Chest clears it. A disconnect at any
    point is finished safely the next time, without duplicating or losing items. */
-const GOLEM_R=20,GOLEM_SPD=2.2,MCH_SLOTS=16;
+const GOLEM_R=100,GOLEM_SPD=2.2,MCH_SLOTS=16;
 Object.assign(ITEMS,{
  mchest:{n:'Master Storage Chest',k:'place',place:'mchest',d:'Holds 16 stacks of unsorted items. A Stone Golem carries them into Storage Boxes labelled with each exact item name.'},
  golem:{n:'Stone Golem',k:'place',place:'golem',rare:1,d:'A friendly stone helper. Place it near your Master Storage Chest, then talk to it to start organizing.'}});
@@ -3092,7 +3307,14 @@ function golemSprite(f,carry){return spr('golem'+f+(carry?1:0),16,19,c=>{const b
  R(c,7,8,2,2,'#5fe0ff')})}
 ICON.golem=c=>{c.drawImage(golemSprite(0,0),0,-2)};
 ICON.mchest=c=>{c.drawImage(objSprite({t:'mchest'}),0,0)};
-const golemMine=o=>!mp.active||!o.ow||(acct.user&&o.ow===acct.user.uid);
+/* Shared helpers (Stone Golems, farm animals, Iron Golems) run on exactly one game at a time, so they never
+   work twice. Everyone works out the same "host" from the server's roster: the player in this world with
+   the smallest account id (Iron Golems: their placer while they are in this world). Nothing here decides
+   who may USE an object: every player may. */
+function simHost(o,preferOwner){if(!mp.active)return true;if(!acct.user)return false;const me=acct.user.uid,here=[me];
+ for(const u in mp.roster){const r=mp.roster[u];if(u!==me&&rosterLive(r)&&r.w===world.id)here.push(u)}
+ if(preferOwner&&o&&o.ow&&here.includes(o.ow))return o.ow===me;here.sort();return here[0]===me}
+const golemMine=o=>simHost(o);
 const gItems=o=>o.items||(o.items=Array(o.t==='mchest'?MCH_SLOTS:12).fill(null));
 const gCount=(o,id)=>gItems(o).reduce((a,q)=>a+(q&&q.id===id?q.n:0),0);
 function gSpace(o,id){const mx=maxStack(id);let f=0;for(const q of gItems(o))if(!q)f+=mx;else if(q.id===id&&mx>1)f+=mx-q.n;return f}
@@ -3106,54 +3328,75 @@ let _nameIdx=null,_nameIdxN=0;
 function itemIdFromName(v){const n=Object.keys(ITEMS).length;if(!_nameIdx||_nameIdxN!==n){_nameIdx={};for(const id in ITEMS){const k=normName(ITEMS[id].n);if(!(k in _nameIdx))_nameIdx[k]=id}_nameIdxN=n}
  const k=normName(v);if(ITEMS[k])return k;return _nameIdx[k]||null}
 const boxLabel=o=>{if(!o||!o.lb)return null;if(ITEMS[o.lb])return o.lb;return itemIdFromName(o.lb)}; // also reads a label saved as a name
-function gBoxes(mi,ow){const out=[],mx=mi%W,my=(mi/W)|0;
- for(let y=Math.max(0,my-GOLEM_R);y<=Math.min(H-1,my+GOLEM_R);y++)for(let x=Math.max(0,mx-GOLEM_R);x<=Math.min(W-1,mx+GOLEM_R);x++){const i=I(x,y),o=world.objs[i];
-  if(o&&o.t==='box'&&boxLabel(o)&&(!mp.active||o.ow===ow))out.push(i)}return out}
+const gDist=(a,b)=>Math.hypot(a%W-b%W,((a/W)|0)-((b/W)|0));
+let gCfgNE=false; // this golem's setting: only top up chests that already hold the item
+function gBoxes(mi,ow){const out=[];for(const i of objsOf('box')){const o=world.objs[i];if(o&&o.t==='box'&&boxLabel(o)&&gDist(i,mi)<=GOLEM_R)out.push(i)}return out.sort((a,b)=>a-b)}
 /* Smart priority for one exact item: boxes that already hold it come first, fullest first;
    empty labelled boxes are used only after all of those are full. */
-function gPickBox(mi,ow,id){const c=gBoxes(mi,ow).filter(i=>boxLabel(world.objs[i])===id&&!gFull(world.objs[i],id));if(!c.length)return -1;
+function gPickBox(mi,ow,id){const c=gBoxes(mi,ow).filter(i=>boxLabel(world.objs[i])===id&&!gFull(world.objs[i],id)&&(!gCfgNE||gCount(world.objs[i],id)>0));if(!c.length)return -1;
  c.sort((a,b)=>{const na=gCount(world.objs[a],id),nb=gCount(world.objs[b],id);if((na>0)!==(nb>0))return na>0?-1:1;return nb-na||a-b});return c[0]}
 // every Storage Box with this label nearby, with why it can or can't be used (for the error log)
-function gScan(mi,ow,id){const out=[],mx=mi%W,my=(mi/W)|0,R2=GOLEM_R+20;
- for(let y=Math.max(0,my-R2);y<=Math.min(H-1,my+R2);y++)for(let x=Math.max(0,mx-R2);x<=Math.min(W-1,mx+R2);x++){const i=I(x,y),o=world.objs[i];if(!o||o.t!=='box'||!o.lb)continue;const lid=boxLabel(o);if(lid!==id)continue;
-  const far=Math.max(Math.abs(x-mx),Math.abs(y-my))>GOLEM_R,other=mp.active&&o.ow!==ow,free=gSpace(o,id);
-  out.push({i,x,y,label:o.lb,lid,free,far,other,dist:Math.max(Math.abs(x-mx),Math.abs(y-my)),why:far?'too far from the Master Storage Chest ('+Math.max(Math.abs(x-mx),Math.abs(y-my))+' tiles, limit '+GOLEM_R+')':other?'belongs to '+(o.on||'another player'):free<=0?'full':'usable'})}return out}
+function gScan(mi,ow,id){const out=[],R2=GOLEM_R+40;
+ for(const i of objsOf('box')){const o=world.objs[i];if(!o||o.t!=='box'||!o.lb)continue;const lid=boxLabel(o);if(lid!==id)continue;const d=gDist(i,mi);if(d>R2)continue;
+  const far=d>GOLEM_R,other=false,free=gSpace(o,id),emptyOff=gCfgNE&&!gCount(o,id);
+  out.push({i,x:i%W,y:(i/W)|0,label:o.lb,lid,free,far,other:emptyOff,dist:Math.round(d),why:far?'outside the working area ('+Math.round(d)+' blocks from the Master Storage Chest, limit '+GOLEM_R+')':free<=0?'full':emptyOff?'empty, and this golem only tops up chests that already hold it':'usable'})}return out}
 // multiplayer: read the chests again from the server before deciding there is no chest or no space
-async function gRefresh(mi){if(!mp.active||!mp.snapO)return;const mx=mi%W,my=(mi/W)|0,R2=GOLEM_R+2,list=[];
- for(let y=Math.max(0,my-R2);y<=Math.min(H-1,my+R2);y++)for(let x=Math.max(0,mx-R2);x<=Math.min(W-1,mx+R2);x++){const i=I(x,y),o=world.objs[i];if(o&&(o.t==='box'||o.t==='mchest'))list.push(i)}
- await Promise.all(list.map(i=>fbD.get(RR(mpWBase(world.id)+'obj/'+i)).then(sn=>{const v=sn.val();if(v==null)return;const o=v&&v!=='0'?JSON.parse(v):null;if(mpStr(world.objs[i])!==(o?v:'')){world.objs[i]=o;mp.snapO[i]=o?v:''}}).catch(e=>console.warn('refresh',e))))}
+async function gRefresh(mi){if(!mp.active||!mp.snapO)return;const list=[mi];
+ for(const t of ['box','mchest'])for(const i of objsOf(t))if(i!==mi&&gDist(i,mi)<=GOLEM_R+2)list.push(i);
+ await Promise.all(list.map(i=>fbD.get(RR(mpWBase(world.id)+'obj/'+idxToKey(i))).then(sn=>{const v=sn.val();if(v==null)return;const o=v&&v!=='0'?objDec(JSON.parse(v)):null;if(mpStr(world.objs[i])!==(o?v:'')){world.objs[i]=o;mp.snapO[i]=o?v:''}}).catch(e=>console.warn('refresh',e))))}
 // ---- error log (kept on this device, newest first)
 const GLOG_KEY='lostisland_golemlog';
 function gLog(ai,e){try{const all=JSON.parse(localStorage.getItem(GLOG_KEY)||'{}'),k=(mp.active?mp.rid:'sp')+'/'+world.id+'/'+ai;e.t=Date.now();(all[k]=all[k]||[]).unshift(e);all[k]=all[k].slice(0,40);localStorage.setItem(GLOG_KEY,JSON.stringify(all))}catch(x){}}
 function gLogGet(ai){try{return (JSON.parse(localStorage.getItem(GLOG_KEY)||'{}')[(mp.active?mp.rid:'sp')+'/'+world.id+'/'+ai])||[]}catch(x){return []}}
 const gWait=ms=>new Promise(r=>setTimeout(r,ms));
-function gFindMaster(o,ai){if(o.mi>=0){const m=world.objs[o.mi];if(m&&m.t==='mchest'&&(!mp.active||m.ow===o.ow))return o.mi}
+function gFindMaster(o,ai){if(o.mi>=0){const m=world.objs[o.mi];if(m&&m.t==='mchest')return o.mi}
  let best=-1,bd=1e9;const ax=o.gx??(ai%W),ay=o.gy??((ai/W)|0);
- for(let y=Math.max(0,Math.floor(ay)-GOLEM_R);y<=Math.min(H-1,Math.floor(ay)+GOLEM_R);y++)for(let x=Math.max(0,Math.floor(ax)-GOLEM_R);x<=Math.min(W-1,Math.floor(ax)+GOLEM_R);x++){const m=world.objs[I(x,y)];
-  if(m&&m.t==='mchest'&&(!mp.active||m.ow===o.ow)){const d=Math.hypot(x-ax,y-ay);if(d<bd){bd=d;best=I(x,y)}}}return best}
+ for(const i of objsOf('mchest')){const m=world.objs[i];if(!m||m.t!=='mchest')continue;const d=Math.hypot(i%W-ax,((i/W)|0)-ay);if(d<=GOLEM_R&&d<bd){bd=d;best=i}}return best}
+// Master Storage Chests a golem can be linked to (inside its working radius from where it stands)
+function gMasters(o,ai){const ax=o.gx??(ai%W),ay=o.gy??((ai/W)|0),out=[];for(const i of objsOf('mchest')){const m=world.objs[i];if(!m||m.t!=='mchest')continue;const d=Math.hypot(i%W-ax,((i/W)|0)-ay);if(d<=GOLEM_R)out.push([i,d])}return out.sort((a,b)=>a[1]-b[1])}
 // ---- walking: a real path over walkable tiles, never a jump
 const gWalk=(x,y)=>inb(x,y)&&!solidAt(x,y)&&!WATERG[world.g[I(x,y)]];
-function gPath(fx,fy,ti){const tx=ti%W,ty=(ti/W)|0,goal=new Set();for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]])if(gWalk(tx+dx,ty+dy))goal.add(I(tx+dx,ty+dy));
- const s0=I(Math.floor(fx),Math.floor(fy));if(!goal.size)return null;if(goal.has(s0))return [];const prev=new Map([[s0,-1]]),q=[s0];
- while(q.length){const c=q.shift();if(goal.has(c)){const out=[];let k=c;while(k!==s0){out.push([k%W,(k/W)|0]);k=prev.get(k)}return out.reverse().slice(-60)}
-  const cx=c%W,cy=(c/W)|0;if(Math.abs(cx-tx)>GOLEM_R+4||Math.abs(cy-ty)>GOLEM_R+4)continue;
-  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=cx+dx,ny=cy+dy,n=I(nx,ny);if(!prev.has(n)&&gWalk(nx,ny)){prev.set(n,c);q.push(n)}}}
+function gPath(fx,fy,ti,ci){const tx=ti%W,ty=(ti/W)|0,goal=new Set(),cx0=ci>=0?ci%W:tx,cy0=ci>=0?(ci/W)|0:ty;
+ const s0=I(Math.floor(fx),Math.floor(fy)),d0=Math.hypot(Math.floor(fx)-cx0,Math.floor(fy)-cy0),R2=GOLEM_R*GOLEM_R;
+ const inside=(x,y)=>{const dd=(x-cx0)*(x-cx0)+(y-cy0)*(y-cy0);return dd<=R2||Math.sqrt(dd)<=d0};
+ for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]])if(gWalk(tx+dx,ty+dy)&&inside(tx+dx,ty+dy))goal.add(I(tx+dx,ty+dy));
+ if(!goal.size)return null;if(goal.has(s0))return [];const prev=new Map([[s0,-1]]),q=[s0];let h=0;
+ while(h<q.length){const c=q[h++];if(goal.has(c)){const out=[];let k=c;while(k!==s0){out.push([k%W,(k/W)|0]);k=prev.get(k)}return out.reverse()}
+  const cx=c%W,cy=(c/W)|0;
+  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=cx+dx,ny=cy+dy,n=I(nx,ny);if(!prev.has(n)&&gWalk(nx,ny)&&inside(nx,ny)){prev.set(n,c);q.push(n)}}}
  return null}
 
-// ---- golem tile saving (only its owner ever writes it)
-function gCommit(list){if(!mp.active||!mp.snapO)return Promise.resolve(true);const up={};
+// ---- saving shared helpers. A helper's host saves only the fields it is in charge of (where it stands, what it
+// carries, what it is doing) as a transaction on the server's latest copy, so a command another player just gave
+// (pause, rename, a new Master Chest, a feed) is never overwritten. New objects and removals are written directly.
+const HOSTF={golem:['gx','gy','pth','act','cy','dst','done','miss','ss','hb','sn'],fanimal:['gx','gy','hp','ss','hb'],igspawn:['gx','gy','hp','at','ss','hb']};
+function hostTxn(i){const loc=world.objs[i],F=loc&&HOSTF[loc.t];if(!F)return Promise.resolve(false);
+ return fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+idxToKey(i)),cur=>{if(cur==null)return mpStr(loc);if(cur==='0')return;let q;try{q=objDec(JSON.parse(cur))}catch(e){return}if(!q||q.t!==loc.t)return;
+   for(const f of F){if(loc[f]===undefined)delete q[f];else q[f]=loc[f]}
+   if(loc.t==='golem'&&(q.cmd|0)===(loc.cmd|0))q.run=loc.run; // the golem stopping itself, unless someone gave a newer order
+   const str=mpStr(q);return str.length>1000?undefined:str},{applyLocally:false})
+  .then(res=>{if(!res.committed)return false;const v=res.snapshot.val();if(!v||v==='0')return false;const q=objDec(JSON.parse(v)),o=world.objs[i];
+   if(o&&o.t===q.t){for(const k of Object.keys(o))if(!(k in q))delete o[k];Object.assign(o,q)}mp.snapO[i]=v;return true})
+  .catch(e=>{console.warn('helper sync',e);return false})}
+// a new object only lands on a tile that is still empty on the server (two players, one tile: one wins)
+function objCreate(i,o){if(!mp.active||!mp.snapO){world.objs[i]=o;return Promise.resolve(true)}
+ return fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+idxToKey(i)),cur=>{if(cur!=null&&cur!=='0')return;return mpStr(o)},{applyLocally:false})
+  .then(res=>{if(!res.committed)return false;world.objs[i]=o;mp.snapO[i]=res.snapshot.val();objsDirty();return true}).catch(e=>{console.warn('create',e);return false})}
+function gCommit(list){if(!mp.active||!mp.snapO)return Promise.resolve(true);const up={},tx=[];
  for(const i of list){const g=world.objs[i];if(g&&g.t==='golem'&&gMine(g)){g.ss=G_SESS;g.hb=Date.now()}}
- for(const i of list){const str=mpStr(world.objs[i]);if(str.length>1000){toast('Too much to store in one object.','bad');return Promise.resolve(false)}mp.snapO[i]=str;up['obj/'+i]=str||'0'}
- return fbD.update(RR(mpWBase(world.id).replace(/\/$/,'')),up).then(()=>true).catch(e=>{console.warn('golem sync',e);toast('The golem\'s work could not be saved to the server.','bad');return false})}
+ for(const i of list){const o=world.objs[i];if(o&&HOSTF[o.t]&&mp.snapO[i]){tx.push(hostTxn(i));continue}
+  const str=mpStr(o);if(str.length>1000){toast('Too much to store in one object.','bad');return Promise.resolve(false)}mp.snapO[i]=str;up['obj/'+idxToKey(i)]=str||'0'}
+ const w=Object.keys(up).length?fbD.update(RR(mpWBase(world.id).replace(/\/$/,'')),up).then(()=>true).catch(e=>{console.warn('sync',e);toast('A change could not be saved to the server.','bad');return false}):Promise.resolve(true);
+ return Promise.all([w,...tx]).then(a=>a[0])}
 /* ---- chest transactions. fn edits a copy of the chest (in multiplayer: the server's latest copy)
    and returns false to cancel or '0' to remove it. Resolves to the new chest, or null if nothing changed. */
 let chestBusy=0;
 function objTxn(i,fn){objTxn.err=null;
  if(!mp.active||!mp.snapO){const o=world.objs[i];if(!o)return Promise.resolve(null);const r=fn(o);if(r===false)return Promise.resolve(null);if(r==='0'){world.objs[i]=null;return Promise.resolve({})}return Promise.resolve(o)}
  chestBusy++;
- return fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+i),cur=>{const base=cur==null?mpStr(world.objs[i]):cur;if(!base||base==='0')return;let o;try{o=JSON.parse(base)}catch(e){return}
+ return fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+idxToKey(i)),cur=>{const base=cur==null?mpStr(world.objs[i]):cur;if(!base||base==='0')return;let o;try{o=objDec(JSON.parse(base))}catch(e){return}
    const r=fn(o);if(r===false)return;if(r==='0')return '0';const str=mpStr(o);if(str.length>1000)return;return str},{applyLocally:false})
-  .then(res=>{if(!res.committed)return null;const v=res.snapshot.val(),old=world.objs[i],o=v&&v!=='0'?JSON.parse(v):null;world.objs[i]=o;mp.snapO[i]=o?v:'';if(storageObj&&storageObj===old)storageObj=o;return o||{}})
+  .then(res=>{if(!res.committed)return null;const v=res.snapshot.val(),old=world.objs[i],o=v&&v!=='0'?objDec(JSON.parse(v)):null;world.objs[i]=o;mp.snapO[i]=o?v:'';if(storageObj&&storageObj===old)storageObj=o;return o||{}})
   .catch(e=>{console.warn('chest',e);objTxn.err=String(e&&(e.code||e.message)||'error');if(objTxn.quiet)return null;toast(/PERMISSION/i.test(String(e&&(e.code||e.message)))?'You don\'t have access to that chest.':'That chest change could not be saved. Try again.','bad');return null})
   .finally(()=>{chestBusy--})}
 function gAddItems(its,id,n,d,e){const mx=maxStack(id);let left=n;if(mx>1)for(const z of its)if(z&&z.id===id&&z.n<mx&&left){const a=Math.min(mx-z.n,left);z.n+=a;left-=a}
@@ -3184,22 +3427,30 @@ async function gSettle(mi){const m=world.objs[mi];if(!m||!m.gc)return true;const
 const GV={}; // anchor index -> live walking state {x,y,path,f,busy,goal}
 function gAct(o,ai,t,list){o.act=t;return gCommit(list||[ai])}
 const gMine=golemMine;
+/* Orders from any player are transactions on the golem's latest copy, with an order number ("cmd"):
+   two players pressing buttons at once can't start two sorting runs, and the golem's host always
+   follows the newest order. */
+function gOrder(ai,fn,done){return objTxn(ai,q=>{if(q.t!=='golem')return false;const r=fn(q);if(r===false)return false;q.cmd=(q.cmd|0)+1}).then(r=>{if(r){const v=GV[ai];if(v&&done)done(r,v)}return r})}
 function gStart(ai){const o=world.objs[ai];if(!o||o.t!=='golem')return;const mi=gFindMaster(o,ai);
- if(mi<0){toast('Place a Master Storage Chest within '+GOLEM_R+' tiles of your golem first.','bad');return}
- for(const k in GV){const g=world.objs[k];if(+k!==ai&&g&&g.t==='golem'&&g.run&&g.mi===mi){toast('Another golem already organizes that Master Storage Chest.','bad');return}}
- o.mi=mi;o.run=1;o.pz=0;o.cy=null;o.dst=-1;o.pth=[];o.miss=[];gAct(o,ai,'Checking Master Storage Chest…');GV[ai]=GV[ai]||{};GV[ai].goal='master';GV[ai].path=null;SFX.click()}
-function gPause(ai,on){const o=world.objs[ai];if(!o)return;const v=GV[ai]||{};o.pz=on?1:0;if(v.x!=null){o.gx=+v.x.toFixed(2);o.gy=+v.y.toFixed(2)}
- if(on)o.pth=[];gAct(o,ai,on?'Paused.':(o.act==='Paused.'?'Checking Master Storage Chest…':o.act));if(!on){v.path=null;v.goal=o.cy?'box':'master'}}
+ if(mi<0){toast('Place a Master Storage Chest within '+GOLEM_R+' blocks of the golem first.','bad');return}
+ for(const k of objsOf('golem')){const g=world.objs[k];if(+k!==ai&&g&&g.t==='golem'&&g.run&&!g.pz&&g.mi===mi){toast('Another golem already organizes that Master Storage Chest.','bad');return}}
+ let why='';
+ gOrder(ai,q=>{if(q.run&&!q.pz){why='already';return false}q.mi=mi;q.run=1;q.pz=0;q.pth=[];q.miss=[];q.sn=0;q.act='Checking Master Storage Chest…';if(!q.cy){q.dst=-1}},(r,v)=>{v.path=null;v.goal=r.cy?'box':'master'})
+  .then(r=>{if(r){SFX.click();toast((r.nm||'Stone Golem')+' starts organizing.','good')}else if(why)toast((o.nm||'The golem')+' is already organizing.','bad')})}
+function gPause(ai,on){const v=GV[ai]||{};
+ gOrder(ai,q=>{if(!q.run)return false;if(!!q.pz===!!on)return false;q.pz=on?1:0;if(v.x!=null){q.gx=+v.x.toFixed(2);q.gy=+v.y.toFixed(2)}if(on){q.pth=[];q.act='Paused.'}else if(q.act==='Paused.')q.act='Checking Master Storage Chest…'},
+  (r,v2)=>{v2.path=null;if(!on)v2.goal=r.cy?'box':'master'}).then(r=>{if(r){SFX.click();toast(on?'Paused.':'Resumed.','good')}})}
 function gStandAt(o,v){o.gx=+v.x.toFixed(2);o.gy=+v.y.toFixed(2)}
 function gStop(ai,v,t){const o=world.objs[ai];if(!o)return;o.run=0;o.cy=null;o.pth=[];gStandAt(o,v);gAct(o,ai,t)}
-function gDepart(ai,o,v,ti,goal){const p2=gPath(v.x,v.y,ti);if(!p2){gStop(ai,v,'I can\'t reach that chest. Clear a path for me.');toast(o.nm+' can\'t reach a chest. Clear a path.','bad');return}
- v.path=p2.map(([x,y])=>[x+.5,y+.75]);v.goal=goal;o.pth=p2;gStandAt(o,v);gCommit([ai])}
+function gDepart(ai,o,v,ti,goal){const p2=gPath(v.x,v.y,ti,o.mi);if(!p2){gStop(ai,v,'I can\'t reach that chest inside my '+GOLEM_R+'-block working area. Clear a path for me.');toast(o.nm+' can\'t reach a chest. Clear a path.','bad');return}
+ // the whole walk stays here; other players get it in short pieces as the golem goes (one server object holds 1000 characters)
+ v.path=p2.map(([x,y])=>[x+.5,y+.75]);v.sl=v.path.length;v.goal=goal;o.pth=p2.slice(0,40);gStandAt(o,v);gCommit([ai])}
 function gChestNo(o,id,bi){return gBoxes(o.mi,o.ow).filter(i=>boxLabel(world.objs[i])===id).sort((a,b)=>a-b).indexOf(bi)+1}
-async function gAtMaster(ai,v,depth=0){let o=world.objs[ai];if(!o||depth>3)return;const mi=o.mi,m=world.objs[mi];
+async function gAtMaster(ai,v,depth=0){let o=world.objs[ai];if(!o||depth>3)return;gCfgNE=!!o.ne;const mi=o.mi,m=world.objs[mi];
  if(!m||m.t!=='mchest'){gStop(ai,v,'My Master Storage Chest is gone.');return}
  if(m.gc){const c=Object.assign({},m.gc),b=c.to>=0?world.objs[c.to]:null; // an unfinished load from before
   if(b&&b.gx===c.tx){await gFinish(mi,c,b.gp|0);return gAtMaster(ai,v,depth+1)}
-  let bi=(b&&b.t==='box'&&boxLabel(b)===c.id&&(!mp.active||b.ow===o.ow)&&gSpace(b,c.id)>0)?c.to:gPickBox(mi,o.ow,c.id);
+  let bi=(b&&b.t==='box'&&boxLabel(b)===c.id&&gDist(c.to,mi)<=GOLEM_R&&gSpace(b,c.id)>0)?c.to:gPickBox(mi,o.ow,c.id);
   if(bi<0){const done=await gFinish(mi,c,0);if(!done){gStop(ai,v,'The Master Storage Chest is full: I can\'t put back '+c.n+' '+ITEMS[c.id].n+'.');return}return gAtMaster(ai,v,depth+1)}
   if(bi!==c.to){const tx=gTx();const ok=await objTxn(mi,q=>{if(!q.gc||q.gc.tx!==c.tx)return false;q.gc.to=bi;q.gc.tx=tx});if(!ok)return gAtMaster(ai,v,depth+1);c.to=bi;c.tx=tx}
   o=world.objs[ai];o.cy=c;o.dst=bi;o.act='Taking '+ITEMS[c.id].n+' to Storage… (filling '+ITEMS[c.id].n+' Chest '+gChestNo(o,c.id,bi)+')';gDepart(ai,o,v,bi,'box');return}
@@ -3223,17 +3474,17 @@ async function gAtMaster(ai,v,depth=0){let o=world.objs[ai];if(!o||depth>3)retur
   o=world.objs[ai];if(!o)return;
   o.cy=c;o.dst=bi;o.act='Taking '+ITEMS[id].n+' to Storage… (filling '+ITEMS[id].n+' Chest '+gChestNo(o,id,bi)+')';gDepart(ai,o,v,bi,'box');return}
  // everything left has no chest with space
- const bx=gBoxes(mi,o.ow),full=ids.filter(id=>bx.some(i=>boxLabel(world.objs[i])===id)),none=ids.filter(id=>!full.includes(id));const done=o.done;o.done=0;
- gStop(ai,v,(done?'Organizing Complete! ':'')+[none.length?'No Matching Chest Found for: '+none.map(id=>ITEMS[id].n).join(', ')+'.':'',full.length?'Chest Full: no space left for '+full.map(id=>ITEMS[id].n).join(', ')+'.':''].filter(Boolean).join(' '))}
+ const bx=gBoxes(mi,o.ow),full=ids.filter(id=>bx.some(i=>boxLabel(world.objs[i])===id)),rest=ids.filter(id=>!full.includes(id)),far=rest.filter(id=>gScan(mi,o.ow,id).some(q=>q.far)),none=rest.filter(id=>!far.includes(id));const done=o.done;o.done=0;
+ gStop(ai,v,(done?'Organizing Complete! ':'')+[none.length?'No Matching Chest Found for: '+none.map(id=>ITEMS[id].n).join(', ')+'.':'',far.length?'Outside my '+GOLEM_R+'-block working area: the chest for '+far.map(id=>ITEMS[id].n).join(', ')+'.':'',full.length?'Chest Full: no space left for '+full.map(id=>ITEMS[id].n).join(', ')+'.':''].filter(Boolean).join(' '))}
 async function gAtBox(ai,v){let o=world.objs[ai];const c=o&&o.cy;if(!c){v.goal='master';v.path=null;return}
  const res={},put=await gDeposit(o.mi,c,res);o=world.objs[ai];if(!o)return;const bx=world.objs[c.to];
  gLog(ai,{item:ITEMS[c.id].n,id:c.id,chests:[{at:(c.to%W)+','+((c.to/W)|0),label:bx&&bx.lb,lid:boxLabel(bx),free:bx?gSpace(bx,c.id):0}],found:true,result:put<0?'not stored yet':'stored '+put+' of '+c.n,why:res.why||''});
- if(put<0){gStop(ai,v,'Network problem: '+res.why+'.');return}o.cy=null;o.dst=-1;o.done=1;emit(v.x*16,(v.y-.8)*16,'dust',6);SFX.pick();
+ if(put<0){gStop(ai,v,'Network problem: '+res.why+'.');return}o.cy=null;o.dst=-1;o.done=1;o.sn=(o.sn|0)+Math.max(0,put);emit(v.x*16,(v.y-.8)*16,'dust',6);SFX.pick();
  const b=world.objs[c.to];o.act=put<=0?'Chest Full. Searching for Another Chest…':(b&&gFull(b,c.id)?'Chest Full. Searching for Another Chest…':'Sorting '+ITEMS[c.id].n+'… ('+put+' stored)');
  gStandAt(o,v);o.pth=[];gCommit([ai]);v.goal='master';v.path=null}
 const G_SESS=Math.random().toString(36).slice(2,10);
 function golemTick(dt){if(!world||mode!=='play')return;
- for(let ai=0;ai<world.objs.length;ai++){const o=world.objs[ai];if(!o||o.t!=='golem')continue;
+ for(const ai of objsOf('golem')){const o=world.objs[ai];if(!o||o.t!=='golem')continue;
   let v=GV[ai];if(!v)v=GV[ai]={x:o.gx??(ai%W+.5),y:o.gy??((ai/W|0)+.75),path:null,f:0};
   if(!o.nm)o.nm='Stone Golem';
   const mine=gMine(o);
@@ -3247,7 +3498,9 @@ function golemTick(dt){if(!world||mode!=='play')return;
   if(!v.path){if(v.goal==='box'&&o.cy&&o.dst>=0){gDepart(ai,o,v,o.dst,'box');continue}
    const m=world.objs[o.mi];if(!m||m.t!=='mchest'){gStop(ai,v,'My Master Storage Chest is gone.');continue}
    o.cy=null;gDepart(ai,o,v,o.mi,'master');continue}
-  if(gStep(v,v.path,dt)){v.path=null;v.busy=1;const goal=v.goal;
+  const arrived=gStep(v,v.path,dt);
+  if(!arrived&&mp.active&&v.path&&(v.sl||0)-v.path.length>=30){v.sl=v.path.length;o.pth=v.path.slice(0,40).map(([x,y])=>[Math.floor(x),Math.floor(y)]);gStandAt(o,v);gCommit([ai])}
+  if(arrived){v.path=null;v.busy=1;const goal=v.goal;
    later(()=>{const g=world.objs[ai];if(!g||g.t!=='golem'||!g.run||g.pz){v.busy=0;return}
     (goal==='box'?gAtBox(ai,v):gAtMaster(ai,v)).catch(e=>console.warn('golem',e)).finally(()=>{v.busy=0})},.45)}}}
 function gStep(v,path,dt){if(!path||!path.length){v.moving=0;return true}const [tx,ty]=path[0],dx=tx-v.x,dy=ty-v.y,d=Math.hypot(dx,dy),st=GOLEM_SPD*dt;
@@ -3266,114 +3519,120 @@ function golemList(list,x0,x1,y0,y1){if(mode!=='play'||!world)return;for(const k
  if(r&&r.kind==='ent')return r;const d=DIRS[p.dir],fx=p.x+d[0]*.6,fy=p.y-.2+d[1]*.6;let best=null,bd=1.15;
  for(const [k,o] of hid){const v=GV[k];const dd=Math.hypot(v.x-fx,v.y-.4-fy);if(dd<bd){bd=dd;best={kind:'obj',x:k%W,y:(k/W)|0,i:k,o}}}
  return best||r}}
-// ---- who may use a chest: its owner, plus players the owner allowed (multiplayer)
+// ---- shared world: every player on the server may use every ordinary chest and storage object.
+// (The old per-chest access lists at rooms/<id>/acl are no longer read or written; nothing was deleted.)
 const ACL={key:null,unsub:null,map:{}};
 const aclWk=()=>(!mp.meta||world.id===mp.meta.world)?'home':world.id;
 const aclBase=()=>'rooms/'+mp.rid+'/acl/'+aclWk();
-setInterval(()=>{const k=mp.active&&world&&mp.rid?mp.rid+'/'+aclWk():null;if(k===ACL.key)return;if(ACL.unsub){try{ACL.unsub()}catch(e){}ACL.unsub=null}ACL.map={};ACL.key=k;if(!k)return;
- try{ACL.unsub=fbD.onValue(RR(aclBase()),sn=>{ACL.map=sn.val()||{};if(!$('panel').hidden&&panelTab==='storage')renderPanel()},e=>console.warn('chest access',e))}catch(e){console.warn(e)}},800);
-function chestUse(o,i){if(!mp.active||!o||!o.ow)return true;const me=acct.user&&acct.user.uid;if(o.ow===me)return true;if(i==null)i=world.objs.indexOf(o);const a=ACL.map[i];return !!(a&&a.ow===o.ow&&a.a&&a.a[me])}
+function chestUse(o,i){return true}
 const isChest=o=>o&&(o.t==='box'||o.t==='mchest');
-function aclAllow(uid,idx){const me=acct.user.uid,up={};for(const i of idx){up[i+'/ow']=me;up[i+'/a/'+uid]=true}
- return fbD.update(RR(aclBase()),up).then(()=>{toast(vname(uid)+' can now use '+(idx.length>1?idx.length+' of your chests':'this chest')+'.','good');return true}).catch(e=>{console.warn(e);toast('The server refused the change ('+((e&&(e.code||e.message))||'error')+'). If you are the game owner, publish the latest database.rules.json.','bad');return false})}
-function aclRemove(uid,i){return fbD.remove(RR(aclBase()+'/'+i+'/a/'+uid)).then(()=>toast(vname(uid)+' can no longer use this chest.','good')).catch(e=>toast('The server refused the change.','bad'))}
+// everything opened in the storage panel whose contents live on the server: chests, nests, troughs, shelters
+const isStore=o=>isChest(o)||!!(o&&['nest','ftrough','shelter'].includes(o.t));
+function aclAllow(uid,idx){toast('Chests are shared with everyone on this server now.','good');return Promise.resolve(true)}
+function aclRemove(uid,i){return Promise.resolve(true)}
 let chestIdx=-1; // tile of the chest open in the panel (its object is replaced when another player changes it)
-function chestNow(){if(storageObj&&isChest(storageObj)&&chestIdx>=0){const o=world.objs[chestIdx];if(o&&o.t===storageObj.t){storageObj=o;return o}}return storageObj}
+function chestNow(){if(storageObj&&isStore(storageObj)&&chestIdx>=0){const o=world.objs[chestIdx];if(o&&o.t===storageObj.t){storageObj=o;return o}}return storageObj}
 // ---- ownership, placing, picking up
 {const _pb=placeBuild;placeBuild=function(){const b=build,id=b&&b.id,pl=id&&ITEMS[id]&&ITEMS[id].place;const bt=pl?buildTarget():null;const was=bt?world.objs[I(bt.x,bt.y)]:null;_pb();
  if(!['box','mchest','golem'].includes(pl)||!inb(bt.x,bt.y))return;const i=I(bt.x,bt.y);if(!world.objs[i]||world.objs[i]===was||world.objs[i].t!==pl)return;const o=world.objs[i];
- if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||'';fbD.remove(RR(aclBase()+'/'+i)).catch(()=>{})} // a fresh chest starts private
+ if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''} // who placed it (shown to players; it gives no extra rights)
  if(o.t==='mchest'){o.items=Array(MCH_SLOTS).fill(null);toast('Master Storage Chest placed. Put unsorted items in it, then talk to your Stone Golem.','good')}
  if(o.t==='golem'){o.nm='Stone Golem';o.gx=(i%W)+.5;o.gy=((i/W)|0)+.75;o.mi=-1;o.run=0;o.act='Waiting for orders.';GV[i]={x:o.gx,y:o.gy,f:0};const m=gFindMaster(o,i);if(m>=0)o.mi=m;
-  banner('Stone Golem','Ready to organize',m>=0?'Talk to it and choose Start Organizing.':'Place a Master Storage Chest within '+GOLEM_R+' tiles, then talk to it.')}
+  banner('Stone Golem','Ready to organize',m>=0?'Talk to it and choose Start Organizing.':'Place a Master Storage Chest within '+GOLEM_R+' blocks, then talk to it.')}
  if(mp.active)gCommit([i])}}
 {const _ew=ensureWorld;ensureWorld=function(...a){const r=_ew(...a);for(const k in GV)delete GV[k];return r}}
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&['box','mchest','golem'].includes(t.o.t)){const o=t.o,i=t.i;
-  if(!gMine(o)){toast('This belongs to '+(o.on||'another player')+'.','bad');return}
-  if(o.t==='golem'){if(o.run&&!o.pz){toast('Pause your golem before picking it up.','bad');return}
-   const mi=o.mi;if(mi>=0&&world.objs[mi]&&world.objs[mi].gc){gSettle(mi).then(()=>toast('Your golem put its load back first. Pick it up again.','good'));return}delete GV[i]}
+  if(o.t==='golem'){if(o.run&&!o.pz){toast('Pause the golem before picking it up.','bad');return}
+   const mi=o.mi;if(mi>=0&&world.objs[mi]&&world.objs[mi].gc){gSettle(mi).then(()=>toast('The golem put its load back first. Pick it up again.','good'));return}
+   if(mp.active){objTxn(i,q=>{if(q.t!=='golem'||(q.run&&!q.pz))return false;return '0'}).then(r=>{if(!r){toast('Someone just gave the golem an order. Try again.','bad');return}delete GV[i];invAdd('golem',1);SFX.pick();toast('Picked up the Stone Golem.');uiDirty()});return}
+   delete GV[i]}
   if(isChest(o)&&mp.active){ // removing a chest is a transaction too, so items another player just stored are never lost
    if(chestBusy)return;if((o.items||[]).some(Boolean)||o.gc){toast('Empty it first.','bad');return}
    objTxn(i,q=>{if((q.items||[]).some(Boolean)||q.gc)return false;return '0'}).then(r=>{if(!r){toast('Someone just put something in it. Empty it first.','bad');return}
-    fbD.remove(RR(aclBase()+'/'+i)).catch(()=>{});invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'. Place it again from your bag.');uiDirty()});return}}
+    invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'. Place it again from your bag.');uiDirty()});return}}
  _pu()}}
 {const _ia=interact;interact=function(t){const o=t&&t.o;
- if(t&&t.kind==='obj'&&o&&o.t==='golem'&&!gMine(o)){toast('This Stone Golem belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
- if(t&&t.kind==='obj'&&isChest(o)&&!chestUse(o,t.i)){toast('This '+OBJ[o.t].n+' belongs to '+(o.on||'another player')+'. Ask them to let you use it.','bad');SFX.error();return}
- if(t&&t.kind==='obj'&&isChest(o))chestIdx=t.i;
- if(t&&t.kind==='obj'&&o&&o.t==='mchest'){gItems(o);if(o.gc&&gMine(o)){const busy=Object.keys(GV).some(k=>{const g=world.objs[k];return g&&g.t==='golem'&&g.mi===t.i&&g.run})||null;if(!busy)gSettle(t.i)}openStorage(o,'Master Storage Chest');return}
+ if(t&&t.kind==='obj'&&isStore(o))chestIdx=t.i;
+ if(t&&t.kind==='obj'&&o&&o.t==='mchest'){gItems(o);if(o.gc){const busy=Object.keys(GV).some(k=>{const g=world.objs[k];return g&&g.t==='golem'&&g.mi===t.i&&g.run})||null;if(!busy)gSettle(t.i)}openStorage(o,'Master Storage Chest');return}
  if(t&&t.kind==='obj'&&o&&o.t==='golem'){golemMenu(t.i);return}
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o){const o=t.o;
- if(o.t==='golem'&&!gMine(o))return 'Stone Golem ('+(o.on||'another player')+'\'s)';
- if(isChest(o)&&!chestUse(o,t.i))return OBJ[o.t].n+' ('+(o.on||'another player')+'\'s)';
  if(o.t==='golem')return 'Talk to '+(o.nm||'Stone Golem')+' · '+(o.pz?'Paused':o.run?'Working':'Idle');
- if(o.t==='box'&&o.lb&&ITEMS[o.lb])return 'Open '+ITEMS[o.lb].n+' box ('+gCount(o,o.lb)+')'+(gMine(o)?'':' · shared');
- if(isChest(o)&&!gMine(o))return 'Open '+OBJ[o.t].n+' · shared by '+(o.on||'its owner')}
+ if(o.t==='box'&&o.lb&&ITEMS[o.lb])return 'Open '+ITEMS[o.lb].n+' box ('+gCount(o,o.lb)+')'}
  return _pf(t)}}
-// ---- golem control menu
-function golemMenu(ai){const o=world.objs[ai];if(!o)return;const m=o.mi>=0?world.objs[o.mi]:null;
+// ---- golem control menu (any player on the server)
+function gHostName(o){if(!mp.active)return '';const me=acct.user&&acct.user.uid,here=[me];for(const u in mp.roster){const r=mp.roster[u];if(u!==me&&rosterLive(r)&&r.w===world.id)here.push(u)}here.sort();return here[0]===me?'you':vname(here[0])}
+function golemMenu(ai){const o=world.objs[ai];if(!o)return;gCfgNE=!!o.ne;const m=o.mi>=0?world.objs[o.mi]:null;
  const st=o.pz?'Paused':o.run?'Working':'Idle';const carry=o.cy&&ITEMS[o.cy.id]?' · carrying '+o.cy.n+' '+esc(ITEMS[o.cy.id].n):'';
  const boxes=(o.mi>=0?gBoxes(o.mi,o.ow):[]);const lbs=[...new Set(boxes.map(i=>boxLabel(world.objs[i])))];
+ const waiting=m&&m.t==='mchest'?gItems(m).filter(q=>q&&!q.e).reduce((a,q)=>a+q.n,0):0;
  const body='<p><b>'+esc(o.nm||'Stone Golem')+'</b> · '+st+carry+'</p><p class="stock">'+esc(o.act||'Waiting for orders.')+'</p>'+
-  '<p>Master Storage Chest: '+(m&&m.t==='mchest'?'linked ('+gItems(m).filter(Boolean).reduce((a,q)=>a+q.n,0)+' items waiting)':'none within '+GOLEM_R+' tiles')+'<br>Labelled Storage Boxes nearby: '+boxes.length+(lbs.length?' ('+lbs.map(id=>esc(ITEMS[id].n)).join(', ')+')':'')+'</p>';
+  '<p>Master Storage Chest: '+(m&&m.t==='mchest'?'linked at '+(o.mi%W)+', '+((o.mi/W)|0)+' ('+waiting+' items waiting)':'none linked yet (nearest within '+GOLEM_R+' blocks is used)')+
+  '<br>Working area: '+GOLEM_R+' blocks around the Master Storage Chest<br>Labelled Storage Boxes in the area: '+boxes.length+(lbs.length?' ('+lbs.map(id=>esc(ITEMS[id].n)).join(', ')+')':'')+
+  '<br>Sorting progress: '+(o.sn|0)+' stored this run · '+waiting+' still in the Master Storage Chest'+
+  '<br>Empty labelled chests: '+(o.ne?'not used (only tops up chests that already hold the item)':'used after the partly filled ones are full')+'</p>'+
+  (mp.active?'<p class="stock">Shared golem: every player on this server can give it orders.'+(o.on?' Placed by '+esc(o.on)+'.':'')+' Its walking runs on '+esc(gHostName(o))+'\'s game.</p>':'');
  const b=[];if(!o.run)b.push({label:'Start Organizing',primary:1,fn:()=>gStart(ai)});
  else if(o.pz)b.push({label:'Resume Organizing',primary:1,fn:()=>gPause(ai,0)});else b.push({label:'Pause Organizing',fn:()=>gPause(ai,1)});
- b.push({label:'Check Sorting Status',fn:()=>golemStatus(ai)},{label:'View Error Log',fn:()=>golemLog(ai)},{label:'View Unsorted Items',fn:()=>golemUnsorted(ai)},{label:'Rename Golem',fn:()=>golemRename(ai)},{label:'Close'});
+ b.push({label:'Check Sorting Status',fn:()=>golemStatus(ai)},{label:'View Error Log',fn:()=>golemLog(ai)},{label:'View Unsorted Items',fn:()=>golemUnsorted(ai)},{label:'Change Master Chest',fn:()=>golemMaster(ai)},{label:'Sorting Settings',fn:()=>golemSettings(ai)},{label:'Rename Golem',fn:()=>golemRename(ai)},{label:'Close'});
  dlg({title:'Stone Golem',body,buttons:b})}
-function golemStatus(ai){const o=world.objs[ai];if(!o)return;const mi=o.mi>=0?o.mi:gFindMaster(o,ai);const rows=[];
+function golemStatus(ai){const o=world.objs[ai];if(!o)return;gCfgNE=!!o.ne;const mi=o.mi>=0?o.mi:gFindMaster(o,ai);const rows=[];
  if(mi>=0){const per={};for(const i of gBoxes(mi,o.ow)){const b=world.objs[i];{const k=boxLabel(b);(per[k]=per[k]||[]).push(i)}}
-  for(const id in per){per[id].sort((a,c)=>a-c);rows.push('<li><b>'+esc(ITEMS[id].n)+'</b>: '+per[id].map((i,k)=>'Chest '+(k+1)+' '+gCount(world.objs[i],id)+'/'+(gCount(world.objs[i],id)+gSpace(world.objs[i],id))).join(' · ')+'</li>')}}
- dlg({title:esc(o.nm||'Stone Golem')+' — status',body:'<p class="stock">'+esc(o.act||'Waiting for orders.')+'</p>'+(rows.length?'<ul>'+rows.join('')+'</ul>':'<p>No labelled Storage Boxes near the Master Storage Chest yet. Open a Storage Box and give it an item label.</p>'),buttons:[{label:'Back',fn:()=>golemMenu(ai)}]})}
-function golemUnsorted(ai){const o=world.objs[ai];if(!o)return;const mi=o.mi>=0?o.mi:gFindMaster(o,ai),m=mi>=0?world.objs[mi]:null;
+  for(const id in per){per[id].sort((a,c)=>a-c);rows.push('<li><b>'+esc(ITEMS[id].n)+'</b>: '+per[id].map((i,k)=>'Chest '+(k+1)+' '+gCount(world.objs[i],id)+'/'+(gCount(world.objs[i],id)+gSpace(world.objs[i],id))).join(' · ')+'</li>')}
+  // chests with a label just outside the working area are listed so nobody wonders why they stay empty
+  const out=objsOf('box').filter(i=>{const b=world.objs[i];const d=gDist(i,mi);return b&&boxLabel(b)&&d>GOLEM_R&&d<=GOLEM_R+40});
+  if(out.length)rows.push('<li style="color:var(--coral)">'+out.length+' labelled chest'+(out.length>1?'s are':' is')+' outside the working area ('+out.slice(0,4).map(i=>esc(ITEMS[boxLabel(world.objs[i])].n)+' at '+(i%W)+', '+((i/W)|0)+', '+Math.round(gDist(i,mi))+' blocks').join('; ')+'). The golem will not go there.</li>')}
+ dlg({title:esc(o.nm||'Stone Golem')+' — status',body:'<p class="stock">'+esc(o.act||'Waiting for orders.')+'</p><p>Stored this run: '+(o.sn|0)+'</p>'+(rows.length?'<ul>'+rows.join('')+'</ul>':'<p>No labelled Storage Boxes near the Master Storage Chest yet. Open a Storage Box and give it an item label.</p>'),buttons:[{label:'Back',fn:()=>golemMenu(ai)}]})}
+function golemUnsorted(ai){const o=world.objs[ai];if(!o)return;gCfgNE=!!o.ne;const mi=o.mi>=0?o.mi:gFindMaster(o,ai),m=mi>=0?world.objs[mi]:null;
  if(!m||m.t!=='mchest'){dlg({title:'Unsorted items',body:'<p>No Master Storage Chest is linked.</p>',buttons:[{label:'Back',fn:()=>golemMenu(ai)}]});return}
  const tot={};for(const q of gItems(m))if(q)tot[q.id]=(tot[q.id]||0)+q.n;
- const rows=Object.keys(tot).map(id=>{const bi=gPickBox(mi,o.ow,id),any=gBoxes(mi,o.ow).some(i=>boxLabel(world.objs[i])===id);
-  return '<li>'+tot[id]+' × <b>'+esc(ITEMS[id].n)+'</b> — '+(bi>=0?'has a chest':any?'all '+esc(ITEMS[id].n)+' chests are full':'no chest found for '+esc(ITEMS[id].n))+'</li>'});
+ const rows=Object.keys(tot).map(id=>{const bi=gPickBox(mi,o.ow,id),any=gBoxes(mi,o.ow).some(i=>boxLabel(world.objs[i])===id),far=!any&&gScan(mi,o.ow,id).some(q=>q.far);
+  return '<li>'+tot[id]+' × <b>'+esc(ITEMS[id].n)+'</b> — '+(bi>=0?'has a chest':any?'all '+esc(ITEMS[id].n)+' chests are full':far?'its chest is outside the '+GOLEM_R+'-block working area':'no chest found for '+esc(ITEMS[id].n))+'</li>'});
  dlg({title:'Unsorted items',body:rows.length?'<ul>'+rows.join('')+'</ul>':'<p>Master Storage Chest Empty.</p>',buttons:[{label:'Back',fn:()=>golemMenu(ai)}]})}
+function golemMaster(ai){const o=world.objs[ai];if(!o)return;const list=gMasters(o,ai);
+ if(o.run&&!o.pz){dlg({title:'Change Master Chest',body:'<p>Pause the golem first.</p>',buttons:[{label:'Back',fn:()=>golemMenu(ai)}]});return}
+ if(o.mi>=0&&world.objs[o.mi]&&world.objs[o.mi].gc){dlg({title:'Change Master Chest',body:'<p>The golem still has a load from its current Master Storage Chest. Resume it until the load is stored.</p>',buttons:[{label:'Back',fn:()=>golemMenu(ai)}]});return}
+ if(!list.length){dlg({title:'Change Master Chest',body:'<p>No Master Storage Chest within '+GOLEM_R+' blocks of the golem.</p>',buttons:[{label:'Back',fn:()=>golemMenu(ai)}]});return}
+ dlg({title:'Change Master Chest',body:'<p>Pick the Master Storage Chest this golem works from. Its '+GOLEM_R+'-block working area is measured from that chest.</p>',
+  buttons:list.slice(0,6).map(([i,d])=>{const m=world.objs[i];return {label:(i===o.mi?'✓ ':'')+'At '+(i%W)+', '+((i/W)|0)+' · '+Math.round(d)+' blocks'+(m.on?' · '+m.on:''),primary:i===o.mi,fn:()=>{
+   if(i===o.mi){golemMenu(ai);return}gOrder(ai,q=>{if(q.run&&!q.pz)return false;q.mi=i;q.cy=null;q.dst=-1;q.pth=[];q.miss=[];q.act='Linked to a new Master Storage Chest.'},v=>{}).then(r=>{if(r){toast('Master Storage Chest changed.','good');golemMenu(ai)}else toast('Someone just gave the golem an order. Try again.','bad')})}}}).concat([{label:'Back',fn:()=>golemMenu(ai)}])})}
+function golemSettings(ai){const o=world.objs[ai];if(!o)return;
+ dlg({title:'Sorting settings',body:'<p>Partly filled matching chests are always filled first, fullest first. You choose what happens when they are all full:</p>',buttons:[
+  {label:(o.ne?'':'✓ ')+'Then fill empty labelled chests',primary:!o.ne,fn:()=>golemSet(ai,0)},{label:(o.ne?'✓ ':'')+'Only top up chests that already hold it',primary:!!o.ne,fn:()=>golemSet(ai,1)},{label:'Back',fn:()=>golemMenu(ai)}]})}
+function golemSet(ai,ne){gOrder(ai,q=>{if(!!q.ne===!!ne)return false;if(ne)q.ne=1;else delete q.ne}).then(r=>{if(r)toast('Setting saved.','good');golemMenu(ai)})}
 function golemRename(ai){const o=world.objs[ai];if(!o)return;
  dlg({title:'Rename golem',body:'<p>Names can be 1 to 16 letters, numbers or spaces.</p><input id="golemName" class="inp" maxlength="16" value="'+esc(o.nm||'Stone Golem')+'" style="width:100%;font-size:18px;padding:8px">',buttons:[{label:'Cancel',fn:()=>golemMenu(ai)},{label:'Save name',primary:1,fn:()=>{
-  const v=(($('golemName')||{}).value||'').trim().replace(/\s+/g,' ');if(!/^[A-Za-z0-9 ]{1,16}$/.test(v)){toast('Use 1 to 16 letters, numbers or spaces.','bad');return}o.nm=v;gCommit([ai]);toast('Your golem is now called '+v+'.','good');golemMenu(ai)}}]});
+  const v=(($('golemName')||{}).value||'').trim().replace(/\s+/g,' ');if(!/^[A-Za-z0-9 ]{1,16}$/.test(v)){toast('Use 1 to 16 letters, numbers or spaces.','bad');return}
+  gOrder(ai,q=>{q.nm=v}).then(r=>{if(r){toast('The golem is now called '+v+'.','good');golemMenu(ai)}})}}]});
  setTimeout(()=>{const i=$('golemName');if(i){i.focus();i.select()}},50)}
 // ---- exact item-name labels on Storage Boxes, and the sharing card
 function labelFromName(v){return itemIdFromName(v)}
-function accessCard(o){if(!mp.active||!o||!o.ow)return '';const i=gIdx(o),me=acct.user&&acct.user.uid;
- if(o.ow!==me)return '<div class="card" style="margin-bottom:8px"><p class="stock" style="margin:0">Shared with you by '+esc(o.on||vname(o.ow))+'. You can take and store items.</p></div>';
- const a=(ACL.map[i]&&ACL.map[i].ow===me&&ACL.map[i].a)||{},who=Object.keys(a);
- const online=Object.keys(mp.others||{}).filter(u=>u!==me&&!a[u]&&(mp.roster?mp.roster[u]!==undefined||mp.others[u]:1));
- return '<div class="card" style="margin-bottom:8px"><h3>Who can use this chest</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">'+(who.length?'You, and:':'Only you. Allow players on this server to take and store items here.')+'</p>'+
-  (who.length?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+who.map(u=>'<span class="stock" style="display:inline-flex;gap:6px;align-items:center">'+esc(vname(u))+' <button class="btn sm coral" data-acrm="'+esc(u)+'">Remove</button></span>').join('')+'</div>':'')+
-  (online.length?'<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="acSel" class="inp" style="flex:1;min-width:140px;padding:7px">'+online.map(u=>'<option value="'+esc(u)+'">'+esc(vname(u,(mp.others[u]||{}).n))+'</option>').join('')+'</select><button class="btn sm" data-acadd="1">Allow</button><button class="btn sm alt" data-acall="1">Allow on all my chests here</button></div>':'<p style="color:var(--mute);font-size:13px;margin:0">Players appear here while they are on this server.</p>')+'</div>'}
+function accessCard(o){if(!mp.active||!o)return '';
+ return '<div class="card" style="margin-bottom:8px"><p class="stock" style="margin:0">Shared: every player on this server can open, fill, empty, label and break it.'+(o.on?' Placed by '+esc(o.on)+'.':'')+'</p></div>'}
 {const _rs=renderStorage;renderStorage=function(){const o=chestNow();let h=_rs();if(!o)return h;
  const acc=accessCard(o);
  if(o.t==='mchest'){const c=o.gc&&ITEMS[o.gc.id]?'<p class="stock">Your golem is carrying '+o.gc.n+' '+esc(ITEMS[o.gc.id].n)+' from here.</p>':'';
-  return acc+'<p class="stock">Put unsorted items here. The owner\'s Stone Golem carries each one to a Storage Box labelled with its exact item name.</p>'+c+h}
+  return acc+'<p class="stock">Put unsorted items here. A Stone Golem linked to this chest carries each one to a Storage Box labelled with its exact item name (up to '+GOLEM_R+' blocks away).</p>'+c+h}
  if(o.t!=='box')return h;
  if(!document.getElementById('itemNames')){const dl=document.createElement('datalist');dl.id='itemNames';dl.innerHTML=Object.values(ITEMS).map(it=>it.n).filter((n,i,a)=>a.indexOf(n)===i).sort().map(n=>'<option value="'+esc(n)+'">').join('');document.body.appendChild(dl)}
  const lb=o.lb&&ITEMS[o.lb]?ITEMS[o.lb].n:'';
- if(!gMine(o))return acc+(lb?'<p class="stock">Labelled: '+esc(lb)+'</p>':'')+h;
- return acc+'<div class="card" style="margin-bottom:8px"><h3>Item label'+(lb?': '+esc(lb):'')+'</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">A labelled box takes one exact item. Your Stone Golem fills it from the Master Storage Chest.</p>'+
+ return acc+'<div class="card" style="margin-bottom:8px"><h3>Item label'+(lb?': '+esc(lb):'')+'</h3><p style="color:var(--mute);font-size:13px;margin:0 0 6px">A labelled box takes one exact item. Stone Golems fill it from a Master Storage Chest.</p>'+
   '<div style="display:flex;gap:6px;flex-wrap:wrap"><input id="boxLabel" class="inp" list="itemNames" maxlength="40" placeholder="Exact item name, e.g. Wood" value="'+esc(lb)+'" style="flex:1;min-width:150px;padding:7px"><button class="btn sm" data-blabel="1">'+(lb?'Rename label':'Save label')+'</button>'+(lb?'<button class="btn sm coral" data-blabel="0">Remove label</button>':'')+'</div></div>'+h}}
 function gIdx(o){if(o&&o===chestNow()&&chestIdx>=0)return chestIdx;return world.objs.indexOf(o)}
 $('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s||!storageObj)return;const d=b.dataset,o=chestNow(),i=gIdx(o);
- if(d.acadd!==undefined||d.acall!==undefined||d.acrm!==undefined){e.stopImmediatePropagation();if(!mp.active||!gMine(o)||i<0)return;
-  if(d.acrm!==undefined){aclRemove(d.acrm,i);return}const u=($('acSel')||{}).value;if(!u)return;
-  const idx=d.acall!==undefined?world.objs.map((q,k)=>isChest(q)&&q.ow===acct.user.uid?k:-1).filter(k=>k>=0):[i];aclAllow(u,idx);return}
  if(d.blabel===undefined)return;e.stopImmediatePropagation();if(i<0)return;
- if(!gMine(o)){toast('Only '+(o.on||'the owner')+' can label this box.','bad');return}
- if(d.blabel==='0'){objTxn(i,q=>{if(mp.active&&q.ow&&q.ow!==acct.user.uid)return false;delete q.lb}).then(r=>{if(r){toast('Label removed.','good');renderPanel()}});return}
+ if(d.blabel==='0'){objTxn(i,q=>{if(q.t!=='box')return false;delete q.lb}).then(r=>{if(r){toast('Label removed.','good');renderPanel()}});return}
  const v=($('boxLabel')||{}).value,id=labelFromName(v);if(!id){toast('No item is called "'+String(v||'').trim()+'". Pick a name from the list.','bad');return}
- // labelling works whatever is inside; in multiplayer it also claims a shared box from before ownership existed
- objTxn(i,q=>{if(mp.active){if(q.ow&&q.ow!==acct.user.uid)return false;if(!q.ow){q.ow=acct.user.uid;q.on=mp.name||''}}q.lb=id}).then(r=>{if(!r)return;
+ // labelling works whatever is inside, for any player
+ objTxn(i,q=>{if(q.t!=='box')return false;q.lb=id}).then(r=>{if(!r)return;
   const other=(r.items||[]).filter(q=>q&&q.id!==id).length;toast('Label set: '+ITEMS[id].n+'.'+(other?' The other items already inside stay; new items you add must be '+ITEMS[id].n+'.':''),'good');renderPanel()})},true);
 /* ---- moving items in and out. Multiplayer: a server transaction on the chest's latest contents,
    and your bag changes only after the server accepted it (so nothing is taken or stored twice). */
 function bagRoom(id){const mx=maxStack(id);let f=0;for(const q of s.inv)if(!q)f+=mx;else if(q.id===id&&mx>1)f+=mx-q.n;return f}
 $('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!s||!storageObj)return;const o=chestNow(),d=b.dataset;
  if(d.st===undefined&&d.bs===undefined)return;
- if(isChest(o)&&!chestUse(o,gIdx(o))){e.stopImmediatePropagation();toast('This belongs to '+(o.on||'another player')+'.','bad');return}
  if(d.bs!==undefined&&o.t==='box'&&o.lb){const sl=s.inv[+d.bs];if(sl&&sl.id!==o.lb){e.stopImmediatePropagation();toast('This box is labelled '+ITEMS[o.lb].n+'. Put '+ITEMS[sl.id].n+' in the Master Storage Chest or another box.','bad');return}}
- if(!mp.active||!isChest(o))return; // single player: the normal storage code
+ if(!mp.active||!isStore(o))return; // single player: the normal storage code
  e.stopImmediatePropagation();if(chestBusy)return;const i=gIdx(o);if(i<0)return;
  if(d.st!==undefined){const k=+d.st,sl=(o.items||[])[k];if(!sl)return;const id=sl.id,dd=sl.d,ee=sl.e,room=bagRoom(id);if(room<=0){toast('Your bag is full.','bad');return}let got=0;
   objTxn(i,q=>{got=0;const z=(q.items||[])[k];if(!z||z.id!==id||(dd!==undefined&&z.d!==dd)||(z.e||'')!==(ee||''))return false;got=Math.min(z.n,room);z.n-=got;if(!z.n)q.items[k]=null}).then(r=>{if(r&&got){invAdd(id,got,dd,ee);SFX.click()}else if(!r)toast('Someone else just moved that. Try again.','bad');renderPanel();uiDirty()});return}
@@ -3429,7 +3688,7 @@ const IG_SESS=Math.random().toString(36).slice(2,10);
 let igThreat=null;
 {const _hp=hurtPlayer;hurtPlayer=function(d,e){if(e&&e.t&&!e.pet)igThreat={e,t:T};return _hp(d,e)}}
 {const _at=attack;attack=function(e){if(e&&!e.pet)igThreat={e,t:T};return _at(e)}}
-function igMine(o){return golemMine(o)}
+function igMine(o){return simHost(o,true)} // runs on its placer's game while they are in this world, otherwise on one agreed player's game
 function igSync(i,force){const o=world.objs[i],L=IGL[i];if(!o||!L)return;const now=Date.now();
  const moved=Math.hypot((o.gx||0)-L.x,(o.gy||0)-L.y)>.25,hpc=Math.round(o.hp||0)!==Math.round(L.hp);
  if(!force&&!(moved||hpc||L.atkNew)&&now-(L.lastSync||0)<8000)return;if(!force&&now-(L.lastSync||0)<900)return;
@@ -3485,7 +3744,7 @@ function igBrain(i,o,L,dt){const h=igHome(i),dHome=Math.hypot(L.x-h.x,L.y-h.y);L
  L.stuckT=(L.stuckT||0)+dt;if(L.stuckT>1.6){if(Math.hypot(L.x-L.stuckAt[0],L.y-L.stuckAt[1])<.15)L.path=null;L.stuckT=0;L.stuckAt=[L.x,L.y]} // never get stuck on a wall
  if(done){L.path=null;L.wait=1.2+Math.random()*2.8}}
 let igList_=[],igScanT=0;
-function igTick(dt){if(!world||mode!=='play')return;igScanT-=dt;if(igScanT<=0){igScanT=1;igList_=[];for(let i=0;i<world.objs.length;i++){const o=world.objs[i];if(o&&o.t==='igspawn')igList_.push(i)}
+function igTick(dt){if(!world||mode!=='play')return;igScanT-=dt;if(igScanT<=0){igScanT=1;igList_=[];for(const i of objsOf('igspawn')){const o=world.objs[i];if(o&&o.t==='igspawn')igList_.push(i)}
   for(const k in IGL)if(!world.objs[k]||world.objs[k].t!=='igspawn')delete IGL[k];for(const k in IGV)if(!world.objs[k]||world.objs[k].t!=='igspawn')delete IGV[k]}
  const now=Date.now();
  for(const i of igList_){const o=world.objs[i];if(!o||o.t!=='igspawn')continue;
@@ -3514,11 +3773,10 @@ function igDraw(c,i){const L=IGL[i]||IGV[i],o=world.objs[i];if(!L||!o)return;con
  if(id!=='igspawn'||!bt||!inb(bt.x,bt.y))return;const i=I(bt.x,bt.y),o=world.objs[i];if(!o||o===was||o.t!=='igspawn')return;
  if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}o.en=1;o.st='off';o.gen=0;o.hp=0;
  banner('Iron Golem Spawner','Guarding 25 blocks','Your Iron Golem is being built. Talk to the spawner to see its status.');if(mp.active)gCommit([i])}}
-{const _ia=interact;interact=function(t){const o=t&&t.o;if(t&&t.kind==='obj'&&o&&o.t==='igspawn'){if(!igMine(o)){toast('This Iron Golem Spawner belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}igMenu(t.i);return}return _ia(t)}}
-{const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o&&t.o.t==='igspawn'){const o=t.o;if(!igMine(o))return 'Iron Golem Spawner ('+(o.on||'another player')+'\'s)';
+{const _ia=interact;interact=function(t){const o=t&&t.o;if(t&&t.kind==='obj'&&o&&o.t==='igspawn'){igMenu(t.i);return}return _ia(t)}}
+{const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o&&t.o.t==='igspawn'){const o=t.o;
   return 'Manage Iron Golem Spawner · '+(o.en===0?'Off':o.st==='alive'?'Golem on patrol':o.st==='dead'?'Rebuilding':'Starting')}return _pf(t)}}
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&t.o.t==='igspawn'){const o=t.o,i=t.i;
-  if(!igMine(o)){toast('This belongs to '+(o.on||'another player')+'.','bad');return}
   // removing the spawner stops respawning; its golem powers down where it stands
   objTxn(i,()=> '0').then(r=>{if(!r)return;const L=IGL[i];if(L)emit(L.x*16,(L.y-.8)*16,'smoke',16);delete IGL[i];delete IGV[i];invAdd('igspawn',1);SFX.pick();toast('Picked up the Iron Golem Spawner. Its golem powered down.');uiDirty()});return}
  _pu()}}
@@ -3639,14 +3897,19 @@ const isWet=o=>(o.wu||0)>Date.now();
 function cropSettle(o,now=Date.now()){o.gp=Math.round(cropGrowth(o,now));o.lu=now}
 function soilFactor(x,y){const g=world.g[I(x,y)];return g===G.JUNGLE?1.15:g===G.GRASS?1.05:g===G.SAND?.85:1}
 const SOIL_N=f=>f>=1.15?'rich jungle soil':f>=1.05?'good soil':f<.9?'sandy soil (slower)':'ordinary soil';
-// ---- who may tend a plot (owner, or players they allowed, like chests)
-const farmUse=(o,i)=>chestUse(o,i);
+// ---- farms are shared: every player may plant, water, harvest and clear any plot
+const farmUse=(o,i)=>true;
 // ---- ground drops (harvest with a full bag, eggs without a nest)
 function dropGround(id,n,x,y){let left=n;const tx=Math.floor(x),ty=Math.floor(y);
  for(let r=0;r<=3&&left>0;r++)for(let dy=-r;dy<=r&&left>0;dy++)for(let dx=-r;dx<=r&&left>0;dx++){const gx=tx+dx,gy=ty+dy;if(!inb(gx,gy)||solidAt(gx,gy)||WATERG[world.g[I(gx,gy)]])continue;const i=I(gx,gy);let o=world.objs[i];
-  if(o&&o.t!=='gdrop')continue;if(o&&mp.active&&o.ow&&o.ow!==acct.user.uid)continue;if(!o){o=world.objs[i]={t:'gdrop',items:[]};if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}}
-  o.items=(o.items||[]);while(o.items.length<8)o.items.push(null);const a=gAddItems(o.items,id,left);if(a>0){left-=a;if(mp.active)gCommit([i])}}
+  if(o&&o.t!=='gdrop')continue;if(!o){o=world.objs[i]={t:'gdrop',items:[]};if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}}
+  o.items=(o.items||[]);while(o.items.length<8)o.items.push(null);const a=gAddItems(o.items,id,left);if(a>0){left-=a;if(mp.active)dropSave(i,id,a)}}
  return n-left}
+// multiplayer: the pile is added to as a transaction on the server's copy, so two players dropping at once lose nothing
+function dropSave(i,id,n){const key=mpWBase(world.id)+'obj/'+idxToKey(i);const mine={t:'gdrop',items:Array(8).fill(null)};if(acct.user){mine.ow=acct.user.uid;mine.on=mp.name||''}
+ fbD.runTransaction(RR(key),cur=>{let q=null;if(cur&&cur!=='0'){try{q=objDec(JSON.parse(cur))}catch(e){return}if(!q||q.t!=='gdrop')return}if(!q)q=JSON.parse(JSON.stringify(mine));q.items=q.items||[];while(q.items.length<8)q.items.push(null);
+   if(gAddItems(q.items,id,n)<n)return;return mpStr(q)},{applyLocally:false})
+  .then(res=>{if(!res.committed){toast('Some items could not be dropped here.','bad');return}const v=res.snapshot.val();world.objs[i]=objDec(JSON.parse(v));mp.snapO[i]=v;objsDirty()}).catch(e=>console.warn('drop',e))}
 function gainOrDrop(id,n,x,y){const a=gain(id,n,x,y);if(a<n){const d=dropGround(id,n-a,x,y);floatText((x+.5)*16,(y-.2)*16,(n-a)+' '+ITEMS[id].n+' on the ground','#ffe58a');return a+d}return a}
 SP.gdrop=o=>{const q=(o.items||[]).find(Boolean);return ['gd'+(q?q.id:''),16,16,c=>{R(c,3,11,10,3,'rgba(0,0,0,.2)');if(q){try{c.drawImage(icon(q.id),3,2,10,10)}catch(e){}}else R(c,5,8,6,4,'#c9a070')}]};
 // ---- drawing a plot
@@ -3708,7 +3971,7 @@ function harvestOne(i,bonus){const x=i%W,y=(i/W)|0,res={};
   gainOrDrop(res.prod,res.n,x,y);encHarvest(res,x,y);if(res.sd)later(()=>gainOrDrop(res.seed,res.sd,x,y-.5),.25);emit((x+.5)*16,(y+.4)*16,'leaf',8);s.stats.harvested=(s.stats.harvested||0)+1;addXP(Math.max(2,Math.round(res.g/2)));uiDirty();return res.n})}
 function harvest(i){const tier=bestTier('sickle'),list=[i];if(tier){const cx=i%W,cy=(i/W)|0;for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){const k=I(x,y);if(k!==i&&inb(x,y)){const o=world.objs[k];if(o&&o.t==='farm'&&cropStage2(o)>=4&&farmUse(o,k))list.push(k)}}}
  swingAnim(tier?'sickle':undefined);SFX.pick();p.cd=.4;return Promise.all(list.map(k=>harvestOne(k,!!tier))).then(a=>a.reduce((x,y)=>x+y,0))}
-function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=gMine(o);
+function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=true;
  let b='<p><b>Soil:</b> '+SOIL_N(o.sf||1)+' · '+(isWet(o)?'watered ('+Math.ceil((o.wu-Date.now())/60000)+' min left)':'<span style="color:var(--coral)">dry — grows at half speed</span>')+'</p>';
  if(C){const pct=cropPct(o),st=cropStage2(o),rate=cropRate(o)*(isWet(o)?1:.5),left=Math.max(0,(cropNeed(o)-cropGrowth(o))/(rate||1)/60000);
   b+='<p><b>Crop:</b> '+esc(C.n)+(o.rg?' (regrowing)':'')+'</p><p><b>Stage:</b> '+['Seed planted','Small sprout','Young plant','Growing plant','Ready to harvest'][st]+' · '+Math.round(pct*100)+'%</p>'+(st<4?'<p><b>Ready in:</b> about '+Math.ceil(left)+' min at the current watering</p>':'')+
@@ -3716,19 +3979,19 @@ function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=g
  else b+='<p>Empty farmland. '+(seedsHere().length?'Press action to plant.':'You have no seeds.')+'</p>';
  const btn=[];if(C&&cropStage2(o)<4&&bestTier('wcan'))btn.push({label:'Water',primary:1,fn:()=>waterArea(i)});if(!C&&seedsHere().length)btn.push({label:'Plant…',primary:1,fn:()=>seedPicker(i)});
  if(C&&cropStage2(o)<4&&mine)btn.push({label:'Clear crop',fn:()=>{objTxn(i,q=>{if(q.t!=='farm'||!q.c)return false;q.c=null;delete q.gp;delete q.lu;delete q.rg}).then(r=>{if(r)toast('Crop cleared.')})}});
- if(mp.active&&mine&&o.ow)btn.push({label:'Share this farm…',fn:()=>farmShare(i)});btn.push({label:'Close'});
+ btn.push({label:'Close'});
  dlg({title:C?C.n:'Farmland',body:b,buttons:btn})}
-function farmPlots(i){const seen=new Set([i]),q=[i],me=world.objs[i].ow;while(q.length&&seen.size<400){const k=q.shift(),x=k%W,y=(k/W)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=I(x+dx,y+dy);const o=world.objs[n];if(inb(x+dx,y+dy)&&!seen.has(n)&&o&&o.t==='farm'&&o.ow===me){seen.add(n);q.push(n)}}}return [...seen]}
+function farmPlots(i){const seen=new Set([i]),q=[i];while(q.length&&seen.size<400){const k=q.shift(),x=k%W,y=(k/W)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=I(x+dx,y+dy);const o=world.objs[n];if(inb(x+dx,y+dy)&&!seen.has(n)&&o&&o.t==='farm'){seen.add(n);q.push(n)}}}return [...seen]}
 function farmShare(i){const me=acct.user.uid,online=Object.keys(mp.others||{}).filter(u=>u!==me);const plots=farmPlots(i);
  if(!online.length){dlg({title:'Share this farm',body:'<p>Players appear here while they are on this server.</p>',buttons:[{label:'Close'}]});return}
  dlg({title:'Share this farm',body:'<p>Let a player plant, water and harvest all '+plots.length+' connected plots of this farm. It stays yours; you can take it back by tilling new plots or in the chest access lists.</p>',buttons:online.map(u=>({label:vname(u,(mp.others[u]||{}).n),fn:()=>aclAllow(u,plots)})).concat([{label:'Cancel'}])})}
 {const _ia=interact;interact=function(t){const o=t&&t.o;
- if(t&&t.kind==='obj'&&o&&o.t==='gdrop'){if(mp.active&&o.ow&&o.ow!==acct.user.uid){toast('These belong to '+(o.on||'another player')+'.','bad');return}
+ if(t&&t.kind==='obj'&&o&&o.t==='gdrop'){
   const items=(o.items||[]).filter(Boolean);p.cd=.3;
   if(!mp.active){for(const q of items){const a=gain(q.id,q.n,t.x,t.y);q.n-=a}o.items=o.items.map(q=>q&&q.n>0?q:null);if(!o.items.some(Boolean))world.objs[t.i]=null;SFX.pick();return}
   let got=[];objTxn(t.i,q=>{got=[];const its=(q.items||[]);const room=items.map(z=>({id:z.id,n:Math.min(z.n,bagRoom(z.id))}));for(const r of room){if(r.n<=0)continue;const k=its.findIndex(z=>z&&z.id===r.id);if(k<0)continue;const take=Math.min(its[k].n,r.n);its[k].n-=take;if(!its[k].n)its[k]=null;got.push([r.id,take])}if(!got.length)return false;if(!its.some(Boolean))return '0'})
    .then(r=>{if(r)for(const [id,n] of got)gain(id,n,t.x,t.y);else toast('Your bag is full.','bad');SFX.pick()});return}
- if(t&&t.kind==='obj'&&o&&o.t==='farm'){if(!farmUse(o,t.i)){toast('This farm belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
+ if(t&&t.kind==='obj'&&o&&o.t==='farm'){
   const st=cropStage2(o);
   if(st>=4){harvest(t.i);return}
   if(st<0){const sid=FARM.sel&&invCount(FARM.sel)>0&&cropOkHere(ITEMS[FARM.sel].crop)?FARM.sel:null;if(sid){plant(t.i,sid);return}seedPicker(t.i);return}
@@ -3737,7 +4000,7 @@ function farmShare(i){const me=acct.user.uid,online=Object.keys(mp.others||{}).f
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o){const o=t.o;
   if(o.t==='gdrop'){const q=(o.items||[]).filter(Boolean);return 'Pick up '+(q.length?q.map(z=>z.n+' '+ITEMS[z.id].n).slice(0,2).join(', '):'items')}
-  if(o.t==='farm'){if(!farmUse(o,t.i))return 'Farmland ('+(o.on||'another player')+'\'s)';const C=cropOf(o),st=cropStage2(o);
+  if(o.t==='farm'){const C=cropOf(o),st=cropStage2(o);
    if(!C){const sid=FARM.sel&&invCount(FARM.sel)>0?FARM.sel:seedsHere()[0];return sid?'Plant '+ITEMS[sid].n:'Empty farmland (no seeds)'}
    if(st>=4)return 'Harvest '+C.n;return (!isWet(o)&&bestTier('wcan')?'Water ':'Check ')+C.n+' ('+Math.round(cropPct(o)*100)+'%'+(isWet(o)?'':', dry')+')'}}
  return _pf(t)}}
@@ -3745,8 +4008,8 @@ function farmShare(i){const me=acct.user.uid,online=Object.keys(mp.others||{}).f
 {const _nc=mpNeedsClaim;mpNeedsClaim=function(o){if(o&&(o.t==='farm'||o.t==='gdrop'))return false;return _nc(o)}} // farms use their own transactions
 // removing farmland
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&(t.o.t==='farm'||t.o.t==='gdrop')){const o=t.o;if(t.o.t==='gdrop'){interact(t);return}
-  if(!gMine(o)){toast('This farm belongs to '+(o.on||'another player')+'.','bad');return}if(o.c){toast('Harvest or clear the crop first (check it with action).','bad');return}
-  world.objs[t.i]=null;if(mp.active)gCommit([t.i]);toast('Farmland removed.');return}_pu()}}
+  if(o.c){toast('Harvest or clear the crop first (check it with action).','bad');return}
+  objTxn(t.i,q=>{if(q.t!=='farm'||q.c)return false;return '0'}).then(r=>{if(r)toast('Farmland removed.');else if(mp.active)toast('Someone just planted here.','bad')});return}_pu()}}
 // rain waters your farms nearby (and snow in Cryolune)
 let rainFarmT=0;
 setInterval(()=>{if(mode!=='play'||!s||!world)return;const wk=s.weather&&s.weather.k;if(!['rain','storm','snow','blizzard'].includes(wk)||rainI<.3)return;if(isDarkHere&&isDarkHere())return;
@@ -3754,9 +4017,9 @@ setInterval(()=>{if(mode!=='play'||!s||!world)return;const wk=s.weather&&s.weath
  if(ch.length){if(!rainFarmT||now-rainFarmT>120000){rainFarmT=now;toast('The rain waters your farm.','good')}}},15000);
 // ---- Farm tab
 function renderFarm(){const cats={};for(const id in CROPS){if(id==='sweetpotato')continue;const C=CROPS[id];(cats[C.cat]=cats[C.cat]||[]).push(id)}
- const plots=world.objs.reduce((a,o,i)=>o&&o.t==='farm'&&gMine(o)?a.concat(i):a,[]),grow=plots.filter(i=>world.objs[i].c&&cropStage2(world.objs[i])<4).length,ripe=plots.filter(i=>cropStage2(world.objs[i])>=4).length,dry=plots.filter(i=>world.objs[i].c&&!isWet(world.objs[i])&&cropStage2(world.objs[i])<4).length;
+ const plots=world.objs.reduce((a,o,i)=>o&&o.t==='farm'?a.concat(i):a,[]),grow=plots.filter(i=>world.objs[i].c&&cropStage2(world.objs[i])<4).length,ripe=plots.filter(i=>cropStage2(world.objs[i])>=4).length,dry=plots.filter(i=>world.objs[i].c&&!isWet(world.objs[i])&&cropStage2(world.objs[i])<4).length;
  const sd=seedsHere();
- let h='<div class="card"><h3>Your farm in '+esc(WORLDS[world.id]?WORLDS[world.id].n:world.id)+'</h3><p>'+plots.length+' plots · '+grow+' growing · <b>'+ripe+' ready</b> · '+(dry?'<span style="color:var(--coral)">'+dry+' need water</span>':'all watered')+'</p>'+
+ let h='<div class="card"><h3>Farms in '+esc(WORLDS[world.id]?WORLDS[world.id].n:world.id)+'</h3><p>'+plots.length+' plots · '+grow+' growing · <b>'+ripe+' ready</b> · '+(dry?'<span style="color:var(--coral)">'+dry+' need water</span>':'all watered')+'</p>'+
   '<p style="color:var(--mute);font-size:13px">Hoe: face open ground and press action. Then press action on farmland to plant, water or harvest. Rain waters farms nearby. Dry crops grow at half speed and never die.</p></div>';
  h+='<div class="card"><h3>Seeds to plant</h3>'+(sd.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+sd.map(id=>'<button class="btn sm'+(FARM.sel===id?'':' alt')+'" data-fsel="'+id+'"><img class="ficon" src="'+iconURL(id)+'" alt="">'+esc(ITEMS[id].n)+' ×'+invCount(id)+(cropOkHere(ITEMS[id].crop)?'':' ✕')+'</button>').join('')+'</div><p style="color:var(--mute);font-size:13px">The highlighted seeds are planted when you tend empty farmland. ✕ = does not grow in this world.</p>':'<p>No seeds yet. General stores sell them, and wild plants sometimes drop them.</p>')+'</div>';
  if(typeof renderAnimalsCard==='function')h+=renderAnimalsCard();
@@ -3829,7 +4092,7 @@ const aGrow=o=>Math.min(1,(Date.now()-(o.b||0))/ANIM_GROW);
 const aHunger=o=>Math.max(0,Math.min(100,100-(Date.now()-(o.fed||0))/ANIM_HUNGER*100));
 const aName=o=>o.nm||(aBaby(o)?FSP[o.sp].baby:FSP[o.sp].n);
 const aWalk=(x,y)=>inb(x,y)&&!solidAt(x,y)&&!WATERG[world.g[I(x,y)]];
-function aNear(i,r,type){const x=i%W,y=(i/W)|0,out=[];const me=world.objs[i]&&world.objs[i].ow;for(let yy=y-r;yy<=y+r;yy++)for(let xx=x-r;xx<=x+r;xx++){if(!inb(xx,yy))continue;const k=I(xx,yy),o=world.objs[k];if(o&&o.t===type&&(!mp.active||o.ow===me))out.push(k)}return out}
+function aNear(i,r,type){const x=i%W,y=(i/W)|0,out=[];for(let yy=y-r;yy<=y+r;yy++)for(let xx=x-r;xx<=x+r;xx++){if(!inb(xx,yy))continue;const k=I(xx,yy),o=world.objs[k];if(o&&o.t===type)out.push(k)}return out}
 function aPath(home,fx,fy,tx,ty){const hx=home%W,hy=(home/W)|0,ok=(x,y)=>Math.abs(x-hx)<=ANIM_HOME&&Math.abs(y-hy)<=ANIM_HOME&&aWalk(x,y);const s0=I(Math.floor(fx),Math.floor(fy)),g=I(tx,ty);if(!ok(tx,ty))return null;if(s0===g)return [];
  const prev=new Map([[s0,-1]]),q=[s0];let n=0;while(q.length&&n++<900){const c=q.shift();if(c===g){const out=[];let k=c;while(k!==s0){out.push([k%W+.5,((k/W)|0)+.7]);k=prev.get(k)}return out.reverse()}const cx=c%W,cy=(c/W)|0;for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=cx+dx,ny=cy+dy,k=I(nx,ny);if(!prev.has(k)&&ok(nx,ny)){prev.set(k,c);q.push(k)}}}return null}
 const AL={},AV={}; // owner's live animals / what others see, by home tile
@@ -3849,7 +4112,7 @@ function aBrain(i,o,L,dt){const now=Date.now();L.mv=0;L.eat=Math.max(0,(L.eat||0
     const toGround=()=>{dropGround('egg',1,fx,fy);if(extra)dropGround('cfeather',1,fx,fy)};
     if(nests.length)objTxn(nests[0],nn=>{nn.items=nn.items||Array(4).fill(null);while(nn.items.length<4)nn.items.push(null);if(gAddItems(nn.items,'egg',1)<1)return false;if(extra)gAddItems(nn.items,'cfeather',1)}).then(rr=>{if(!rr)toGround()});else toGround();emit(fx*16,(fy-.3)*16,'spark',3)})}}
  // breeding: two adults of the same kind in love walk together and have a baby
- if((o.lv||0)>now&&!aBaby(o)&&now>=(o.bc||0)){let mate=null,md=5;for(const k in AL){if(+k===i)continue;const m=world.objs[k],ML=AL[k];if(!m||m.t!=='fanimal'||m.sp!==o.sp||aBaby(m)||!((m.lv||0)>now)||now<(m.bc||0)||m.ow!==o.ow)continue;const d=Math.hypot(ML.x-L.x,ML.y-L.y);if(d<md){md=d;mate=+k}}
+ if((o.lv||0)>now&&!aBaby(o)&&now>=(o.bc||0)){let mate=null,md=5;for(const k in AL){if(+k===i)continue;const m=world.objs[k],ML=AL[k];if(!m||m.t!=='fanimal'||m.sp!==o.sp||aBaby(m)||!((m.lv||0)>now)||now<(m.bc||0))continue;const d=Math.hypot(ML.x-L.x,ML.y-L.y);if(d<md){md=d;mate=+k}}
   if(mate!=null){const ML=AL[mate];if(md>1.3){aMove(L,ML.x,ML.y,dt,FSP[o.sp].spd);return}if(i<mate&&!L.breeding)aBreed(i,mate);return}}
  // night: go to a shelter and sleep
  if(night()){const sh=aNear(i,10,'ashelter');if(sh.length){const sx=sh[0]%W,sy=(sh[0]/W)|0;if(Math.hypot(L.x-(sx+.5),L.y-(sy+1.7))>1.2){if(!L.path||L.pg!=='sh'){L.path=aPath(i,L.x,L.y,sx,sy+1)||null;L.pg='sh'}if(L.path&&aFollow(L,dt,FSP[o.sp].spd))L.path=null;return}L.sleep=1;return}}
@@ -3868,11 +4131,11 @@ async function aBreed(i,j){const L=AL[i],M=AL[j];if(!L||!M)return;L.breeding=M.b
   const cx=Math.floor((L.x+M.x)/2),cy=Math.floor((L.y+M.y)/2);let spot=-1;for(let r=0;r<=3&&spot<0;r++)for(let dy=-r;dy<=r&&spot<0;dy++)for(let dx=-r;dx<=r&&spot<0;dx++){const x=cx+dx,y=cy+dy;if(inb(x,y)&&aWalk(x,y)&&!world.objs[I(x,y)])spot=I(x,y)}
   if(spot<0){toast('No room for a baby here.','bad');return}
   const baby={t:'fanimal',sp:o.sp,b:Date.now(),fed:Date.now(),hp:100,gx:(L.x+M.x)/2,gy:(L.y+M.y)/2,bc:Date.now()+ANIM_GROW};if(mp.active){baby.ow=o.ow;baby.on=o.on||''}
-  world.objs[spot]=baby;if(mp.active)gCommit([spot]);emit(baby.gx*16,(baby.gy-.6)*16,'heart',10);SFX.lvl&&SFX.lvl();
+  if(!await objCreate(spot,baby)){toast('No room for a baby here.','bad');return}emit(baby.gx*16,(baby.gy-.6)*16,'heart',10);SFX.lvl&&SFX.lvl();
   toast('A baby '+FSP[o.sp].baby.toLowerCase()+' was born!','good');s.stats.bred=(s.stats.bred||0)+1;addXP(10)}
  finally{if(AL[i])AL[i].breeding=0;if(AL[j])AL[j].breeding=0}}
 let aList=[],aScanT=0;
-function aTick(dt){if(!world||mode!=='play')return;aScanT-=dt;if(aScanT<=0){aScanT=1;aList=[];for(let i=0;i<world.objs.length;i++){const o=world.objs[i];if(o&&o.t==='fanimal'&&FSP[o.sp])aList.push(i)}
+function aTick(dt){if(!world||mode!=='play')return;aScanT-=dt;if(aScanT<=0){aScanT=1;aList=[];for(const i of objsOf('fanimal')){const o=world.objs[i];if(o&&o.t==='fanimal'&&FSP[o.sp])aList.push(i)}
   for(const k in AL)if(!world.objs[k]||world.objs[k].t!=='fanimal')delete AL[k];for(const k in AV)if(!world.objs[k]||world.objs[k].t!=='fanimal')delete AV[k]}
  const now=Date.now();
  for(const i of aList){const o=world.objs[i];if(!o||o.t!=='fanimal')continue;
@@ -3900,14 +4163,14 @@ function aDraw(c,i){const v=AL[i]||AV[i],o=world.objs[i];if(!v||!o||!FSP[o.sp])r
  if(o.t!=='fanimal')return;o.sp=it.asp;o.b=Date.now();o.fed=Date.now();o.hp=100;o.gx=bt.x+.5;o.gy=bt.y+.7;o.bc=Date.now()+ANIM_GROW;if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
  AL[i]={x:o.gx,y:o.gy,wait:1,path:null,ls:Date.now()};toast('Your '+FSP[o.sp].baby.toLowerCase()+' is home. Feed it and keep it in a pen.','good');if(mp.active)gCommit([i])}}
 // ---- interacting
-function aMenu(i){const o=world.objs[i];if(!o||!FSP[o.sp])return;const S=FSP[o.sp],now=Date.now(),baby=aBaby(o),mine=gMine(o);
+function aMenu(i){const o=world.objs[i];if(!o||!FSP[o.sp])return;const S=FSP[o.sp],now=Date.now(),baby=aBaby(o),mine=true;
  const age=Math.floor((now-(o.b||now))/60000),bc=Math.max(0,Math.ceil(((o.bc||0)-now)/1000)),food=Object.keys(ITEMS).filter(id=>fFood(o.sp,id)&&invCount(id)>0);
  const body='<p><b>Name:</b> '+esc(aName(o))+'</p><p><b>Species:</b> '+S.n+(baby?' ('+S.baby.toLowerCase()+')':'')+'</p><p><b>Age:</b> '+(age<1?'under a minute':age+' min')+'</p>'+
   '<p><b>Growth:</b> '+(baby?Math.round(aGrow(o)*100)+'% — adult in about '+Math.ceil((ANIM_GROW-(now-o.b))/60000)+' min':'adult')+'</p>'+
   '<p><b>Breeding:</b> '+(baby?'when grown up':bc?'ready in '+(bc>90?Math.ceil(bc/60)+' min':bc+' s'):((o.lv||0)>now?'looking for a mate':'ready — feed it '+S.foodN))+'</p>'+
   '<p><b>Health:</b> '+Math.round(o.hp??100)+'/100 · <b>Hunger:</b> '+Math.round(aHunger(o))+'% full</p>'+
   (o.sp==='chicken'&&!baby?'<p><b>Next egg:</b> '+(now>=(o.pr||0)?'soon':'in '+Math.ceil(((o.pr||0)-now)/60000)+' min')+'</p>':'')+(o.sp==='cow'&&!baby?'<p><b>Milk:</b> '+(now>=(o.pr||0)?'ready (use a bucket)':'in '+Math.ceil(((o.pr||0)-now)/60000)+' min')+'</p>':'')+
-  (mine?'':'<p class="stock">Belongs to '+esc(o.on||'another player')+'.</p>');
+  (mp.active?'<p class="stock">Shared farm animal: every player can feed, breed, milk, name and butcher it.'+(o.on?' Raised by '+esc(o.on)+'.':'')+'</p>':'');
  const btn=[];if(food.length)btn.push({label:'Feed '+ITEMS[food[0]].n,primary:1,fn:()=>aFeed(i,food[0])});
  if(o.sp==='cow'&&!baby)btn.push({label:'Milk',fn:()=>aMilk(i)});
  if(mine)btn.push({label:'Rename',fn:()=>aRename(i)},{label:'Butcher…',fn:()=>aButcher(i)});btn.push({label:'Close'});
@@ -3922,22 +4185,21 @@ function aRename(i){const o=world.objs[i];dlg({title:'Name your animal',body:'<i
 function aButcher(i){const o=world.objs[i],S=FSP[o.sp];dlg({title:'Butcher '+aName(o)+'?',body:'<p>This removes the animal for good and gives '+(aBaby(o)?'1 Raw Meat':S.meat+' Raw Meat'+(S.hide?', '+S.hide+' Boar Hide':'')+(S.feather?', '+S.feather+' Chicken Feathers':''))+'.</p>',buttons:[{label:'Keep it'},{label:'Butcher',fn:()=>{
  objTxn(i,q=>q.t==='fanimal'?'0':false).then(r=>{if(!r)return;const x=i%W,y=(i/W)|0;gainOrDrop('meat',aBaby(o)?1:S.meat,x,y);if(!aBaby(o)){if(S.hide)gainOrDrop('hide',S.hide,x,y);if(S.feather)gainOrDrop('cfeather',S.feather,x,y)}delete AL[i];delete AV[i]})}}]})}
 {const _ia=interact;interact=function(t){const o=t&&t.o;
- if(t&&t.kind==='obj'&&o&&['fanimal','fgate','ftrough','nest'].includes(o.t)&&!chestUse(o,t.i)){toast('This belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
  if(t&&t.kind==='obj'&&o&&o.t==='fanimal'){if(o.sp==='cow'&&!aBaby(o)&&bestTier('bucket')&&Date.now()>=(o.pr||0)){aMilk(t.i);return}aMenu(t.i);return}
  if(t&&t.kind==='obj'&&o&&o.t==='fgate'){objTxn(t.i,q=>{q.op=q.op?0:1}).then(r=>{if(r)SFX.click()});p.cd=.3;return}
- if(t&&t.kind==='obj'&&o&&(o.t==='ftrough'||o.t==='nest')){o.items=o.items||Array(4).fill(null);chestIdx=t.i;openStorage(o,o.t==='nest'?'Chicken Nest':'Feeding Trough');return}
+ if(t&&t.kind==='obj'&&o&&(o.t==='ftrough'||o.t==='nest')){if(!o.items)o.items=Array(4).fill(null);chestIdx=t.i;openStorage(o,o.t==='nest'?'Chicken Nest':'Feeding Trough');return}
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o){const o=t.o;
- if(o.t==='fanimal'&&FSP[o.sp]){if(!chestUse(o,t.i))return aName(o)+' ('+(o.on||'another player')+'\'s)';if(o.sp==='cow'&&!aBaby(o)&&bestTier('bucket')&&Date.now()>=(o.pr||0))return 'Milk '+aName(o);return 'Check '+aName(o)+(aBaby(o)?' ('+Math.round(aGrow(o)*100)+'% grown)':'')}
+ if(o.t==='fanimal'&&FSP[o.sp]){if(o.sp==='cow'&&!aBaby(o)&&bestTier('bucket')&&Date.now()>=(o.pr||0))return 'Milk '+aName(o);return 'Check '+aName(o)+(aBaby(o)?' ('+Math.round(aGrow(o)*100)+'% grown)':'')}
  if(o.t==='fgate')return (o.op?'Close':'Open')+' gate';if(o.t==='nest'){const n=(o.items||[]).reduce((a,q)=>a+(q?q.n:0),0);return n?'Collect '+n+' from the nest':'Chicken Nest (empty)'}if(o.t==='ftrough')return 'Fill Feeding Trough'}
  return _pf(t)}}
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&t.o.t==='fanimal'){toast('Animals can\'t be picked up. Check it with action to feed, rename or butcher it.');return}
- if(t&&t.kind==='obj'&&t.o&&['fence','fgate','ftrough','wtrough','nest','ashelter'].includes(t.o.t)){const o=t.o;if(!gMine(o)){toast('This belongs to '+(o.on||'another player')+'.','bad');return}
-  if((o.items||[]).some(Boolean)){toast('Empty it first.','bad');return}objTxn(t.i,()=> '0').then(r=>{if(r){invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'.');uiDirty()}});return}_pu()}}
+ if(t&&t.kind==='obj'&&t.o&&['fence','fgate','ftrough','wtrough','nest','ashelter'].includes(t.o.t)){const o=t.o;
+  if((o.items||[]).some(Boolean)){toast('Empty it first.','bad');return}objTxn(t.i,q=>(q.items||[]).some(Boolean)?false:'0').then(r=>{if(r){invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'.');uiDirty()}});return}_pu()}}
 // ---- the animals card on the Farm tab
-function renderAnimalsCard(){const mine=world.objs.reduce((a,o,i)=>o&&o.t==='fanimal'&&gMine(o)&&FSP[o.sp]?a.concat(i):a,[]);
+function renderAnimalsCard(){const mine=objsOf('fanimal').filter(i=>{const o=world.objs[i];return o&&o.t==='fanimal'&&FSP[o.sp]});
  const rows=mine.slice(0,40).map(i=>{const o=world.objs[i];const bc=Math.max(0,Math.ceil(((o.bc||0)-Date.now())/60000));return '<li style="list-style:none;margin-left:-18px"><img class="ficon" src="'+aIcon(o)+'" alt="">'+esc(aName(o))+' — '+FSP[o.sp].n+(aBaby(o)?' (baby, '+Math.round(aGrow(o)*100)+'%)':'')+' · hunger '+Math.round(aHunger(o))+'% · health '+Math.round(o.hp??100)+(aBaby(o)?'':bc?' · breed in '+bc+' min':' · can breed')+'</li>'}).join('');
- return '<div class="card"><h3>Your animals here ('+mine.length+')</h3>'+(rows?'<ul style="margin:0;padding-left:18px;font-size:13px">'+rows+'</ul>':'<p>No farm animals yet. General stores sell chicks, piglets and calves.</p>')+
+ return '<div class="card"><h3>Farm animals here ('+mine.length+')</h3>'+(rows?'<ul style="margin:0;padding-left:18px;font-size:13px">'+rows+'</ul>':'<p>No farm animals yet. General stores sell chicks, piglets and calves.</p>')+
   '<p style="color:var(--mute);font-size:13px">Feed two adults of the same kind (cows: Wheat · pigs: Carrots or Potatoes · chickens: any Seeds) close together to get a baby. Breeding then rests for 5 minutes. Fences and gates keep them in; troughs, nests and shelters look after them.</p></div>'}
 /* ===== Enchanting: enchantments, books, effects (part 1 of 2; the table, anvil and magic UI are in p4l.js)
    An enchanted item keeps its enchantments in the item itself, as a short text "sh:5,fa:3"
@@ -4367,7 +4629,7 @@ function encTick(dt){if(!s||dead)return;
     if(o&&['chest','gchest','cchest','ichest','bchest','buried'].includes(o.t)&&!o.open){const d=Math.hypot(x+.5-p.x,y+.5-p.y);if(d<bd){bd=d;best=[x,y]}}}
    if(best){const a=Math.atan2(best[1]+.5-p.y,best[0]+.5-p.x),ar=['→','↘','↓','↙','←','↖','↑','↗'][((Math.round(a/(Math.PI/4))%8)+8)%8];ENC.tsMsg='Treasure '+ar+' '+Math.round(bd)+' tiles';floatText(p.x*16,(p.y-2)*16,ENC.tsMsg,'#ffd24a')}else ENC.tsMsg=''}}
  const mg=encLv('mg');encTm.mg-=dt;if(mg&&encTm.mg<=0){encTm.mg=.7;const r=1.5+mg*.3;for(let y=Math.floor(p.y-r);y<=Math.ceil(p.y+r);y++)for(let x=Math.floor(p.x-r);x<=Math.ceil(p.x+r);x++){if(!inb(x,y))continue;const i=I(x,y),o=world.objs[i];
-   if(o&&o.t==='gdrop'&&(!mp.active||!o.ow||o.ow===acct.user.uid)&&(o.items||[]).some(Boolean)&&Math.hypot(x+.5-p.x,y+.5-p.y)<=r&&bagFree()>0){interact({kind:'obj',o,i,x,y});return}}}}
+   if(o&&o.t==='gdrop'&&(o.items||[]).some(Boolean)&&Math.hypot(x+.5-p.x,y+.5-p.y)<=r&&bagFree()>0){interact({kind:'obj',o,i,x,y});return}}}}
 {const _u=update;update=function(dt){_u(dt);if(mode==='play'&&!frozen)try{encTick(dt)}catch(e){console.warn('enchant tick',e)}}}
 
 // ---- leap (Jump Boost), spell keys
@@ -4564,7 +4826,7 @@ function update(dt){T+=dt;
  tm.re+=dt;if(tm.re>2){tm.re=0;respawnTick()}
  tm.q+=dt;if(tm.q>.5){tm.q=0;checkQuests()}
  tm.pop+=dt;if(tm.pop>2.5){tm.pop=0;ents=ents.filter(e=>{const d=Math.hypot(e.x-p.x,e.y-p.y);if(ENTD[e.t].boss)return true;return d<(e.t==='fish'?16:e.t==='butterfly'?18:ENTD[e.t].fly?24:42)&&!(e.t==='butterfly'&&night())});populate()}
- tm.pct+=dt;if(tm.pct>4){tm.pct=0;let n=0;for(let i=0;i<W*H;i++)if(world.explored[i]&&world.reg[i]&&!SOLIDG[world.g[i]])n++;const pc=Math.round(n/world.land*100);if(world.id==='island')s.expl=pc;else if(world.id==='ice')s.iexpl=pc;else s.wexpl[world.id]=pc}
+ tm.pct+=dt;if(tm.pct>4){tm.pct=0;let n=0,nl=0;for(let i=0;i<W*H;i++)if(world.explored[i]&&world.reg[i]&&!SOLIDG[world.g[i]]){n++;if(i%W<LW&&i<LH*W)nl++}s.wxall=s.wxall||{};s.wxall[world.id]=Math.round(n/world.land*100);const pc=Math.round(nl/(world.legLand||world.land)*100);if(world.id==='island')s.expl=pc;else if(world.id==='ice')s.iexpl=pc;else s.wexpl[world.id]=pc}
  tm.save+=dt;if(tm.save>15)saveGame();
  if(env.fire&&Math.random()<dt*2)SFX.crackle(env.fire);
 }
@@ -4639,7 +4901,7 @@ function render(dt){const c=ctx;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnab
  c.setTransform(k,0,0,k,-ox*k,-oy*k);
  const x0=Math.max(0,Math.floor(ox/16)-1),y0=Math.max(0,Math.floor(oy/16)-1),x1=Math.min(W-1,Math.ceil((ox+vw)/16)+1),y1=Math.min(H-1,Math.ceil((oy+vh)/16)+3);
  const sx=Math.max(0,Math.floor(ox)),sy=Math.max(0,Math.floor(oy)),sw=Math.min(W*16-sx,Math.ceil(vw)+2),sh=Math.min(H*16-sy,Math.ceil(vh)+2);
- c.drawImage(world.gc,sx,sy,sw,sh,sx,sy,sw,sh);
+ drawGround(c,world,sx,sy,sw,sh);
  // water shimmer
  const lavaL=[];
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=I(x,y),g=world.g[i];
@@ -4891,11 +5153,14 @@ function renderQuests(){let h='<div class="two"><div>';
 function regColor(r){const c=world._rc||(world._rc={});if(c[r])return c[r];const cnt={};for(let i=0;i<W*H;i++)if(world.reg[i]===r&&!WALLG[world.g[i]])cnt[world.g[i]]=(cnt[world.g[i]]||0)+1;let best=3,bn=-1;for(const g2 in cnt)if(cnt[g2]>bn){bn=cnt[g2];best=+g2}return c[r]=MAPC[best]}
 function renderMap(){const id=world.id,L=regList(),N=WD().regn,n=N.length-1,ex=id==='island'?s.expl:id==='ice'?s.iexpl:(s.wexpl[id]||0),here=atWaystone(),ways=waysOf(id);
  const rows=[];for(let r=1;r<=n;r++){const d=L.includes(r),hasW=(world.poi.ways||{})[r]!==undefined,att=ways.includes(r);rows.push('<div class="brow'+(d?'':' no')+'"><i style="background:'+(d?regColor(r):'#24414a')+'"></i><span>'+(d?esc(N[r]):'Undiscovered biome')+'</span>'+(att?'<button class="btn sm" data-way="'+r+'"'+(here&&here!==r?'':' disabled')+'>'+(here===r?'Here':'Travel')+'</button>':hasW&&d?'<small>not attuned</small>':'')+'</div>')}
- return '<div class="mapw"><div><canvas id="mapCv" width="'+(W*4)+'" height="'+(H*4)+'"></canvas><div class="maplegend"><span><b style="background:#7fd0ff"></b>Portal</span><span><b style="background:#5fd0ff;transform:rotate(45deg)"></b>Waystone</span><span><b style="background:#e2304e"></b>Treasure</span><span><b style="background:#ff7a59"></b>Home</span><span><b style="background:#ffcf4a"></b>Landmark</span><span><b style="background:#fff"></b>You</span></div></div><div class="card areas"><h3>'+esc(WD().n)+'</h3><p class="stock">'+L.length+'/'+n+' biomes · explored '+(ex||0)+'%</p>'+rows.join('')+'<p class="stock" style="margin-top:8px">'+(here?'You are at a waystone. Pick a destination.':'Use waystones to attune them. Then travel between them from any waystone.')+'</p></div></div>'}
+ return '<div class="mapw"><div><div id="mapScroll" style="overflow:auto;max-height:72vh;border-radius:10px"><canvas id="mapCv" width="'+(W*4)+'" height="'+(H*4)+'" style="width:'+(MAPZ?'300%':'100%')+'"></canvas></div><div style="margin:6px 0"><button class="btn sm alt" data-mapz="1">'+(MAPZ?'Show the whole world':'Zoom in around me')+'</button></div><div class="maplegend"><span><b style="background:#7fd0ff"></b>Portal</span><span><b style="background:#5fd0ff;transform:rotate(45deg)"></b>Waystone</span><span><b style="background:#e2304e"></b>Treasure</span><span><b style="background:#ff7a59"></b>Home</span><span><b style="background:#ffcf4a"></b>Landmark</span><span><b style="background:#fff"></b>You</span></div></div><div class="card areas"><h3>'+esc(WD().n)+'</h3><p class="stock">'+L.length+'/'+n+' biomes · original lands explored '+(ex||0)+'% · whole world '+((s.wxall||{})[id]||0)+'%</p>'+rows.join('')+''+extraWaysHTML(here)+'<p class="stock" style="margin-top:8px">'+(here?'You are at a waystone. Pick a destination.':'Use waystones to attune them. Then travel between them from any waystone.')+'</p></div></div>'}
 const MAPC=['#0f5f8a','#2aa9c4','#ecd28a','#5cb84a','#2f8a3e','#9a8f80','#6b5f52','#3b3340','#241e29','#b9ae8c','#8a7e5c','#43d0c6','#eef4fa','#a9dcef','#9fb3c8','#4a5a78','#2a3550','#c8dceb','#8fb2cf','#9fe2f0','#2d6f9a','#cdb79a','#c9d2dc','#8fbf4a','#6b5a3a','#3f6a4a','#5a5250','#ff6a1f','#241c2a','#4a2a26','#2e2422','#3fae8f','#7a5aa0','#ffb0d8','#2a2438','#3a3e6a','#3a3e78','#a8a88c','#7a7a60','#bfe6ff','#f4f8ff','#6fd88a','#c0cce0','#c9cfb0','#7fd0f0','#2c8a8a','#130e2c','#4a3a7a','#4d4ccc','#7a5a9a'];
 function drawMap(){const c=$('mapCv');if(!c)return;const x=c.getContext('2d');x.fillStyle=world.id==='ice'?'#1d4a66':world.id==='wilds'?'#7cc4f0':world.id==='magic'?'#130e2c':'#08394a';x.fillRect(0,0,c.width,c.height);
- for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){const i=I(tx,ty);if(!world.explored[i])continue;x.fillStyle=MAPC[world.g[i]]||'#888';x.fillRect(tx*4,ty*4,4,4);const o=world.objs[i];if(o&&['tree','jtree','palm','cpalm','spine','bamboo','mangrove','moonwoodt','gshroom','shadetree'].includes(o.t)){x.fillStyle='rgba(0,40,20,.45)';x.fillRect(tx*4+1,ty*4+1,2,2)}}
- for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){if(world.explored[I(tx,ty)])continue;let edge=false;for(const [a2,b2] of DIRS)if(inb(tx+a2,ty+b2)&&world.explored[I(tx+a2,ty+b2)])edge=true;if(edge){x.fillStyle='rgba(255,255,255,.08)';x.fillRect(tx*4,ty*4,4,4)}}
+ {const ic=mk(W*2,H*2),ix=ic.getContext('2d'),im=ix.createImageData(W*2,H*2),D=im.data,hex={};const rgb=h=>hex[h]||(hex[h]=[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
+  const TREE=new Set(['tree','jtree','palm','cpalm','spine','bamboo','mangrove','moonwoodt','gshroom','shadetree','ewoodt']);
+  for(let ty=0;ty<H;ty++)for(let tx=0;tx<W;tx++){const i=ty*W+tx;let c=null,a2=255;if(world.explored[i]){c=rgb(MAPC[world.g[i]]||'#888888')}else{let edge=false;for(const [a3,b3] of DIRS){const nx=tx+a3,ny=ty+b3;if(nx>=0&&ny>=0&&nx<W&&ny<H&&world.explored[ny*W+nx]){edge=true;break}}if(!edge)continue;c=[255,255,255];a2=20}
+   const o=world.objs[i],tr=a2===255&&o&&TREE.has(o.t);for(let k=0;k<4;k++){const px=tx*2+(k&1),py=ty*2+(k>>1),q=(py*W*2+px)*4;const dk=tr&&k===0;D[q]=dk?c[0]*.55:c[0];D[q+1]=dk?c[1]*.55+18:c[1];D[q+2]=dk?c[2]*.55+9:c[2];D[q+3]=a2}}
+  ix.putImageData(im,0,0);x.imageSmoothingEnabled=false;x.drawImage(ic,0,0,W*4,H*4)}
  const mark=(pt,col,label,force)=>{if(!pt)return;const [tx,ty]=pt;if(!force&&!world.explored[I(tx,ty)])return;x.fillStyle='#000';x.fillRect(tx*4-4,ty*4-4,12,12);x.fillStyle=col;x.fillRect(tx*4-3,ty*4-3,10,10);if(label){x.font='600 13px "Pixelify Sans",sans-serif';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=3;x.strokeText(label,tx*4+10,ty*4+6);x.fillText(label,tx*4+10,ty*4+6)}};
  const P=world.poi;mark(P.portal,'#7fd0ff','Portal');if(world.id==='island')mark(P.mportal,'#c58cff','Magic Portal');
  if(world.id==='island'){mark(P.wreck,'#c9a070','Wreck');mark(P.trade,'#ffcf4a','Trading Post');mark(P.cave,'#b98cff','Cave');mark(P.temple,'#ffd24a','Temple');mark(P.ruins,'#9c9378','Ruins');mark(P.gate,'#7fd0ff','Gate');mark(P.pass,'#d07a40','Pass');if(s.notes.includes(1))mark(P.xmark,'#e2304e','X',1)}
@@ -4956,7 +5221,7 @@ function showHud(on){$('hud').hidden=!on;$('touch').hidden=!(on&&isTouch());docu
 // compact numbers so very high levels still fit the HUD (25000001090 -> 25.0B)
 function bigNum(n){if(n<100000)return String(n);const u=[[1e15,'Q'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];for(const [v,k] of u)if(n>=v)return (n/v).toFixed(n/v<100?1:0)+k;return String(n)}
 function beginPlay(){mode='play';ents=[];proj.length=0;parts=[];floats=[];populate(true);scanEnv();reveal();cam.x=p.x*16;cam.y=p.y*16;cam.x=-9999;$('menu').hidden=true;showHud(true);trackSig='';uiDirty();hud()}
-function startNew(name,app){if(!world||world.used||world.id!=='island'){world=gen(Math.floor(Math.random()*1e9));buildGround(world)}world.used=1;wcache={island:world};ensureWorld(world);world.explored=new Uint8Array(W*H);s=freshState(world,name,app);p=s.p;beginPlay();saveGame();
+function startNew(name,app){if(!world||world.used||world.id!=='island'){world=gen(Math.floor(Math.random()*1e9));buildGround(world)}if(!world.base)setBase(world);world.used=1;wcache={island:world};ensureWorld(world);world.explored=new Uint8Array(W*H);s=freshState(world,name,app);p=s.p;beginPlay();saveGame();
  later(()=>dlg({title:'Washed ashore',body:'<div class="paper"><p>The storm is gone, and so is your ship. Warm sand, a broken hull, and an island that should not exist.\n\nFind something to eat, search the wreck, and make yourself a home before night falls. Strangely, a few traders have set up stalls nearby.</p></div><p style="margin-top:12px;font-size:14px">'+(isTouch()?'Drag on the left side of the screen to move. Tap Act to interact.':'Move with WASD, interact with E or a click. Press J to see your missions.')+'</p>',buttons:[{label:"Let's survive",primary:1}]}),.6)}
 function continueGame(){const sv=readSave();if(!sv)return;showLoading('Loading your adventure',25);setTimeout(()=>continueGame2(sv),60)}
 function continueGame2(sv){try{loadFrom(sv);world.used=1;beginPlay();hideLoading();toast('Welcome back, '+s.name+'.','good');if(!s.flags.expNotice){s.flags.expNotice=1;later(()=>dlg({title:'New on the island',body:'<p>A <b>Trading Post</b> has opened near the shipwreck: a blacksmith, a general store and a crystal merchant. Sell your spare resources for gold, smelt gold ore into coins and forge iron and crystal armour.</p>'+(iceUnlocked()?'<p>The <b>Ancient Portal</b> beside the wreck has awakened. It leads to a frozen world with a new story.</p>':'<p>Something ancient also stands near the wreck, waiting for the island story to end.</p>')+'<p>Your progress, inventory and buildings are all still here.</p>',buttons:[{label:'Keep playing',primary:1}]}),1.2)}}catch(e){console.error(e);hideLoading();dlg({title:'Save could not be loaded',body:'<p>This save looks damaged. You can start a new game instead.</p>'})}}
@@ -5373,7 +5638,7 @@ async function mpEnter(rid,meta){mp.lastNeed=Date.now();
   mp.active=true;
   world=getWorld(wid);world.used=1;
   const ov=oS.val()||{},fv=fS.val()||{};
-  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
+  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=keyToIdx(k);if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
   mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
   p=s.p;const ps=ps0&&(ps0.w||meta.world)===wid?ps0:null;const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
@@ -5435,21 +5700,21 @@ function mpCellSync(force){if(!mp.active||!fbD)return;const keys=mpCellKeys(),si
  for(const u in mp.others){if(!want.has(mp.others[u].c))delete mp.others[u]}}
 function mpCellUnsub(){for(const k in mp.cells||{})for(const u of mp.cells[k]){try{u()}catch(e){}}mp.cells={};mp.cellSig=''}
 // ---------- world sync ----------
-const mpStr=o=>o?JSON.stringify(o,(k,v)=>k==='sh'?undefined:v):'';
-function mpApplyObj(k,v,init){const i=+k;if(!(i>=0&&i<W*H)||typeof v!=='string')return;let o=null;if(v!=='0'){try{o=JSON.parse(v)}catch(e){return}}
+const mpStr=o=>o?JSON.stringify(objEnc(o),(k,v)=>k==='sh'?undefined:v):'';
+function mpApplyObj(k,v,init){const i=keyToIdx(k);if(!(i>=0&&i<W*H)||typeof v!=='string')return;let o=null;if(v!=='0'){try{o=objDec(JSON.parse(v))}catch(e){return}}
  world.objs[i]=o;if(!init&&mp.snapO)mp.snapO[i]=o?mpStr(o):'';if(!init&&target&&target.i===i)target=null}
-function mpApplyFlr(k,v){const i=+k;if(!(i>=0&&i<W*H))return;world.floors[i]=v?'floor':null;if(mp.snapF)mp.snapF[i]=v?1:0}
+function mpApplyFlr(k,v){const i=keyToIdx(k);if(!(i>=0&&i<W*H))return;world.floors[i]=v?'floor':null;if(mp.snapF)mp.snapF[i]=v?1:0}
 function mpDiff(cx,cy,r){if(!mp.active||!mp.snapO||!mp.conn)return;const up={};let n=0;
  for(let y=Math.max(0,Math.floor(cy)-r);y<=Math.min(H-1,Math.floor(cy)+r);y++)for(let x=Math.max(0,Math.floor(cx)-r);x<=Math.min(W-1,Math.floor(cx)+r);x++){const i=I(x,y);
-  const str=mpStr(world.objs[i]);if(str!==mp.snapO[i]){mp.snapO[i]=str;if(str.length<=1000){up['obj/'+i]=str||'0';n++}}
-  const f=world.floors[i]?1:0;if(f!==mp.snapF[i]){mp.snapF[i]=f;up['flr/'+i]=f;n++}}
+  const str=mpStr(world.objs[i]);if(str!==mp.snapO[i]){const oo=world.objs[i];if(oo&&mp.snapO[i]&&typeof HOSTF!=='undefined'&&HOSTF[oo.t]){}else{mp.snapO[i]=str;if(str.length<=1000){up['obj/'+idxToKey(i)]=str||'0';n++}}} // shared helpers save through their own transactions
+  const f=world.floors[i]?1:0;if(f!==mp.snapF[i]){mp.snapF[i]=f;up['flr/'+idxToKey(i)]=f;n++}}
  if(n)fbD.update(RR(mpWBase(world.id).replace(/\/$/,'')),up).catch(e=>{console.warn('world sync',e);toast('A change could not be shared with the server.','bad')})}
 // first player to open a chest gets the loot: claim it atomically on the server before opening locally
 const CLAIM={chest:1,gchest:1,bchest:1,ichest:1,cchest:1,relic:1,buried:1};
 function mpNeedsClaim(o){if(o&&treeFinalHit(o))return true; // the hit that fells a tree is claimed so it drops only once
  if(!o||!CLAIM[o.t])return false;if(o.t==='relic')return true;if(o.t==='buried')return (o.hp??3)-(bestTier('pick')?2:1)<=0;if(o.open)return false;if(o.t==='cchest'&&!s.flags.levers)return false;return true}
 async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried';
- const res=await fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+i),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
+ const res=await fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+idxToKey(i)),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
   return remove?'0':mpStr(Object.assign({},o,{open:1}))},{applyLocally:false});
  return res.committed}
 
@@ -5513,7 +5778,7 @@ async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]
   if(!mp.active)throw {message:'You left the server.'};
   delete wcache[id];const nw=getWorld(id);nw.used=1;
   const ov=oS.val()||{},fv=fS.val()||{};swapped=true;world=nw;s.wid=id;mpUnsubWorld();
-  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
+  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=keyToIdx(k);if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
   mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
   const pt=world.poi.portal;p.x=pt?pt[0]+.5:world.spawn.x;p.y=pt?pt[1]+1.8:world.spawn.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   ents=[];parts=[];floats=[];proj.length=0;s.weather={k:'clear',until:s.time+240};rainI=0;populate(true);scanEnv();reveal();cam.x=-9999;trackSig='';
@@ -6166,10 +6431,12 @@ addEventListener('keydown',e=>{if(e.code!=='KeyQ'||!e.ctrlKey||!e.shiftKey||e.al
  e.preventDefault();e.stopImmediatePropagation(); // keeps Q (Quests) from opening
  if(e.repeat)return;if(!cheatBox.hidden){cheatClose();return}cheatOpen()},true);
 // test and support hooks for enchanting (read-only views of game functions, no cheats)
-Object.assign(window.__LI,{icon,iconURL,ICON,VALUE,ICON_FALLBACK,SHOPS,openShop:id=>openShop(id),ENCH,ENCH_LIST,ENC,encParse,encStr,encValid,encFits,itemClasses,encOffers,encCost,encMerge,tableDo,anvilMerge,anvilUp,anvilFix,openTable,openAnvil,ENCUI,renderEncDlg,castSpell,learnMagic,magicOn,manaMax,SPELLS,
+Object.assign(window.__LI,{aclAllow:(u,i)=>aclAllow(u,i),XLEG,legacyWorld:(id,seed)=>{const w0=W,h0=H;W=LW;H=LH;try{const w=XLEG[id](seed);ensureWorld(w);return w}finally{W=w0;H=h0}},getWorld:id=>getWorld(id),G,SOLIDG,WALLG,WATERG,WORLDS,icon,iconURL,ICON,VALUE,ICON_FALLBACK,SHOPS,openShop:id=>openShop(id),ENCH,ENCH_LIST,ENC,encParse,encStr,encValid,encFits,itemClasses,encOffers,encCost,encMerge,tableDo,anvilMerge,anvilUp,anvilFix,openTable,openAnvil,ENCUI,renderEncDlg,castSpell,learnMagic,magicOn,manaMax,SPELLS,
  get attackP(){return attackP},get maxHp(){return maxHp},get spdMul(){return spdMul},get lightR(){return lightR},defense,hurtPlayer:(d,e)=>hurtPlayer(d,e),encReduction,encShoot,proj,killEnt:e=>killEnt(e),attack:e=>attack(e),gather:t=>gather(t),encTick,encLeap,encWaterWalk,wwBlocked,encArmor,encFeet,encWeapon,encBow,encMagic,encTool,encLv,
  aggroMul,encHeal,encGiveBook,encRollBook,encTill,encHarvest,encBreedMul,encFeedMs,chopDmg:()=>chopDmg(),wearArmor:()=>wearArmor(),die:()=>die(),unequip:k=>unequip(k),refItem,encMatsOK,updTemp:dt=>updTemp(dt),bossDefeated:e=>bossDefeated(e),updEnt:(e,dt)=>updEnt(e,dt),updProj:dt=>updProj(dt),gain:(a,b,c,d)=>gain(a,b,c,d),encShootNow:()=>encShoot(),magicDlg:()=>magicDlg(),spellCd,lootFromChar:()=>lootFromChar(),invRemove:(a,b)=>invRemove(a,b)});
 Object.defineProperty(window.__LI,'p',{get(){return p},configurable:true});Object.defineProperty(window.__LI,'dead',{get(){return dead},configurable:true});Object.defineProperty(window.__LI,'T',{get(){return T},configurable:true});
+Object.defineProperty(window.__LI,'W',{get(){return W},configurable:true});Object.defineProperty(window.__LI,'H',{get(){return H},configurable:true});Object.defineProperty(window.__LI,'wcache',{get(){return wcache},set(v){wcache=v},configurable:true});
+Object.assign(window.__LI,{simHost:(o,p)=>simHost(o,p),GOLEM_R,gDist:(a,b)=>gDist(a,b),objsOf:t=>objsOf(t),idxToKey:i=>idxToKey(i),keyToIdx:k=>keyToIdx(k),gPath:(a,b,c,d)=>gPath(a,b,c,d),isStore:o=>isStore(o)});
 }
 </script>
 </body>
