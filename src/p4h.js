@@ -40,7 +40,7 @@ const IG_SESS=Math.random().toString(36).slice(2,10);
 let igThreat=null;
 {const _hp=hurtPlayer;hurtPlayer=function(d,e){if(e&&e.t&&!e.pet)igThreat={e,t:T};return _hp(d,e)}}
 {const _at=attack;attack=function(e){if(e&&!e.pet)igThreat={e,t:T};return _at(e)}}
-function igMine(o){return golemMine(o)}
+function igMine(o){return simHost(o,true)} // runs on its placer's game while they are in this world, otherwise on one agreed player's game
 function igSync(i,force){const o=world.objs[i],L=IGL[i];if(!o||!L)return;const now=Date.now();
  const moved=Math.hypot((o.gx||0)-L.x,(o.gy||0)-L.y)>.25,hpc=Math.round(o.hp||0)!==Math.round(L.hp);
  if(!force&&!(moved||hpc||L.atkNew)&&now-(L.lastSync||0)<8000)return;if(!force&&now-(L.lastSync||0)<900)return;
@@ -96,7 +96,7 @@ function igBrain(i,o,L,dt){const h=igHome(i),dHome=Math.hypot(L.x-h.x,L.y-h.y);L
  L.stuckT=(L.stuckT||0)+dt;if(L.stuckT>1.6){if(Math.hypot(L.x-L.stuckAt[0],L.y-L.stuckAt[1])<.15)L.path=null;L.stuckT=0;L.stuckAt=[L.x,L.y]} // never get stuck on a wall
  if(done){L.path=null;L.wait=1.2+Math.random()*2.8}}
 let igList_=[],igScanT=0;
-function igTick(dt){if(!world||mode!=='play')return;igScanT-=dt;if(igScanT<=0){igScanT=1;igList_=[];for(let i=0;i<world.objs.length;i++){const o=world.objs[i];if(o&&o.t==='igspawn')igList_.push(i)}
+function igTick(dt){if(!world||mode!=='play')return;igScanT-=dt;if(igScanT<=0){igScanT=1;igList_=[];for(const i of objsOf('igspawn')){const o=world.objs[i];if(o&&o.t==='igspawn')igList_.push(i)}
   for(const k in IGL)if(!world.objs[k]||world.objs[k].t!=='igspawn')delete IGL[k];for(const k in IGV)if(!world.objs[k]||world.objs[k].t!=='igspawn')delete IGV[k]}
  const now=Date.now();
  for(const i of igList_){const o=world.objs[i];if(!o||o.t!=='igspawn')continue;
@@ -125,11 +125,10 @@ function igDraw(c,i){const L=IGL[i]||IGV[i],o=world.objs[i];if(!L||!o)return;con
  if(id!=='igspawn'||!bt||!inb(bt.x,bt.y))return;const i=I(bt.x,bt.y),o=world.objs[i];if(!o||o===was||o.t!=='igspawn')return;
  if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}o.en=1;o.st='off';o.gen=0;o.hp=0;
  banner('Iron Golem Spawner','Guarding 25 blocks','Your Iron Golem is being built. Talk to the spawner to see its status.');if(mp.active)gCommit([i])}}
-{const _ia=interact;interact=function(t){const o=t&&t.o;if(t&&t.kind==='obj'&&o&&o.t==='igspawn'){if(!igMine(o)){toast('This Iron Golem Spawner belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}igMenu(t.i);return}return _ia(t)}}
-{const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o&&t.o.t==='igspawn'){const o=t.o;if(!igMine(o))return 'Iron Golem Spawner ('+(o.on||'another player')+'\'s)';
+{const _ia=interact;interact=function(t){const o=t&&t.o;if(t&&t.kind==='obj'&&o&&o.t==='igspawn'){igMenu(t.i);return}return _ia(t)}}
+{const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o&&t.o.t==='igspawn'){const o=t.o;
   return 'Manage Iron Golem Spawner · '+(o.en===0?'Off':o.st==='alive'?'Golem on patrol':o.st==='dead'?'Rebuilding':'Starting')}return _pf(t)}}
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&t.o.t==='igspawn'){const o=t.o,i=t.i;
-  if(!igMine(o)){toast('This belongs to '+(o.on||'another player')+'.','bad');return}
   // removing the spawner stops respawning; its golem powers down where it stands
   objTxn(i,()=> '0').then(r=>{if(!r)return;const L=IGL[i];if(L)emit(L.x*16,(L.y-.8)*16,'smoke',16);delete IGL[i];delete IGV[i];invAdd('igspawn',1);SFX.pick();toast('Picked up the Iron Golem Spawner. Its golem powered down.');uiDirty()});return}
  _pu()}}

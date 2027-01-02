@@ -279,7 +279,11 @@ function activeSides(w){return SIDES.filter(sq=>!s.side[sq.id]&&sideAvail(sq)&&(
 function rle(a){const o=[];let v=0,n=0;for(let i=0;i<a.length;i++){if(a[i]===v)n++;else{o.push(n);v=a[i];n=1}}o.push(n);return o.join(',')}
 function unrle(str,len){const a=new Uint8Array(len);let i=0,v=0;for(const n of str.split(',').map(Number)){if(v)a.fill(1,i,i+n);i+=n;v=v?0:1}return a}
 let wcache={};
-function packWorld(w){const o=[];for(let i=0;i<W*H;i++){const b=w.objs[i];if(b){const c=Object.assign({},b);delete c.sh;o.push([i,c])}}const f=[];w.floors.forEach((v,i)=>v&&f.push(i));return {objs:o,floors:f,exp:rle(w.explored)}}
+// Saves keep only what differs from the freshly generated world (mv:2), so a 10x world still fits in browser storage.
+const objStrS=o=>JSON.stringify(o,(k,v)=>k==='sh'?undefined:v);
+function setBase(w){const N=W*H,B=new Array(N);for(let i=0;i<N;i++){const b=w.objs[i];B[i]=b?objStrS(b):''}w.base=B}
+function packWorld(w){const d=[],N=W*H,B=w.base;for(let i=0;i<N;i++){const b=w.objs[i];if(!b&&(!B||!B[i]))continue;const s2=b?objStrS(b):'';if(B&&s2===B[i])continue;d.push([i,b?JSON.parse(s2):0])}
+ const f=[];w.floors.forEach((v,i)=>v&&f.push(i));return {mv:2,d,floors:f,exp:rle(w.explored)}}
 function serialize(){s.pos[world.id]={x:p.x,y:p.y};s.wid=world.id;for(const id in wcache)s.worlds[id]=packWorld(wcache[id]);return Object.assign({},s)}
 function saveGame(){if(!s||!world||mode!=='play')return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(serialize()))}catch(e){}tm.save=0}
 function readSave(){try{const t=localStorage.getItem(SAVE_KEY);return t?JSON.parse(t):null}catch(e){return null}}
@@ -290,7 +294,12 @@ function migrate(sv){if(!sv.worlds)sv.worlds={island:{objs:sv.objs||[],floors:sv
  sv.inv=(sv.inv||[]).map(sl=>sl&&ITEMS[sl.id]?sl:null);while(sv.inv.length<24)sv.inv.push(null);
  sv.v=2;return sv}
 function getWorld(id){if(wcache[id])return wcache[id];const w=id==='ice'?genIce(s.seed+7919):id==='island'?gen(s.seed):WORLDS[id].gen(s.seed+(id==='ember'?3331:id==='sky'?7717:id==='magic'?9173:5557));const d=s.worlds[id];
- if(d){w.objs.fill(null);for(const [i,b] of d.objs)w.objs[i]=b;w.floors.fill(null);for(const i of d.floors)w.floors[i]='floor';if(d.exp)w.explored=unrle(d.exp,W*H)}
+ setBase(w);
+ if(d&&d.mv===2){for(const [i,b] of d.d)if(i>=0&&i<W*H)w.objs[i]=b||null;w.floors.fill(null);for(const i of d.floors||[])w.floors[i]='floor';if(d.exp)w.explored=unrle(d.exp,W*H)}
+ else if(d){// an older save of the original 140x100 world: it holds every object of that area, at the same coordinates
+  for(let y=0;y<LH;y++)for(let x=0;x<LW;x++){w.objs[y*W+x]=null;w.floors[y*W+x]=null}
+  for(const [i,b] of d.objs||[])if(i>=0&&i<LEG_N)w.objs[legIdx(i)]=objDec(b);for(const i of d.floors||[])if(i>=0&&i<LEG_N)w.floors[legIdx(i)]='floor';
+  if(d.exp){const e=unrle(d.exp,LEG_N);for(let k=0;k<LEG_N;k++)if(e[k])w.explored[legIdx(k)]=1}}
  ensureWorld(w);for(const r in w.poi.ways||{}){const o=w.objs[w.poi.ways[r]];if(o)o.on=regListW(id)&&waysOf(id).includes(+r)?1:0}buildGround(w);wcache[id]=w;return w}
 function loadFrom(sv){sv=migrate(sv);wcache={};s=sv;
  const base=freshState({seed:s.seed,spawn:{x:0,y:0}},'',{});for(const k in base)if(s[k]===undefined)s[k]=base[k];for(const k in base.stats)if(s.stats[k]===undefined)s.stats[k]=base.stats[k];

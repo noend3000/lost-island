@@ -2,7 +2,7 @@
 {
 'use strict';
 /* ================= CORE ================= */
-const W=140,H=100;
+let W=443,H=316;const LW=140,LH=100; // worlds are 443x316 tiles (10x the original 140x100, which stays in the top-left corner)
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const lerp=(a,b,t)=>a+(b-a)*t;

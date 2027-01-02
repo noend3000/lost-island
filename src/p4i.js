@@ -107,14 +107,19 @@ const isWet=o=>(o.wu||0)>Date.now();
 function cropSettle(o,now=Date.now()){o.gp=Math.round(cropGrowth(o,now));o.lu=now}
 function soilFactor(x,y){const g=world.g[I(x,y)];return g===G.JUNGLE?1.15:g===G.GRASS?1.05:g===G.SAND?.85:1}
 const SOIL_N=f=>f>=1.15?'rich jungle soil':f>=1.05?'good soil':f<.9?'sandy soil (slower)':'ordinary soil';
-// ---- who may tend a plot (owner, or players they allowed, like chests)
-const farmUse=(o,i)=>chestUse(o,i);
+// ---- farms are shared: every player may plant, water, harvest and clear any plot
+const farmUse=(o,i)=>true;
 // ---- ground drops (harvest with a full bag, eggs without a nest)
 function dropGround(id,n,x,y){let left=n;const tx=Math.floor(x),ty=Math.floor(y);
  for(let r=0;r<=3&&left>0;r++)for(let dy=-r;dy<=r&&left>0;dy++)for(let dx=-r;dx<=r&&left>0;dx++){const gx=tx+dx,gy=ty+dy;if(!inb(gx,gy)||solidAt(gx,gy)||WATERG[world.g[I(gx,gy)]])continue;const i=I(gx,gy);let o=world.objs[i];
-  if(o&&o.t!=='gdrop')continue;if(o&&mp.active&&o.ow&&o.ow!==acct.user.uid)continue;if(!o){o=world.objs[i]={t:'gdrop',items:[]};if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}}
-  o.items=(o.items||[]);while(o.items.length<8)o.items.push(null);const a=gAddItems(o.items,id,left);if(a>0){left-=a;if(mp.active)gCommit([i])}}
+  if(o&&o.t!=='gdrop')continue;if(!o){o=world.objs[i]={t:'gdrop',items:[]};if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}}
+  o.items=(o.items||[]);while(o.items.length<8)o.items.push(null);const a=gAddItems(o.items,id,left);if(a>0){left-=a;if(mp.active)dropSave(i,id,a)}}
  return n-left}
+// multiplayer: the pile is added to as a transaction on the server's copy, so two players dropping at once lose nothing
+function dropSave(i,id,n){const key=mpWBase(world.id)+'obj/'+idxToKey(i);const mine={t:'gdrop',items:Array(8).fill(null)};if(acct.user){mine.ow=acct.user.uid;mine.on=mp.name||''}
+ fbD.runTransaction(RR(key),cur=>{let q=null;if(cur&&cur!=='0'){try{q=objDec(JSON.parse(cur))}catch(e){return}if(!q||q.t!=='gdrop')return}if(!q)q=JSON.parse(JSON.stringify(mine));q.items=q.items||[];while(q.items.length<8)q.items.push(null);
+   if(gAddItems(q.items,id,n)<n)return;return mpStr(q)},{applyLocally:false})
+  .then(res=>{if(!res.committed){toast('Some items could not be dropped here.','bad');return}const v=res.snapshot.val();world.objs[i]=objDec(JSON.parse(v));mp.snapO[i]=v;objsDirty()}).catch(e=>console.warn('drop',e))}
 function gainOrDrop(id,n,x,y){const a=gain(id,n,x,y);if(a<n){const d=dropGround(id,n-a,x,y);floatText((x+.5)*16,(y-.2)*16,(n-a)+' '+ITEMS[id].n+' on the ground','#ffe58a');return a+d}return a}
 SP.gdrop=o=>{const q=(o.items||[]).find(Boolean);return ['gd'+(q?q.id:''),16,16,c=>{R(c,3,11,10,3,'rgba(0,0,0,.2)');if(q){try{c.drawImage(icon(q.id),3,2,10,10)}catch(e){}}else R(c,5,8,6,4,'#c9a070')}]};
 // ---- drawing a plot
@@ -176,7 +181,7 @@ function harvestOne(i,bonus){const x=i%W,y=(i/W)|0,res={};
   gainOrDrop(res.prod,res.n,x,y);encHarvest(res,x,y);if(res.sd)later(()=>gainOrDrop(res.seed,res.sd,x,y-.5),.25);emit((x+.5)*16,(y+.4)*16,'leaf',8);s.stats.harvested=(s.stats.harvested||0)+1;addXP(Math.max(2,Math.round(res.g/2)));uiDirty();return res.n})}
 function harvest(i){const tier=bestTier('sickle'),list=[i];if(tier){const cx=i%W,cy=(i/W)|0;for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){const k=I(x,y);if(k!==i&&inb(x,y)){const o=world.objs[k];if(o&&o.t==='farm'&&cropStage2(o)>=4&&farmUse(o,k))list.push(k)}}}
  swingAnim(tier?'sickle':undefined);SFX.pick();p.cd=.4;return Promise.all(list.map(k=>harvestOne(k,!!tier))).then(a=>a.reduce((x,y)=>x+y,0))}
-function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=gMine(o);
+function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=true;
  let b='<p><b>Soil:</b> '+SOIL_N(o.sf||1)+' · '+(isWet(o)?'watered ('+Math.ceil((o.wu-Date.now())/60000)+' min left)':'<span style="color:var(--coral)">dry — grows at half speed</span>')+'</p>';
  if(C){const pct=cropPct(o),st=cropStage2(o),rate=cropRate(o)*(isWet(o)?1:.5),left=Math.max(0,(cropNeed(o)-cropGrowth(o))/(rate||1)/60000);
   b+='<p><b>Crop:</b> '+esc(C.n)+(o.rg?' (regrowing)':'')+'</p><p><b>Stage:</b> '+['Seed planted','Small sprout','Young plant','Growing plant','Ready to harvest'][st]+' · '+Math.round(pct*100)+'%</p>'+(st<4?'<p><b>Ready in:</b> about '+Math.ceil(left)+' min at the current watering</p>':'')+
@@ -184,19 +189,19 @@ function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=g
  else b+='<p>Empty farmland. '+(seedsHere().length?'Press action to plant.':'You have no seeds.')+'</p>';
  const btn=[];if(C&&cropStage2(o)<4&&bestTier('wcan'))btn.push({label:'Water',primary:1,fn:()=>waterArea(i)});if(!C&&seedsHere().length)btn.push({label:'Plant…',primary:1,fn:()=>seedPicker(i)});
  if(C&&cropStage2(o)<4&&mine)btn.push({label:'Clear crop',fn:()=>{objTxn(i,q=>{if(q.t!=='farm'||!q.c)return false;q.c=null;delete q.gp;delete q.lu;delete q.rg}).then(r=>{if(r)toast('Crop cleared.')})}});
- if(mp.active&&mine&&o.ow)btn.push({label:'Share this farm…',fn:()=>farmShare(i)});btn.push({label:'Close'});
+ btn.push({label:'Close'});
  dlg({title:C?C.n:'Farmland',body:b,buttons:btn})}
-function farmPlots(i){const seen=new Set([i]),q=[i],me=world.objs[i].ow;while(q.length&&seen.size<400){const k=q.shift(),x=k%W,y=(k/W)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=I(x+dx,y+dy);const o=world.objs[n];if(inb(x+dx,y+dy)&&!seen.has(n)&&o&&o.t==='farm'&&o.ow===me){seen.add(n);q.push(n)}}}return [...seen]}
+function farmPlots(i){const seen=new Set([i]),q=[i];while(q.length&&seen.size<400){const k=q.shift(),x=k%W,y=(k/W)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=I(x+dx,y+dy);const o=world.objs[n];if(inb(x+dx,y+dy)&&!seen.has(n)&&o&&o.t==='farm'){seen.add(n);q.push(n)}}}return [...seen]}
 function farmShare(i){const me=acct.user.uid,online=Object.keys(mp.others||{}).filter(u=>u!==me);const plots=farmPlots(i);
  if(!online.length){dlg({title:'Share this farm',body:'<p>Players appear here while they are on this server.</p>',buttons:[{label:'Close'}]});return}
  dlg({title:'Share this farm',body:'<p>Let a player plant, water and harvest all '+plots.length+' connected plots of this farm. It stays yours; you can take it back by tilling new plots or in the chest access lists.</p>',buttons:online.map(u=>({label:vname(u,(mp.others[u]||{}).n),fn:()=>aclAllow(u,plots)})).concat([{label:'Cancel'}])})}
 {const _ia=interact;interact=function(t){const o=t&&t.o;
- if(t&&t.kind==='obj'&&o&&o.t==='gdrop'){if(mp.active&&o.ow&&o.ow!==acct.user.uid){toast('These belong to '+(o.on||'another player')+'.','bad');return}
+ if(t&&t.kind==='obj'&&o&&o.t==='gdrop'){
   const items=(o.items||[]).filter(Boolean);p.cd=.3;
   if(!mp.active){for(const q of items){const a=gain(q.id,q.n,t.x,t.y);q.n-=a}o.items=o.items.map(q=>q&&q.n>0?q:null);if(!o.items.some(Boolean))world.objs[t.i]=null;SFX.pick();return}
   let got=[];objTxn(t.i,q=>{got=[];const its=(q.items||[]);const room=items.map(z=>({id:z.id,n:Math.min(z.n,bagRoom(z.id))}));for(const r of room){if(r.n<=0)continue;const k=its.findIndex(z=>z&&z.id===r.id);if(k<0)continue;const take=Math.min(its[k].n,r.n);its[k].n-=take;if(!its[k].n)its[k]=null;got.push([r.id,take])}if(!got.length)return false;if(!its.some(Boolean))return '0'})
    .then(r=>{if(r)for(const [id,n] of got)gain(id,n,t.x,t.y);else toast('Your bag is full.','bad');SFX.pick()});return}
- if(t&&t.kind==='obj'&&o&&o.t==='farm'){if(!farmUse(o,t.i)){toast('This farm belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
+ if(t&&t.kind==='obj'&&o&&o.t==='farm'){
   const st=cropStage2(o);
   if(st>=4){harvest(t.i);return}
   if(st<0){const sid=FARM.sel&&invCount(FARM.sel)>0&&cropOkHere(ITEMS[FARM.sel].crop)?FARM.sel:null;if(sid){plant(t.i,sid);return}seedPicker(t.i);return}
@@ -205,7 +210,7 @@ function farmShare(i){const me=acct.user.uid,online=Object.keys(mp.others||{}).f
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o){const o=t.o;
   if(o.t==='gdrop'){const q=(o.items||[]).filter(Boolean);return 'Pick up '+(q.length?q.map(z=>z.n+' '+ITEMS[z.id].n).slice(0,2).join(', '):'items')}
-  if(o.t==='farm'){if(!farmUse(o,t.i))return 'Farmland ('+(o.on||'another player')+'\'s)';const C=cropOf(o),st=cropStage2(o);
+  if(o.t==='farm'){const C=cropOf(o),st=cropStage2(o);
    if(!C){const sid=FARM.sel&&invCount(FARM.sel)>0?FARM.sel:seedsHere()[0];return sid?'Plant '+ITEMS[sid].n:'Empty farmland (no seeds)'}
    if(st>=4)return 'Harvest '+C.n;return (!isWet(o)&&bestTier('wcan')?'Water ':'Check ')+C.n+' ('+Math.round(cropPct(o)*100)+'%'+(isWet(o)?'':', dry')+')'}}
  return _pf(t)}}
@@ -213,8 +218,8 @@ function farmShare(i){const me=acct.user.uid,online=Object.keys(mp.others||{}).f
 {const _nc=mpNeedsClaim;mpNeedsClaim=function(o){if(o&&(o.t==='farm'||o.t==='gdrop'))return false;return _nc(o)}} // farms use their own transactions
 // removing farmland
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&(t.o.t==='farm'||t.o.t==='gdrop')){const o=t.o;if(t.o.t==='gdrop'){interact(t);return}
-  if(!gMine(o)){toast('This farm belongs to '+(o.on||'another player')+'.','bad');return}if(o.c){toast('Harvest or clear the crop first (check it with action).','bad');return}
-  world.objs[t.i]=null;if(mp.active)gCommit([t.i]);toast('Farmland removed.');return}_pu()}}
+  if(o.c){toast('Harvest or clear the crop first (check it with action).','bad');return}
+  objTxn(t.i,q=>{if(q.t!=='farm'||q.c)return false;return '0'}).then(r=>{if(r)toast('Farmland removed.');else if(mp.active)toast('Someone just planted here.','bad')});return}_pu()}}
 // rain waters your farms nearby (and snow in Cryolune)
 let rainFarmT=0;
 setInterval(()=>{if(mode!=='play'||!s||!world)return;const wk=s.weather&&s.weather.k;if(!['rain','storm','snow','blizzard'].includes(wk)||rainI<.3)return;if(isDarkHere&&isDarkHere())return;
@@ -222,9 +227,9 @@ setInterval(()=>{if(mode!=='play'||!s||!world)return;const wk=s.weather&&s.weath
  if(ch.length){if(!rainFarmT||now-rainFarmT>120000){rainFarmT=now;toast('The rain waters your farm.','good')}}},15000);
 // ---- Farm tab
 function renderFarm(){const cats={};for(const id in CROPS){if(id==='sweetpotato')continue;const C=CROPS[id];(cats[C.cat]=cats[C.cat]||[]).push(id)}
- const plots=world.objs.reduce((a,o,i)=>o&&o.t==='farm'&&gMine(o)?a.concat(i):a,[]),grow=plots.filter(i=>world.objs[i].c&&cropStage2(world.objs[i])<4).length,ripe=plots.filter(i=>cropStage2(world.objs[i])>=4).length,dry=plots.filter(i=>world.objs[i].c&&!isWet(world.objs[i])&&cropStage2(world.objs[i])<4).length;
+ const plots=world.objs.reduce((a,o,i)=>o&&o.t==='farm'?a.concat(i):a,[]),grow=plots.filter(i=>world.objs[i].c&&cropStage2(world.objs[i])<4).length,ripe=plots.filter(i=>cropStage2(world.objs[i])>=4).length,dry=plots.filter(i=>world.objs[i].c&&!isWet(world.objs[i])&&cropStage2(world.objs[i])<4).length;
  const sd=seedsHere();
- let h='<div class="card"><h3>Your farm in '+esc(WORLDS[world.id]?WORLDS[world.id].n:world.id)+'</h3><p>'+plots.length+' plots · '+grow+' growing · <b>'+ripe+' ready</b> · '+(dry?'<span style="color:var(--coral)">'+dry+' need water</span>':'all watered')+'</p>'+
+ let h='<div class="card"><h3>Farms in '+esc(WORLDS[world.id]?WORLDS[world.id].n:world.id)+'</h3><p>'+plots.length+' plots · '+grow+' growing · <b>'+ripe+' ready</b> · '+(dry?'<span style="color:var(--coral)">'+dry+' need water</span>':'all watered')+'</p>'+
   '<p style="color:var(--mute);font-size:13px">Hoe: face open ground and press action. Then press action on farmland to plant, water or harvest. Rain waters farms nearby. Dry crops grow at half speed and never die.</p></div>';
  h+='<div class="card"><h3>Seeds to plant</h3>'+(sd.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+sd.map(id=>'<button class="btn sm'+(FARM.sel===id?'':' alt')+'" data-fsel="'+id+'"><img class="ficon" src="'+iconURL(id)+'" alt="">'+esc(ITEMS[id].n)+' ×'+invCount(id)+(cropOkHere(ITEMS[id].crop)?'':' ✕')+'</button>').join('')+'</div><p style="color:var(--mute);font-size:13px">The highlighted seeds are planted when you tend empty farmland. ✕ = does not grow in this world.</p>':'<p>No seeds yet. General stores sell them, and wild plants sometimes drop them.</p>')+'</div>';
  if(typeof renderAnimalsCard==='function')h+=renderAnimalsCard();

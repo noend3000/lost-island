@@ -105,11 +105,10 @@ function pattern0(g,v){return spr('g'+g+'_'+v,16,16,c=>{const C=GCOL[g];R(c,0,0,
   if(g===3||g===4)R(c,x,y,1,2,col);else if(g===0||g===1||g===11||g===20){if(k<6)R(c,x,y,3,1,C[2])}else R(c,x,y,1,1,col)}
  if(g===13){R(c,2+v*3,3,1,6,'#e8faff');R(c,3+v*3,8,4,1,'#e8faff')}if(g===19&&v<2)R(c,1,4+v*6,14,1,'#e8faff');if(g===3&&v===3){R(c,4,5,1,1,'#fff6a0');R(c,11,11,1,1,'#ffb0d0')}})}
 const WPAL={14:['#dfe9f3','#9fb3c8','#8197ad','#ffffff'],16:['#2a3550','#46567a','#36445f','#3e4c6a'],18:['#bcd6ea','#8fb2cf','#6f93b2','#e8f4ff'],6:['#8b7d6b','#6b5f52','#574c41','#a3957f'],8:['#2b2430','#463a4e','#352b3c','#3e3546'],10:['#a89b74','#8a7e5c','#6f6448','#c2b68e']};
-function buildGround(w){
- const gc=mk(W*16,H*16),c=gc.getContext('2d'),g=w.g;
+function paintGround(w,c,x0,y0,x1,y1){
+ const g=w.g;
  const gt=(x,y)=>inb(x,y)?g[I(x,y)]:0;
- w.shore=new Uint8Array(W*H);
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const t=g[I(x,y)],X=x*16,Y=y*16,v=Math.floor(hash(x,y,w.seed+3)*4);
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const t=g[I(x,y)],X=x*16,Y=y*16,v=Math.floor(hash(x,y,w.seed+3)*4);
   if(WALLG[t]){const P=WPAL[t];const below=!WALLG[gt(x,y+1)];
    if(below){R(c,X,Y,16,6,P[0]);R(c,X,Y,16,1,P[3]);R(c,X,Y+6,16,10,P[1]);const o=Math.floor(hash(x,y,9)*4);for(let xx=1+o;xx<16;xx+=5)R(c,X+xx,Y+7,1,9,P[2]);if(t===10){R(c,X,Y+10,16,1,P[2])}R(c,X,Y+15,16,1,P[2])}
    else{R(c,X,Y,16,16,P[0]);for(let k=0;k<8;k++)R(c,X+Math.floor(hash(x+k,y,4)*15),Y+Math.floor(hash(x,y+k,5)*15),2,1,k%2?P[3]:P[2])}
@@ -125,8 +124,22 @@ function buildGround(w){
    if(m){const lc=t===0?'#3fb6d4':t===20?'#8fc8e6':t===25?'#5a7a4a':'#7fe6ee';if(m&1)R(c,X,Y+13,16,3,lc);if(m&8)R(c,X,Y,16,3,lc);if(m&2)R(c,X,Y,3,16,lc);if(m&4)R(c,X+13,Y,3,16,lc)}}
   if(WALLG[gt(x,y-1)])R(c,X,Y,16,4,'rgba(0,0,0,.28)');
  }
- w.gc=gc;
 }
+// The ground is painted in 32x32-tile chunks only around the camera (a whole 443x316 world would be a
+// 7088x5056 picture, too big for iPads and phones). Far chunks are dropped and repainted when needed.
+const GCH=32;
+function buildGround(w){w.shore=new Uint8Array(W*H);const g=w.g;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=I(x,y),t=g[i];if(!WATERG[t]||WALLG[t])continue;let m=0;for(let d=0;d<4;d++){const [ax,ay]=DIRS[d],nx=x+ax,ny=y+ay;if(!WATERG[inb(nx,ny)?g[I(nx,ny)]:0])m|=1<<d}w.shore[i]=m}
+ w.gc={chunks:new Map(),tick:0}}
+function groundChunk(w,cx,cy){const C=w.gc,key=cx+','+cy;let e=C.chunks.get(key);if(e){e.t=++C.tick;return e.cv}C.painted=1;
+ const cv=mk(GCH*16+16,GCH*16+16),c=cv.getContext('2d');c.translate(-cx*GCH*16,-cy*GCH*16); // one extra tile of overlap hides seams at odd zoom levels
+ paintGround(w,c,cx*GCH,cy*GCH,Math.min(W-1,cx*GCH+GCH),Math.min(H-1,cy*GCH+GCH));
+ C.chunks.set(key,{cv,t:++C.tick});if(C.chunks.size>28){let old=null,ot=1e18;for(const [k2,v] of C.chunks)if(v.t<ot){ot=v.t;old=k2}C.chunks.delete(old)}return cv}
+function drawGround(c,w,sx,sy,sw,sh){const cs=GCH*16,cx0=Math.floor(sx/cs),cy0=Math.floor(sy/cs),cx1=Math.floor((sx+sw-1)/cs),cy1=Math.floor((sy+sh-1)/cs);w.gc.painted=0;
+ for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++)c.drawImage(groundChunk(w,cx,cy),cx*cs,cy*cs);
+ // on a frame with no new chunk, paint one chunk just outside the view so walking on stays smooth
+ if(!w.gc.painted){const mx=Math.ceil(W/GCH)-1,my=Math.ceil(H/GCH)-1;for(let cy=Math.max(0,cy0-1);cy<=Math.min(my,cy1+1);cy++)for(let cx=Math.max(0,cx0-1);cx<=Math.min(mx,cx1+1);cx++){if(!w.gc.chunks.has(cx+','+cy)){groundChunk(w,cx,cy);return}}}}
+function groundDirty(w,x,y){if(!w||!w.gc||!w.gc.chunks)return;const cx=Math.floor(x/GCH),cy=Math.floor(y/GCH);for(const [a2,b2] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){w.gc.chunks.delete((cx+a2)+','+(cy+b2))}}
 
 /* ===== character sprite ===== */
 function charSprite(a,dir,f,arm){arm=arm||{};const key='ch'+a.skin+a.hair+a.style+a.shirt+a.pants+'_'+dir+f+'_'+(arm.head||'')+(arm.chest||'')+(arm.legs||'')+(arm.feet||'');
@@ -160,3 +173,8 @@ function charSprite(a,dir,f,arm){arm=arm||{};const key='ch'+a.skin+a.hair+a.styl
   if(q=P('chest')){if(dir===1||dir===2){R(c,6,9,5,4,q[0]);R(c,6,9,5,1,q[1]);R(c,8+w,9,2,2,q[2])}else{R(c,5,9,6,4,q[0]);R(c,5,9,6,1,q[1]);R(c,3,9,2,2,q[2]);R(c,11,9,2,2,q[2]);if(dir===0)R(c,7,10,2,3,q[2])}}
   if(q=P('head')){if(dir===1||dir===2){R(c,4,0,8,3,q[0]);R(c,4,0,8,1,q[1]);R(c,4,3,3,4,q[2])}else if(dir===0){R(c,4,0,8,3,q[0]);R(c,4,0,8,1,q[1]);R(c,3,2,1,5,q[2]);R(c,12,2,1,5,q[2])}else{R(c,4,0,8,7,q[0]);R(c,4,0,8,1,q[1])}if(AMAT[arm.head]==='crystal')R(c,7,0,2,1,'#ffffff')}
  })}
+
+// where the special objects are: one scan of the world a second instead of one per system per frame
+const OIDX={w:null,at:0,m:{}},OIDX_T=new Set(['golem','igspawn','fanimal','sapling','box','mchest']);
+function objsOf(t){const now=performance.now();if(OIDX.w!==world||now-OIDX.at>1000){OIDX.w=world;OIDX.at=now;const m={};const A=world?world.objs:[];for(let i=0;i<A.length;i++){const o=A[i];if(o&&OIDX_T.has(o.t))(m[o.t]=m[o.t]||[]).push(i)}OIDX.m=m}return OIDX.m[t]||[]}
+function objsDirty(){OIDX.at=Math.min(OIDX.at,performance.now()-800)}

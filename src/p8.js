@@ -132,7 +132,7 @@ async function mpEnter(rid,meta){mp.lastNeed=Date.now();
   mp.active=true;
   world=getWorld(wid);world.used=1;
   const ov=oS.val()||{},fv=fS.val()||{};
-  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
+  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=keyToIdx(k);if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
   mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
   p=s.p;const ps=ps0&&(ps0.w||meta.world)===wid?ps0:null;const sp=ps&&!solidAt(Math.floor(ps.x),Math.floor(ps.y))?ps:world.spawn;p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   p.cd=0;p.act=0;p.inv=1.5;if(p.hp<=0)p.hp=Math.round(maxHp()*.6);
@@ -194,21 +194,21 @@ function mpCellSync(force){if(!mp.active||!fbD)return;const keys=mpCellKeys(),si
  for(const u in mp.others){if(!want.has(mp.others[u].c))delete mp.others[u]}}
 function mpCellUnsub(){for(const k in mp.cells||{})for(const u of mp.cells[k]){try{u()}catch(e){}}mp.cells={};mp.cellSig=''}
 // ---------- world sync ----------
-const mpStr=o=>o?JSON.stringify(o,(k,v)=>k==='sh'?undefined:v):'';
-function mpApplyObj(k,v,init){const i=+k;if(!(i>=0&&i<W*H)||typeof v!=='string')return;let o=null;if(v!=='0'){try{o=JSON.parse(v)}catch(e){return}}
+const mpStr=o=>o?JSON.stringify(objEnc(o),(k,v)=>k==='sh'?undefined:v):'';
+function mpApplyObj(k,v,init){const i=keyToIdx(k);if(!(i>=0&&i<W*H)||typeof v!=='string')return;let o=null;if(v!=='0'){try{o=objDec(JSON.parse(v))}catch(e){return}}
  world.objs[i]=o;if(!init&&mp.snapO)mp.snapO[i]=o?mpStr(o):'';if(!init&&target&&target.i===i)target=null}
-function mpApplyFlr(k,v){const i=+k;if(!(i>=0&&i<W*H))return;world.floors[i]=v?'floor':null;if(mp.snapF)mp.snapF[i]=v?1:0}
+function mpApplyFlr(k,v){const i=keyToIdx(k);if(!(i>=0&&i<W*H))return;world.floors[i]=v?'floor':null;if(mp.snapF)mp.snapF[i]=v?1:0}
 function mpDiff(cx,cy,r){if(!mp.active||!mp.snapO||!mp.conn)return;const up={};let n=0;
  for(let y=Math.max(0,Math.floor(cy)-r);y<=Math.min(H-1,Math.floor(cy)+r);y++)for(let x=Math.max(0,Math.floor(cx)-r);x<=Math.min(W-1,Math.floor(cx)+r);x++){const i=I(x,y);
-  const str=mpStr(world.objs[i]);if(str!==mp.snapO[i]){mp.snapO[i]=str;if(str.length<=1000){up['obj/'+i]=str||'0';n++}}
-  const f=world.floors[i]?1:0;if(f!==mp.snapF[i]){mp.snapF[i]=f;up['flr/'+i]=f;n++}}
+  const str=mpStr(world.objs[i]);if(str!==mp.snapO[i]){const oo=world.objs[i];if(oo&&mp.snapO[i]&&typeof HOSTF!=='undefined'&&HOSTF[oo.t]){}else{mp.snapO[i]=str;if(str.length<=1000){up['obj/'+idxToKey(i)]=str||'0';n++}}} // shared helpers save through their own transactions
+  const f=world.floors[i]?1:0;if(f!==mp.snapF[i]){mp.snapF[i]=f;up['flr/'+idxToKey(i)]=f;n++}}
  if(n)fbD.update(RR(mpWBase(world.id).replace(/\/$/,'')),up).catch(e=>{console.warn('world sync',e);toast('A change could not be shared with the server.','bad')})}
 // first player to open a chest gets the loot: claim it atomically on the server before opening locally
 const CLAIM={chest:1,gchest:1,bchest:1,ichest:1,cchest:1,relic:1,buried:1};
 function mpNeedsClaim(o){if(o&&treeFinalHit(o))return true; // the hit that fells a tree is claimed so it drops only once
  if(!o||!CLAIM[o.t])return false;if(o.t==='relic')return true;if(o.t==='buried')return (o.hp??3)-(bestTier('pick')?2:1)<=0;if(o.open)return false;if(o.t==='cchest'&&!s.flags.levers)return false;return true}
 async function mpClaim(t){const i=t.i,o=t.o,remove=o.t==='relic'||o.t==='buried';
- const res=await fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+i),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
+ const res=await fbD.runTransaction(RR(mpWBase(world.id)+'obj/'+idxToKey(i)),cur=>{if(cur==='0')return;if(cur){try{const c=JSON.parse(cur);if(c.t!==o.t||c.open)return}catch(e){return}}
   return remove?'0':mpStr(Object.assign({},o,{open:1}))},{applyLocally:false});
  return res.committed}
 
@@ -272,7 +272,7 @@ async function mpTravel(id){if(!mp.active||mp.traveling||mp.leaving||!WORLDS[id]
   if(!mp.active)throw {message:'You left the server.'};
   delete wcache[id];const nw=getWorld(id);nw.used=1;
   const ov=oS.val()||{},fv=fS.val()||{};swapped=true;world=nw;s.wid=id;mpUnsubWorld();
-  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=+k;if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
+  for(const k in ov)mpApplyObj(k,ov[k],true);for(const k in fv){const i=keyToIdx(k);if(i>=0&&i<W*H)world.floors[i]=fv[k]?'floor':null}
   mp.snapO=world.objs.map(mpStr);mp.snapF=Array.from(world.floors,f=>f?1:0);
   const pt=world.poi.portal;p.x=pt?pt[0]+.5:world.spawn.x;p.y=pt?pt[1]+1.8:world.spawn.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}
   ents=[];parts=[];floats=[];proj.length=0;s.weather={k:'clear',until:s.time+240};rainI=0;populate(true);scanEnv();reveal();cam.x=-9999;trackSig='';

@@ -137,7 +137,7 @@ function encTick(dt){if(!s||dead)return;
     if(o&&['chest','gchest','cchest','ichest','bchest','buried'].includes(o.t)&&!o.open){const d=Math.hypot(x+.5-p.x,y+.5-p.y);if(d<bd){bd=d;best=[x,y]}}}
    if(best){const a=Math.atan2(best[1]+.5-p.y,best[0]+.5-p.x),ar=['→','↘','↓','↙','←','↖','↑','↗'][((Math.round(a/(Math.PI/4))%8)+8)%8];ENC.tsMsg='Treasure '+ar+' '+Math.round(bd)+' tiles';floatText(p.x*16,(p.y-2)*16,ENC.tsMsg,'#ffd24a')}else ENC.tsMsg=''}}
  const mg=encLv('mg');encTm.mg-=dt;if(mg&&encTm.mg<=0){encTm.mg=.7;const r=1.5+mg*.3;for(let y=Math.floor(p.y-r);y<=Math.ceil(p.y+r);y++)for(let x=Math.floor(p.x-r);x<=Math.ceil(p.x+r);x++){if(!inb(x,y))continue;const i=I(x,y),o=world.objs[i];
-   if(o&&o.t==='gdrop'&&(!mp.active||!o.ow||o.ow===acct.user.uid)&&(o.items||[]).some(Boolean)&&Math.hypot(x+.5-p.x,y+.5-p.y)<=r&&bagFree()>0){interact({kind:'obj',o,i,x,y});return}}}}
+   if(o&&o.t==='gdrop'&&(o.items||[]).some(Boolean)&&Math.hypot(x+.5-p.x,y+.5-p.y)<=r&&bagFree()>0){interact({kind:'obj',o,i,x,y});return}}}}
 {const _u=update;update=function(dt){_u(dt);if(mode==='play'&&!frozen)try{encTick(dt)}catch(e){console.warn('enchant tick',e)}}}
 
 // ---- leap (Jump Boost), spell keys

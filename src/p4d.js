@@ -16,8 +16,8 @@ WPAL[47]=['#4a3a7a','#2e2454','#221a40','#9a80e0'];
  for(let k=0;k<20;k++){const x=H2(k,1),y=H2(k,2);R(c,x,y,1,2,k%3?C[1]:'#3f8a8a')}
  if(v<3){R(c,H2(5,3),H2(5,4),1,1,C[2]);R(c,H2(6,3),H2(6,4),1,1,v===1?'#ffb0f0':'#c8a0ff')}})}}
 // underside of floating land over the starry sky, glowing crystals in the rock
-{const _bg=buildGround;buildGround=function(w){_bg(w);if(w.id!=='magic')return;const c=w.gc.getContext('2d'),g=w.g,gt=(x,y)=>inb(x,y)?g[I(x,y)]:46;
- for(let y=1;y<H;y++)for(let x=0;x<W;x++){if(g[I(x,y)]!==46)continue;const up=gt(x,y-1);if(up===46||WATERG[up]||up===49)continue;const X=x*16,Y=y*16;
+{const _pg=paintGround;paintGround=function(w,c,x0,y0,x1,y1){_pg(w,c,x0,y0,x1,y1);if(w.id!=='magic')return;const g=w.g,gt=(x,y)=>inb(x,y)?g[I(x,y)]:46;
+ for(let y=Math.max(1,y0);y<=y1;y++)for(let x=x0;x<=x1;x++){if(g[I(x,y)]!==46)continue;const up=gt(x,y-1);if(up===46||WATERG[up]||up===49)continue;const X=x*16,Y=y*16;
   for(let k=0;k<16;k++){const dep=5+Math.floor(hash(x*16+k,y,13)*7);R(c,X+k,Y,1,dep,k%4?'#3a2a5a':'#2a1e44')}
   if(hash(x,y,21)<.35){R(c,X+4+((hash(x,y,22)*6)|0),Y+4,2,3,'#c890ff');R(c,X+4+((hash(x,y,22)*6)|0),Y+4,1,1,'#ffffff')}if(hash(x,y,23)<.2)R(c,X+10,Y+6,1,5,'#5fe0c8')}}}
 const MREGN=['Starry Sky','Glowing Forest','Giant Mushroom Grove','Fairy Gardens','Enchanted Lake','Crystal Caves','Wizard Towers','Hidden Ruins','Floating Isles'];

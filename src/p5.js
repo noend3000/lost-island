@@ -46,7 +46,7 @@ function update(dt){T+=dt;
  tm.re+=dt;if(tm.re>2){tm.re=0;respawnTick()}
  tm.q+=dt;if(tm.q>.5){tm.q=0;checkQuests()}
  tm.pop+=dt;if(tm.pop>2.5){tm.pop=0;ents=ents.filter(e=>{const d=Math.hypot(e.x-p.x,e.y-p.y);if(ENTD[e.t].boss)return true;return d<(e.t==='fish'?16:e.t==='butterfly'?18:ENTD[e.t].fly?24:42)&&!(e.t==='butterfly'&&night())});populate()}
- tm.pct+=dt;if(tm.pct>4){tm.pct=0;let n=0;for(let i=0;i<W*H;i++)if(world.explored[i]&&world.reg[i]&&!SOLIDG[world.g[i]])n++;const pc=Math.round(n/world.land*100);if(world.id==='island')s.expl=pc;else if(world.id==='ice')s.iexpl=pc;else s.wexpl[world.id]=pc}
+ tm.pct+=dt;if(tm.pct>4){tm.pct=0;let n=0,nl=0;for(let i=0;i<W*H;i++)if(world.explored[i]&&world.reg[i]&&!SOLIDG[world.g[i]]){n++;if(i%W<LW&&i<LH*W)nl++}s.wxall=s.wxall||{};s.wxall[world.id]=Math.round(n/world.land*100);const pc=Math.round(nl/(world.legLand||world.land)*100);if(world.id==='island')s.expl=pc;else if(world.id==='ice')s.iexpl=pc;else s.wexpl[world.id]=pc}
  tm.save+=dt;if(tm.save>15)saveGame();
  if(env.fire&&Math.random()<dt*2)SFX.crackle(env.fire);
 }
@@ -121,7 +121,7 @@ function render(dt){const c=ctx;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnab
  c.setTransform(k,0,0,k,-ox*k,-oy*k);
  const x0=Math.max(0,Math.floor(ox/16)-1),y0=Math.max(0,Math.floor(oy/16)-1),x1=Math.min(W-1,Math.ceil((ox+vw)/16)+1),y1=Math.min(H-1,Math.ceil((oy+vh)/16)+3);
  const sx=Math.max(0,Math.floor(ox)),sy=Math.max(0,Math.floor(oy)),sw=Math.min(W*16-sx,Math.ceil(vw)+2),sh=Math.min(H*16-sy,Math.ceil(vh)+2);
- c.drawImage(world.gc,sx,sy,sw,sh,sx,sy,sw,sh);
+ drawGround(c,world,sx,sy,sw,sh);
  // water shimmer
  const lavaL=[];
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=I(x,y),g=world.g[i];

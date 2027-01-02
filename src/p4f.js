@@ -72,7 +72,7 @@ SP.sapling=o=>{const T=TREES[o.sp]||TREES.tree,st=Math.min(2,Math.floor(sapProg(
  else{R(c,7,6,2,12,tr);EL(c,8,6,6,4,a);EL(c,5,8,3,2,b);EL(c,11,5,3,2,b);R(c,6,4,1,1,'#ffffff')}}]};
 // growth: any client that has the world open turns a grown sapling into its tree (same result for everyone)
 setInterval(()=>{if(mode!=='play'||!world||!world.objs)return;const now=Date.now();
- for(let i=0;i<world.objs.length;i++){const o=world.objs[i];if(!o||o.t!=='sapling'||!TREES[o.sp]||!o.pt)continue;if(now-o.pt<TREES[o.sp].grow*60000)continue;
+ for(const i of objsOf('sapling')){const o=world.objs[i];if(!o||o.t!=='sapling'||!TREES[o.sp]||!o.pt)continue;if(now-o.pt<TREES[o.sp].grow*60000)continue;
   const x=i%W,y=(i/W)|0;if(Math.abs(x+.5-p.x)<.9&&Math.abs(y+.5-p.y)<1.1)continue;
   const n={t:o.sp,v:(i*7+3)%4};if(n.t==='cpalm')n.c=2;world.objs[i]=n;emit((x+.5)*16,(y+.2)*16,'leaf',10);
   try{if(mp.active&&typeof mpDiff==='function')mpDiff(x,y,0)}catch(e){}}},2500);

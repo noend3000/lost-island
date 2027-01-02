@@ -64,7 +64,7 @@ const aGrow=o=>Math.min(1,(Date.now()-(o.b||0))/ANIM_GROW);
 const aHunger=o=>Math.max(0,Math.min(100,100-(Date.now()-(o.fed||0))/ANIM_HUNGER*100));
 const aName=o=>o.nm||(aBaby(o)?FSP[o.sp].baby:FSP[o.sp].n);
 const aWalk=(x,y)=>inb(x,y)&&!solidAt(x,y)&&!WATERG[world.g[I(x,y)]];
-function aNear(i,r,type){const x=i%W,y=(i/W)|0,out=[];const me=world.objs[i]&&world.objs[i].ow;for(let yy=y-r;yy<=y+r;yy++)for(let xx=x-r;xx<=x+r;xx++){if(!inb(xx,yy))continue;const k=I(xx,yy),o=world.objs[k];if(o&&o.t===type&&(!mp.active||o.ow===me))out.push(k)}return out}
+function aNear(i,r,type){const x=i%W,y=(i/W)|0,out=[];for(let yy=y-r;yy<=y+r;yy++)for(let xx=x-r;xx<=x+r;xx++){if(!inb(xx,yy))continue;const k=I(xx,yy),o=world.objs[k];if(o&&o.t===type)out.push(k)}return out}
 function aPath(home,fx,fy,tx,ty){const hx=home%W,hy=(home/W)|0,ok=(x,y)=>Math.abs(x-hx)<=ANIM_HOME&&Math.abs(y-hy)<=ANIM_HOME&&aWalk(x,y);const s0=I(Math.floor(fx),Math.floor(fy)),g=I(tx,ty);if(!ok(tx,ty))return null;if(s0===g)return [];
  const prev=new Map([[s0,-1]]),q=[s0];let n=0;while(q.length&&n++<900){const c=q.shift();if(c===g){const out=[];let k=c;while(k!==s0){out.push([k%W+.5,((k/W)|0)+.7]);k=prev.get(k)}return out.reverse()}const cx=c%W,cy=(c/W)|0;for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=cx+dx,ny=cy+dy,k=I(nx,ny);if(!prev.has(k)&&ok(nx,ny)){prev.set(k,c);q.push(k)}}}return null}
 const AL={},AV={}; // owner's live animals / what others see, by home tile
@@ -84,7 +84,7 @@ function aBrain(i,o,L,dt){const now=Date.now();L.mv=0;L.eat=Math.max(0,(L.eat||0
     const toGround=()=>{dropGround('egg',1,fx,fy);if(extra)dropGround('cfeather',1,fx,fy)};
     if(nests.length)objTxn(nests[0],nn=>{nn.items=nn.items||Array(4).fill(null);while(nn.items.length<4)nn.items.push(null);if(gAddItems(nn.items,'egg',1)<1)return false;if(extra)gAddItems(nn.items,'cfeather',1)}).then(rr=>{if(!rr)toGround()});else toGround();emit(fx*16,(fy-.3)*16,'spark',3)})}}
  // breeding: two adults of the same kind in love walk together and have a baby
- if((o.lv||0)>now&&!aBaby(o)&&now>=(o.bc||0)){let mate=null,md=5;for(const k in AL){if(+k===i)continue;const m=world.objs[k],ML=AL[k];if(!m||m.t!=='fanimal'||m.sp!==o.sp||aBaby(m)||!((m.lv||0)>now)||now<(m.bc||0)||m.ow!==o.ow)continue;const d=Math.hypot(ML.x-L.x,ML.y-L.y);if(d<md){md=d;mate=+k}}
+ if((o.lv||0)>now&&!aBaby(o)&&now>=(o.bc||0)){let mate=null,md=5;for(const k in AL){if(+k===i)continue;const m=world.objs[k],ML=AL[k];if(!m||m.t!=='fanimal'||m.sp!==o.sp||aBaby(m)||!((m.lv||0)>now)||now<(m.bc||0))continue;const d=Math.hypot(ML.x-L.x,ML.y-L.y);if(d<md){md=d;mate=+k}}
   if(mate!=null){const ML=AL[mate];if(md>1.3){aMove(L,ML.x,ML.y,dt,FSP[o.sp].spd);return}if(i<mate&&!L.breeding)aBreed(i,mate);return}}
  // night: go to a shelter and sleep
  if(night()){const sh=aNear(i,10,'ashelter');if(sh.length){const sx=sh[0]%W,sy=(sh[0]/W)|0;if(Math.hypot(L.x-(sx+.5),L.y-(sy+1.7))>1.2){if(!L.path||L.pg!=='sh'){L.path=aPath(i,L.x,L.y,sx,sy+1)||null;L.pg='sh'}if(L.path&&aFollow(L,dt,FSP[o.sp].spd))L.path=null;return}L.sleep=1;return}}
@@ -103,11 +103,11 @@ async function aBreed(i,j){const L=AL[i],M=AL[j];if(!L||!M)return;L.breeding=M.b
   const cx=Math.floor((L.x+M.x)/2),cy=Math.floor((L.y+M.y)/2);let spot=-1;for(let r=0;r<=3&&spot<0;r++)for(let dy=-r;dy<=r&&spot<0;dy++)for(let dx=-r;dx<=r&&spot<0;dx++){const x=cx+dx,y=cy+dy;if(inb(x,y)&&aWalk(x,y)&&!world.objs[I(x,y)])spot=I(x,y)}
   if(spot<0){toast('No room for a baby here.','bad');return}
   const baby={t:'fanimal',sp:o.sp,b:Date.now(),fed:Date.now(),hp:100,gx:(L.x+M.x)/2,gy:(L.y+M.y)/2,bc:Date.now()+ANIM_GROW};if(mp.active){baby.ow=o.ow;baby.on=o.on||''}
-  world.objs[spot]=baby;if(mp.active)gCommit([spot]);emit(baby.gx*16,(baby.gy-.6)*16,'heart',10);SFX.lvl&&SFX.lvl();
+  if(!await objCreate(spot,baby)){toast('No room for a baby here.','bad');return}emit(baby.gx*16,(baby.gy-.6)*16,'heart',10);SFX.lvl&&SFX.lvl();
   toast('A baby '+FSP[o.sp].baby.toLowerCase()+' was born!','good');s.stats.bred=(s.stats.bred||0)+1;addXP(10)}
  finally{if(AL[i])AL[i].breeding=0;if(AL[j])AL[j].breeding=0}}
 let aList=[],aScanT=0;
-function aTick(dt){if(!world||mode!=='play')return;aScanT-=dt;if(aScanT<=0){aScanT=1;aList=[];for(let i=0;i<world.objs.length;i++){const o=world.objs[i];if(o&&o.t==='fanimal'&&FSP[o.sp])aList.push(i)}
+function aTick(dt){if(!world||mode!=='play')return;aScanT-=dt;if(aScanT<=0){aScanT=1;aList=[];for(const i of objsOf('fanimal')){const o=world.objs[i];if(o&&o.t==='fanimal'&&FSP[o.sp])aList.push(i)}
   for(const k in AL)if(!world.objs[k]||world.objs[k].t!=='fanimal')delete AL[k];for(const k in AV)if(!world.objs[k]||world.objs[k].t!=='fanimal')delete AV[k]}
  const now=Date.now();
  for(const i of aList){const o=world.objs[i];if(!o||o.t!=='fanimal')continue;
@@ -135,14 +135,14 @@ function aDraw(c,i){const v=AL[i]||AV[i],o=world.objs[i];if(!v||!o||!FSP[o.sp])r
  if(o.t!=='fanimal')return;o.sp=it.asp;o.b=Date.now();o.fed=Date.now();o.hp=100;o.gx=bt.x+.5;o.gy=bt.y+.7;o.bc=Date.now()+ANIM_GROW;if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
  AL[i]={x:o.gx,y:o.gy,wait:1,path:null,ls:Date.now()};toast('Your '+FSP[o.sp].baby.toLowerCase()+' is home. Feed it and keep it in a pen.','good');if(mp.active)gCommit([i])}}
 // ---- interacting
-function aMenu(i){const o=world.objs[i];if(!o||!FSP[o.sp])return;const S=FSP[o.sp],now=Date.now(),baby=aBaby(o),mine=gMine(o);
+function aMenu(i){const o=world.objs[i];if(!o||!FSP[o.sp])return;const S=FSP[o.sp],now=Date.now(),baby=aBaby(o),mine=true;
  const age=Math.floor((now-(o.b||now))/60000),bc=Math.max(0,Math.ceil(((o.bc||0)-now)/1000)),food=Object.keys(ITEMS).filter(id=>fFood(o.sp,id)&&invCount(id)>0);
  const body='<p><b>Name:</b> '+esc(aName(o))+'</p><p><b>Species:</b> '+S.n+(baby?' ('+S.baby.toLowerCase()+')':'')+'</p><p><b>Age:</b> '+(age<1?'under a minute':age+' min')+'</p>'+
   '<p><b>Growth:</b> '+(baby?Math.round(aGrow(o)*100)+'% — adult in about '+Math.ceil((ANIM_GROW-(now-o.b))/60000)+' min':'adult')+'</p>'+
   '<p><b>Breeding:</b> '+(baby?'when grown up':bc?'ready in '+(bc>90?Math.ceil(bc/60)+' min':bc+' s'):((o.lv||0)>now?'looking for a mate':'ready — feed it '+S.foodN))+'</p>'+
   '<p><b>Health:</b> '+Math.round(o.hp??100)+'/100 · <b>Hunger:</b> '+Math.round(aHunger(o))+'% full</p>'+
   (o.sp==='chicken'&&!baby?'<p><b>Next egg:</b> '+(now>=(o.pr||0)?'soon':'in '+Math.ceil(((o.pr||0)-now)/60000)+' min')+'</p>':'')+(o.sp==='cow'&&!baby?'<p><b>Milk:</b> '+(now>=(o.pr||0)?'ready (use a bucket)':'in '+Math.ceil(((o.pr||0)-now)/60000)+' min')+'</p>':'')+
-  (mine?'':'<p class="stock">Belongs to '+esc(o.on||'another player')+'.</p>');
+  (mp.active?'<p class="stock">Shared farm animal: every player can feed, breed, milk, name and butcher it.'+(o.on?' Raised by '+esc(o.on)+'.':'')+'</p>':'');
  const btn=[];if(food.length)btn.push({label:'Feed '+ITEMS[food[0]].n,primary:1,fn:()=>aFeed(i,food[0])});
  if(o.sp==='cow'&&!baby)btn.push({label:'Milk',fn:()=>aMilk(i)});
  if(mine)btn.push({label:'Rename',fn:()=>aRename(i)},{label:'Butcher…',fn:()=>aButcher(i)});btn.push({label:'Close'});
@@ -157,20 +157,19 @@ function aRename(i){const o=world.objs[i];dlg({title:'Name your animal',body:'<i
 function aButcher(i){const o=world.objs[i],S=FSP[o.sp];dlg({title:'Butcher '+aName(o)+'?',body:'<p>This removes the animal for good and gives '+(aBaby(o)?'1 Raw Meat':S.meat+' Raw Meat'+(S.hide?', '+S.hide+' Boar Hide':'')+(S.feather?', '+S.feather+' Chicken Feathers':''))+'.</p>',buttons:[{label:'Keep it'},{label:'Butcher',fn:()=>{
  objTxn(i,q=>q.t==='fanimal'?'0':false).then(r=>{if(!r)return;const x=i%W,y=(i/W)|0;gainOrDrop('meat',aBaby(o)?1:S.meat,x,y);if(!aBaby(o)){if(S.hide)gainOrDrop('hide',S.hide,x,y);if(S.feather)gainOrDrop('cfeather',S.feather,x,y)}delete AL[i];delete AV[i]})}}]})}
 {const _ia=interact;interact=function(t){const o=t&&t.o;
- if(t&&t.kind==='obj'&&o&&['fanimal','fgate','ftrough','nest'].includes(o.t)&&!chestUse(o,t.i)){toast('This belongs to '+(o.on||'another player')+'.','bad');SFX.error();return}
  if(t&&t.kind==='obj'&&o&&o.t==='fanimal'){if(o.sp==='cow'&&!aBaby(o)&&bestTier('bucket')&&Date.now()>=(o.pr||0)){aMilk(t.i);return}aMenu(t.i);return}
  if(t&&t.kind==='obj'&&o&&o.t==='fgate'){objTxn(t.i,q=>{q.op=q.op?0:1}).then(r=>{if(r)SFX.click()});p.cd=.3;return}
- if(t&&t.kind==='obj'&&o&&(o.t==='ftrough'||o.t==='nest')){o.items=o.items||Array(4).fill(null);chestIdx=t.i;openStorage(o,o.t==='nest'?'Chicken Nest':'Feeding Trough');return}
+ if(t&&t.kind==='obj'&&o&&(o.t==='ftrough'||o.t==='nest')){if(!o.items)o.items=Array(4).fill(null);chestIdx=t.i;openStorage(o,o.t==='nest'?'Chicken Nest':'Feeding Trough');return}
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'&&t.o){const o=t.o;
- if(o.t==='fanimal'&&FSP[o.sp]){if(!chestUse(o,t.i))return aName(o)+' ('+(o.on||'another player')+'\'s)';if(o.sp==='cow'&&!aBaby(o)&&bestTier('bucket')&&Date.now()>=(o.pr||0))return 'Milk '+aName(o);return 'Check '+aName(o)+(aBaby(o)?' ('+Math.round(aGrow(o)*100)+'% grown)':'')}
+ if(o.t==='fanimal'&&FSP[o.sp]){if(o.sp==='cow'&&!aBaby(o)&&bestTier('bucket')&&Date.now()>=(o.pr||0))return 'Milk '+aName(o);return 'Check '+aName(o)+(aBaby(o)?' ('+Math.round(aGrow(o)*100)+'% grown)':'')}
  if(o.t==='fgate')return (o.op?'Close':'Open')+' gate';if(o.t==='nest'){const n=(o.items||[]).reduce((a,q)=>a+(q?q.n:0),0);return n?'Collect '+n+' from the nest':'Chicken Nest (empty)'}if(o.t==='ftrough')return 'Fill Feeding Trough'}
  return _pf(t)}}
 {const _pu=pickUp;pickUp=function(){const t=target;if(t&&t.kind==='obj'&&t.o&&t.o.t==='fanimal'){toast('Animals can\'t be picked up. Check it with action to feed, rename or butcher it.');return}
- if(t&&t.kind==='obj'&&t.o&&['fence','fgate','ftrough','wtrough','nest','ashelter'].includes(t.o.t)){const o=t.o;if(!gMine(o)){toast('This belongs to '+(o.on||'another player')+'.','bad');return}
-  if((o.items||[]).some(Boolean)){toast('Empty it first.','bad');return}objTxn(t.i,()=> '0').then(r=>{if(r){invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'.');uiDirty()}});return}_pu()}}
+ if(t&&t.kind==='obj'&&t.o&&['fence','fgate','ftrough','wtrough','nest','ashelter'].includes(t.o.t)){const o=t.o;
+  if((o.items||[]).some(Boolean)){toast('Empty it first.','bad');return}objTxn(t.i,q=>(q.items||[]).some(Boolean)?false:'0').then(r=>{if(r){invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'.');uiDirty()}});return}_pu()}}
 // ---- the animals card on the Farm tab
-function renderAnimalsCard(){const mine=world.objs.reduce((a,o,i)=>o&&o.t==='fanimal'&&gMine(o)&&FSP[o.sp]?a.concat(i):a,[]);
+function renderAnimalsCard(){const mine=objsOf('fanimal').filter(i=>{const o=world.objs[i];return o&&o.t==='fanimal'&&FSP[o.sp]});
  const rows=mine.slice(0,40).map(i=>{const o=world.objs[i];const bc=Math.max(0,Math.ceil(((o.bc||0)-Date.now())/60000));return '<li style="list-style:none;margin-left:-18px"><img class="ficon" src="'+aIcon(o)+'" alt="">'+esc(aName(o))+' — '+FSP[o.sp].n+(aBaby(o)?' (baby, '+Math.round(aGrow(o)*100)+'%)':'')+' · hunger '+Math.round(aHunger(o))+'% · health '+Math.round(o.hp??100)+(aBaby(o)?'':bc?' · breed in '+bc+' min':' · can breed')+'</li>'}).join('');
- return '<div class="card"><h3>Your animals here ('+mine.length+')</h3>'+(rows?'<ul style="margin:0;padding-left:18px;font-size:13px">'+rows+'</ul>':'<p>No farm animals yet. General stores sell chicks, piglets and calves.</p>')+
+ return '<div class="card"><h3>Farm animals here ('+mine.length+')</h3>'+(rows?'<ul style="margin:0;padding-left:18px;font-size:13px">'+rows+'</ul>':'<p>No farm animals yet. General stores sell chicks, piglets and calves.</p>')+
   '<p style="color:var(--mute);font-size:13px">Feed two adults of the same kind (cows: Wheat · pigs: Carrots or Potatoes · chickens: any Seeds) close together to get a baby. Breeding then rests for 5 minutes. Fences and gates keep them in; troughs, nests and shelters look after them.</p></div>'}
