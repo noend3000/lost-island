@@ -197,10 +197,10 @@
               ".validate": "newData.isString()"
             },
             "x": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 140"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 443"
             },
             "y": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 316"
             },
             "d": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
@@ -274,10 +274,10 @@
             ".write": "auth != null && auth.uid == $uid && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
             ".validate": "newData.hasChildren(['x','y'])",
             "x": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 140"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 443"
             },
             "y": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 316"
             },
             "$other": {
               ".validate": false
@@ -290,15 +290,15 @@
         "obj": {
           ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
           "$i": {
-            ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (!newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().replace('\"ow\":\"','').length == newData.val().length - 6) && ((!(data.exists() && data.val().contains('\"ow\":\"')) && (!newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().contains('\"ow\":\"' + auth.uid + '\"'))) || ((data.exists() && data.val().contains('\"ow\":\"')) && ((data.val().contains('\"ow\":\"' + auth.uid + '\"') && (!newData.exists() || newData.val() == '0' || newData.val().contains('\"ow\":\"' + auth.uid + '\"'))) || (root.child('rooms').child($rid).child('acl').child('home').child($i).child('a').child(auth.uid).val() == true && root.child('rooms').child($rid).child('acl').child('home').child($i).child('ow').isString() && data.val().contains('\"ow\":\"' + root.child('rooms').child($rid).child('acl').child('home').child($i).child('ow').val() + '\"') && newData.exists() && newData.val() != '0' && newData.val().contains('\"ow\":\"' + root.child('rooms').child($rid).child('acl').child('home').child($i).child('ow').val() + '\"')))))",
-            ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 1000"
+            ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (!newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().replace('\"ow\":\"','').length == newData.val().length - 6) && ((data.exists() && data.val().contains('\"ow\":\"')) || !newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().contains('\"ow\":\"' + auth.uid + '\"'))",
+            ".validate": "$i.matches(/^[0-9]{1,6}$/) && newData.isString() && newData.val().length <= 1000"
           }
         },
         "flr": {
           ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
           "$i": {
             ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open'",
-            ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
+            ".validate": "$i.matches(/^[0-9]{1,6}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
           }
         },
         "chat": {
@@ -392,15 +392,15 @@
             "obj": {
               ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
               "$i": {
-                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (($wid == 'magic' && root.child('magic').child(auth.uid).exists()) || ($wid != 'magic' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists()))) && (!newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().replace('\"ow\":\"','').length == newData.val().length - 6) && ((!(data.exists() && data.val().contains('\"ow\":\"')) && (!newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().contains('\"ow\":\"' + auth.uid + '\"'))) || ((data.exists() && data.val().contains('\"ow\":\"')) && ((data.val().contains('\"ow\":\"' + auth.uid + '\"') && (!newData.exists() || newData.val() == '0' || newData.val().contains('\"ow\":\"' + auth.uid + '\"'))) || (root.child('rooms').child($rid).child('acl').child($wid).child($i).child('a').child(auth.uid).val() == true && root.child('rooms').child($rid).child('acl').child($wid).child($i).child('ow').isString() && data.val().contains('\"ow\":\"' + root.child('rooms').child($rid).child('acl').child($wid).child($i).child('ow').val() + '\"') && newData.exists() && newData.val() != '0' && newData.val().contains('\"ow\":\"' + root.child('rooms').child($rid).child('acl').child($wid).child($i).child('ow').val() + '\"')))))",
-                ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 1000"
+                ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (($wid == 'magic' && root.child('magic').child(auth.uid).exists()) || ($wid != 'magic' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists()))) && (!newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().replace('\"ow\":\"','').length == newData.val().length - 6) && ((data.exists() && data.val().contains('\"ow\":\"')) || !newData.exists() || !newData.val().contains('\"ow\":\"') || newData.val().contains('\"ow\":\"' + auth.uid + '\"'))",
+                ".validate": "$i.matches(/^[0-9]{1,6}$/) && newData.isString() && newData.val().length <= 1000"
               }
             },
             "flr": {
               ".read": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists())",
               "$i": {
                 ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (($wid == 'magic' && root.child('magic').child(auth.uid).exists()) || ($wid != 'magic' && ($wid == 'island' || $wid == root.child('rooms').child($rid).child('meta/world').val() || root.child('rooms').child($rid).child('story/done').exists())))",
-                ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
+                ".validate": "$i.matches(/^[0-9]{1,6}$/) && newData.isNumber() && (newData.val() == 0 || newData.val() == 1)"
               }
             },
             "$other": {
@@ -595,7 +595,7 @@
           "$wk": {
             "$i": {
               ".write": "auth != null && (root.child('rooms').child($rid).child('members').child(auth.uid).exists() && !root.child('rooms').child($rid).child('bans').child(auth.uid).exists()) && root.child('rooms').child($rid).child('meta/status').val() == 'open' && (data.child('ow').val() == auth.uid || ($wk == 'home' && (root.child('rooms').child($rid).child('obj').child($i).isString() && root.child('rooms').child($rid).child('obj').child($i).val().contains('\"ow\":\"' + auth.uid + '\"'))) || ($wk != 'home' && (root.child('rooms').child($rid).child('w').child($wk).child('obj').child($i).isString() && root.child('rooms').child($rid).child('w').child($wk).child('obj').child($i).val().contains('\"ow\":\"' + auth.uid + '\"')))) && (!newData.exists() || newData.child('ow').val() == auth.uid)",
-              ".validate": "$wk.matches(/^(home|island|ice|ember|wilds|sky|magic)$/) && $i.matches(/^[0-9]{1,5}$/) && newData.hasChildren(['ow'])",
+              ".validate": "$wk.matches(/^(home|island|ice|ember|wilds|sky|magic)$/) && $i.matches(/^[0-9]{1,6}$/) && newData.hasChildren(['ow'])",
               "ow": {
                 ".validate": "newData.val() == auth.uid"
               },
