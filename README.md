@@ -12,12 +12,13 @@ Path	What it is
 `src/p9.js`	Magic Island in multiplayer: the personal Level 100 unlock record.
 `src/p4e.js`	Taming and the Animal Collection: every aggressive creature, companions, levels, rarity.
 `src/p4f.js`	Trees: chopping with hands or an axe, drops (wood, species leaves, saplings), planting and growth.
-`src/p4g.js`	Stone Golem automatic storage: Master Storage Chest, item labels on Storage Boxes, sorting, ownership.
+`src/p4g.js`	Stone Golem automatic storage: Master Storage Chest, item labels on Storage Boxes, sorting, 100-block working area, shared access and which game runs the shared helpers.
 `src/p4h.js`	Iron Golem Spawner: one guardian golem per spawner, 25-block patrol, defence, respawning.
 `src/p4i.js`	Farming: farmland, 35 crops, watering, rain, harvesting, tools, farm recipes, Farm tab.
 `src/p4j.js`	Farm animals: cows, pigs, chickens, pens, breeding, eggs and milk.
 `src/p4k.js`	Enchanting, part 1: the 68 enchantments, bows and arrows, books, and every enchantment effect with its limits.
 `src/p4l.js`	Enchanting, part 2: Enchanting Table, Anvil, magic (mana and spells), and the enchantment display.
+`src/p3x.js`	Bigger worlds: keeps each original map, grows the new land around it, land bridges, new waystones and treasure, and the storage keys for old saves and servers.
 `src/p4m.js`	Item icons for farming, crops, seed packets, farm food, farm animals, Garden Shears and Garden Trowel.
 `docs/item-icons.png`	A picture of every item icon in the game, for reference (the game draws the icons itself, so it does not load this file).
 `src/p9b.js`	Hidden command box (Ctrl + Shift + Q).
@@ -95,6 +96,7 @@ Owners can rename the server, change the player limit (2 to 100 players, or Unli
 Security
 `database.rules.json` makes the server enforce:
 Members: only members who aren't banned can read or change a server's world, chat or trades.
+Shared world: any member may change ordinary world objects (chests, golems, farms, animals, buildings), whoever placed them; see Shared world.
 Owners: only the owner can change settings, remove or ban players, close or delete the server. A banned player can't rejoin.
 Your own data: players can only write their own position, messages and trade offers.
 Names: usernames are unique, enforced by Firestore (`usernames/{name}` belongs to exactly one account, and `profiles/{uid}.username` can never change). Every name shown in multiplayer, on characters, in chat, in trades, player lists and server owners, is looked up from that registry by the player's account ID. A modified client can't appear under someone else's name. The older `unames` and `names` records in the Realtime Database are no longer used and are left untouched.
@@ -145,6 +147,59 @@ Who can change what (database rules):
 `/queen/protect`: only the `config/queen` UID. The King can't change the Queen's switch, and the Queen can't change the King's.
 PvP hits on a protected King or Queen are refused, and a protected King or Queen can't be recorded as defeated.
 Limits on the free Spark plan: the role itself, the protection switches and PvP protection are enforced by the database rules. Unlimited coins, shop purchases, creature, boss, hazard and hunger protection run in the royal's own game, which reads the role and the switch from the database. That's because coins, shops and health are stored by each player's own game for everyone, not only for royals. So a modified browser could give itself coins, or ignore damage, whatever the database says. That's true for any player, royal or not. Making that impossible needs server-owned coins and health written only by Cloud Functions (Blaze plan).
+Shared world (multiplayer)
+In multiplayer the world is fully shared. Every signed-in player on the server can use ordinary world objects, whoever placed them. Nobody has to ask, invite or approve.
+What everyone can do
+Storage Boxes: open, take, store, move items between chests, set, rename or remove labels, and break them (empty them first, as before).
+Master Storage Chests: open, store, take, and use them with any Stone Golem.
+Stone Golems: open the menu, start, pause and resume organizing, check status and progress, view unsorted items and the error log, rename, change the Master Storage Chest, change the sorting setting, and pick it up (paused).
+Buildings and structures: doors, gates, fences, walls, furniture, shelters and their storage, crafting stations, troughs, nests, animal shelters and decorations can be used and taken down.
+Farms: plant, water, harvest, clear and remove any plot, and pick up dropped items.
+Farm animals: feed, breed, name, milk, collect eggs, open pen gates and butcher.
+Iron Golem Spawners: manage and pick up.
+"Placed by" is still shown; it gives no extra rights.
+What stays private
+These stay private, in each player's own save:
+inventory and equipment
+appearance
+level, XP and achievements
+Magic Island unlock
+account data
+No shared-world change can touch them. The Creator King and Creator Queen systems are unchanged:
+identity checks by UID
+protection switches
+unlimited coins
+titles and effects
+No duplicates, no losses
+Chests and containers: every change to a chest, Master Chest, nest, trough or shelter storage is a server transaction on its latest contents. If two players grab the same stack, only one gets it. Your bag changes only after the server accepts.
+Crops, milk, eggs, breeding and butchering are transactions on that crop or animal, so a crop is harvested once, a cow gives one milk, and a pair makes one baby.
+Golem orders are transactions with an order number. Two players pressing Start at once start one sorting run. The golem always follows the newest order, and its own saves never overwrite an order another player just gave.
+Only one golem per Master Storage Chest can carry a load at a time. The load is recorded in the chest with a receipt, as before.
+Dropped items are added to a pile on the ground as a transaction, so two drops at once don't overwrite each other.
+Who runs the golems and animals
+Stone Golems, farm animals and Iron Golems move on exactly one game at a time, so they never work twice.
+Stone Golems and farm animals: every player's game works out the same host from the server's player list: the player in that world with the smallest account id.
+Iron Golems: their placer runs them while in that world.
+Everyone else: sees them walk along the path the host shares.
+If the host leaves: the next player takes over. A player whose connection drops is taken off the list by the server, usually within a minute, and the next one continues. An interrupted golem load is finished safely.
+Database rules
+In `database.rules.json`, the write rule for world objects (`rooms/<id>/obj` and `rooms/<id>/w/<world>/obj`) no longer checks an owner. It still requires all of these:
+being signed in
+being a member of the server and not banned
+the server being open
+the world being unlocked (Magic Island: your own Level 100 unlock)
+the 1,000-character limit
+A new object can only name you as its placer.
+Everything else is unchanged:
+player data (`users/<uid>`, `magic/<uid>`, presence, roster)
+`/config/king` and `/config/queen`
+PvP, loot and XP rules
+Firestore rules
+The old chest access lists (`rooms/<id>/acl`) are no longer used but are not deleted.
+Publish the rules: Firebase console → Realtime Database → Rules → paste `database.rules.json` → Publish.
+Honest limitations
+The server checks who may write world objects, not what the change is. A modified browser run by a member could empty or break shared chests. This is what a fully shared world allows.
+Creatures are still separate in each player's game, so an Iron Golem fights the creatures in its host's game.
 PvP (multiplayer only)
 On every multiplayer server, private and World for Everyone, in all five worlds, players can fight each other with the normal attack key (E or the Act button). The attack goes to whatever is closest in front of you: a creature or another player. Single player never has PvP.
 Interface: health bars above every player, damage numbers, hit flashes, a red arrow over the player you'd hit, a PvP badge, an In combat status, a Nearby chip showing the closest player and distance, combat notifications, "Defeated by…" and "Victory" messages, and defeat announcements in chat.
@@ -273,6 +328,98 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+Bigger worlds (10x)
+All six worlds are now about 10 times larger in playable area. The maps are 443 x 316 tiles instead of 140 x 100: about 3.2x wider and 3.2x taller, which is 10x the area.
+How it works
+The original map stays as it was. Each world's original 140 x 100 map is generated exactly as before and kept, tile for tile, in the top-left corner of the new map. Every old coordinate still points to the same place, so saves, bases, chests, animals, pets, quest places and discoveries keep their positions.
+New land fills the rest. It is grown from that world's own biomes. Each biome gets about 9x its original area again, so every biome in every world ends up about 10x its original size; the table below shows the measurements. The new land uses:
+the same ground as the original biome
+the same kinds of trees, plants, resources and ore, in the same amounts (measured from the original world)
+Extra features in the new land:
+more caves, with chambers, tunnels and treasure in the deepest chamber
+more ruins and villages (the Ice Kingdom's village huts appear in new village areas)
+mountains with cliff rings, lakes, and rivers with crossings
+small treasure ruins
+about 9x as many treasure chests as before
+Land bridges (sand, frozen ice, cloud paths or magic bridges, depending on the world) join the new land to the original lands. You can walk everywhere. Bridges only cross sea, void or sky, never the original land, and never into places that are still locked by the story.
+Tree rules are unchanged. Trees and bushes appear when the world is generated. Chopped ones do not grow back on their own. Saplings and seeds you plant still grow.
+Travel:
+New waystones. Each new biome area has one, named by direction, for example "Tropical Forest (East)". Attune it once, then fast travel to it from any waystone. The Map lists them under Waystones in the new lands.
+Map zoom. Zoom in around me on the Map shows the area near you.
+Portals between worlds work as before and arrive at the same places.
+Exploration percentage. Quests and the Cartographer achievement still count the original lands, so they are not 10x harder. The Map shows both numbers: original lands, and the whole world.
+Playable area of each world
+World	Original walkable tiles	New walkable tiles	Growth
+Verdara (Tropical Island)	7,170	76,280	10.6x to 10.7x
+Cryolune (Ice Kingdom)	8,579	90,523	10.5x to 10.6x
+Ignivar (Fire Kingdom)	7,583	81,349	10.7x to 10.7x
+Faevelia (Fairy Kingdom)	5,561	58,539	10.5x to 10.6x
+Aetherion (Sky Kingdom)	3,241	34,192	10.4x to 10.6x
+Magic Island	4,680	48,543	10.3x to 10.4x
+The numbers are averages over three different world seeds; every seed makes a slightly different world. "Walkable" means land you can stand on, counting neither sea, void, lava, water, nor walls.
+<details><summary>Every biome (tiles, averaged over three seeds)</summary>
+World	Biome (all its tiles, walls and water included)	Original	New	Growth
+Verdara	Sunny Beach	776	8,154	10.5x to 10.5x
+Verdara	Tropical Forest	3,542	37,224	10.5x to 10.5x
+Verdara	Deep Jungle	1,521	15,989	10.5x to 10.5x
+Verdara	Mountain Area	887	9,322	10.5x to 10.5x
+Verdara	Hidden Cave	594	6,244	10.5x to 10.5x
+Verdara	Ancient Temple	323	3,396	10.5x to 10.6x
+Verdara	Secret Lagoon	288	3,033	10.5x to 10.5x
+Cryolune	Frozen Forest	5,033	53,072	10.5x to 10.6x
+Cryolune	Snowy Mountains	714	7,534	10.5x to 10.6x
+Cryolune	Ice Caves	540	5,702	10.5x to 10.6x
+Cryolune	Frozen Lake	564	5,950	10.5x to 10.6x
+Cryolune	Abandoned Snow Village	437	4,606	10.5x to 10.6x
+Cryolune	Ancient Ice Temple	729	7,696	10.5x to 10.6x
+Cryolune	Glacier Valley	576	6,076	10.5x to 10.6x
+Cryolune	Arctic Tundra	549	5,786	10.5x to 10.6x
+Ignivar	Palm Coast	4,186	44,147	10.5x to 10.6x
+Ignivar	Bamboo Forest	1,005	10,602	10.5x to 10.6x
+Ignivar	Tropical Swamp	904	9,546	10.6x to 10.6x
+Ignivar	Hidden Waterfall Valley	810	8,547	10.6x to 10.6x
+Ignivar	Volcanic Island	560	5,908	10.5x to 10.6x
+Ignivar	Firelands	532	5,612	10.5x to 10.6x
+Ignivar	Lava Caves	575	6,066	10.5x to 10.6x
+Faevelia	Enchanted Forest	2,809	29,419	10.4x to 10.5x
+Faevelia	Mushroom Forest	610	6,398	10.5x to 10.5x
+Faevelia	Magical Fairy Gardens	351	3,674	10.4x to 10.5x
+Faevelia	Dark Shadow Forest	610	6,395	10.5x to 10.5x
+Faevelia	Crystal Caverns	744	7,813	10.5x to 10.6x
+Faevelia	Ancient Ruins	364	3,822	10.5x to 10.5x
+Faevelia	Floating Islands	287	3,014	10.5x to 10.5x
+Faevelia	Cloud Kingdom	354	3,703	10.4x to 10.5x
+Aetherion	Cloud Plains	1,093	11,630	10.5x to 10.7x
+Aetherion	Aether Meadows	1,213	12,822	10.5x to 10.6x
+Aetherion	Starfall Isles	272	2,855	10.4x to 10.6x
+Aetherion	Royal Citadel	738	7,789	10.3x to 10.7x
+Magic Island	Glowing Forest	1,966	20,597	10.4x to 10.5x
+Magic Island	Giant Mushroom Grove	491	5,150	10.5x to 10.5x
+Magic Island	Fairy Gardens	345	3,617	10.4x to 10.6x
+Magic Island	Enchanted Lake	564	5,946	10.5x to 10.6x
+Magic Island	Crystal Caves	567	5,943	10.4x to 10.5x
+Magic Island	Wizard Towers	555	5,817	10.5x to 10.5x
+Magic Island	Hidden Ruins	199	2,094	10.5x to 10.7x
+Magic Island	Floating Isles	628	6,597	10.4x to 10.6x
+</details>
+
+Speed and memory
+Ground painting. The ground is painted in 32 x 32-tile pieces, only around the camera. The single 7088 x 5056 picture the old method would need for a 10x world is too big for iPads and phones. One nearby piece is painted ahead of time on calm frames, so walking on stays smooth.
+Object scans. Systems that looked for special objects every frame (Stone Golems, Iron Golem spawners, farm animals, saplings) now use an index of where those objects are, refreshed once a second.
+The Map is drawn through one small image, which is much faster for 140,000 tiles.
+Saves are smaller. They now keep only what changed from the generated world. A typical save went from 52 KB to 6 KB, and cloud saves shrink the same way.
+Generating a new world takes about 0.2 to 0.7 seconds on a desktop computer the first time you enter it.
+Old saves and existing servers
+Old single-player and cloud saves (140 x 100) are converted automatically when they load. Everything from the original area is kept at the same coordinates, and the new land is added around it. Nothing is duplicated and nothing is reset.
+Multiplayer servers keep working without any conversion:
+objects in the original area keep their old database keys (0 to 13,999)
+tiles in the new land use keys from 14,000 upward
+an older copy of the game that has not been updated still sees the original area correctly; it only ignores the new land
+Database rules: two small changes are needed (below).
+Firebase rules for the bigger worlds
+Player positions (`online` and `pos`): x may now go up to 443 (was 140) and y up to 316 (was 100).
+Tile keys for world objects, floors and chest sharing (`obj`, `flr`, `acl`) may now have up to 6 digits (was 5), for keys from 14,000 upward.
+Nothing else changed; every ownership and security check is the same.
 Item icons
 Every one of the game's 293 items has its own pixel-art icon. Before this update, 97 farming items showed an empty dark square: all 35 crops, their 35 seeds, the Hoe, Iron Hoe, Watering Can, Iron Watering Can, Sickle, and the farm foods and goods.
 How icons work: every icon is 16x16 pixel art, drawn in the game's own code when it first appears. There are no image files to load, so nothing can break on GitHub Pages, iPad or phones, and the game does not get slower to load.
@@ -515,13 +662,11 @@ Butchering: gives Raw Meat; cows also give Boar Hide, and chickens give feathers
 Storage
 All farm products are normal items. The Stone Golem sorts them by their exact names, for example Wheat, Carrot, Egg, Milk or Wheat Seeds.
 Multiplayer
-Ownership: farmland, animals, fences, gates, troughs, nests and shelters belong to whoever made or placed them. `database.rules.json` refuses changes from other accounts.
-Sharing: the owner can share a farm with Share this farm… in a plot's status window. This covers all connected plots and uses the same access list as chest sharing.
+Shared farms: every player on the server can plant, water, harvest and clear any plot, and feed, breed, milk, name and butcher any farm animal. Fences, gates, troughs, nests and shelters can be used and taken down by anyone. See Shared world.
 Transactions:
 Crops: planting, watering and harvesting are transactions on the plot's latest copy. Two players can never harvest the same crop, and harvested items are given only after the server accepts the harvest.
 Animals: breeding, feeding, milking and egg-laying are also transactions.
-Who moves the animals: the owner's game, as with the golems. Other players see them walk.
-Rules: no database rule changes were needed.
+Who moves the animals: one agreed player's game (the player in that world with the smallest account id), as with the golems. Other players see them walk.
 Iron Golem Spawner
 Crafting: at a smelter, Level 10, Building tab: 24 Iron Ingots, 40 Stone, 5 Rare Crystals and 3 Rope.
 Placing: a golem is built at once.
@@ -541,34 +686,38 @@ Players (multiplayer): it attacks a player who attacked you in the last 8 second
 Server checks on players:
 The existing PvP rules still apply, so its hits on players only land while you are within 2.5 tiles of that player.
 The Creator King and Queen stay protected when their protection is on.
-Creatures are per player: in multiplayer, creatures exist separately in each player's game, as before. The golem fights the creatures in its owner's game.
-When it's active: the golem only moves and fights while its owner is in that world. Other players see it walk from the position the owner's game shares.
+Creatures are per player: in multiplayer, creatures exist separately in each player's game, as before. The golem fights the creatures in the game that runs it.
+Which game runs it: its placer's game while they are in that world; otherwise one agreed player's game (the player in that world with the smallest account id). Other players see it walk from the position that game shares.
 Managing it
-Spawner menu (owner only): talk to the spawner to see the golem's status, the 25-block radius, health, position and respawn status, and to enable or disable the spawner. Disabling powers the golem down; enabling builds a new one.
+Spawner menu (any player): talk to the spawner to see the golem's status, the 25-block radius, health, position and respawn status, and to enable or disable the spawner. Disabling powers the golem down; enabling builds a new one.
 Picking up the spawner: this stops respawning and powers the golem down.
 Multiplayer safety
-Ownership: the spawner belongs to whoever placed it. Other players can't manage, pick up or change it, and `database.rules.json` refuses such changes from any other account.
+Shared: any player on the server can manage or pick up a spawner.
 Transactions: building the golem, its death and its respawn are transactions on the spawner, so two golems can never exist for one spawner. This holds even with two tabs open or slow synchronisation.
 Two devices: if you have the game open in two places, only one of them runs the golem.
-Rules: no database rule changes were needed.
 Stone Golem automatic storage
 Setting up
 Craft a Master Storage Chest (Building, Level 4): 20 Wood, 15 Stone, 4 Iron Ingots and 1 Rare Crystal. It holds 16 stacks. The ordinary Storage Box recipe is unchanged.
 Craft a Stone Golem (Building, Level 6, at a smelter): 40 Stone, 10 Iron Ingots, 3 Rare Crystals and 2 Rope.
-Place them. Put the Master Storage Chest, your Storage Boxes and the golem close together. The golem uses boxes within 20 tiles of its Master Storage Chest.
+Place them. Put the Master Storage Chest, your Storage Boxes and the golem close together. The golem uses boxes within 100 blocks of its Master Storage Chest.
 Label your boxes. Open a Storage Box and type an exact item name, such as Wood, Coconut or Iron Ore. A list of every item name helps you pick one.
 Misspelt names are refused.
 You can rename or remove a label at any time.
 A box can be labelled even if it already holds other items.
 New items stored by hand must match the label.
 Organizing
-Talk to the golem (E) to open its menu: Start, Pause or Resume Organizing, Check Sorting Status, View Unsorted Items, and Rename Golem. It shows what it is doing, for example "Taking Wood to Storage…" or "Chest Full. Searching for Another Chest…".
+Talk to the golem (E) to open its menu: Start, Pause or Resume Organizing, Check Sorting Status, View Error Log, View Unsorted Items, Change Master Chest, Sorting Settings and Rename Golem. The menu also shows the sorting progress (items stored this run and items still waiting). It shows what it is doing, for example "Taking Wood to Storage…" or "Chest Full. Searching for Another Chest…".
 The golem walks a real path between chests and carries one stack at a time, which is shown above its head.
 Which box it fills: for each exact item, boxes that already hold that item come first, fullest first. An empty labelled box is only used once all of those are full.
 Items it can't place stay in the Master Storage Chest; they are never deleted. You get a message such as "No chest found for Rare Crystal." or "All Iron Ore chests are full."
 How items move: each deposit takes the items out of the Master Storage Chest and puts them into the box in one step. In multiplayer that step is one atomic database update, so a disconnect can't duplicate or lose items. The stack the golem is carrying is still counted in the Master Storage Chest until it arrives.
 Pausing and saving: the golem's name, position, its Master Storage Chest, the labels, chest contents and whether it is organizing are saved with the world. After you reload or reconnect, an interrupted run continues by itself.
-When it works: only while its owner is in that world.
+Working area: exactly 100 blocks (a circle) around its Master Storage Chest.
+It walks a real path there and back and never plans a route that leaves the circle.
+A chest outside the circle is never visited. The golem reports it, for example "Outside my 100-block working area: the chest for Stone.", and Check Sorting Status lists it with its distance.
+Sorting Settings: partly filled matching chests always come first, fullest first. You choose what happens when they are all full: fill empty labelled chests (the default), or only top up chests that already hold the item.
+Change Master Chest: links the golem to another Master Storage Chest within 100 blocks. Pause the golem first.
+When it works: in single player, always. In multiplayer, the golem's walking runs on one agreed player's game (see Shared world).
 Reliability and the error log
 Matching:
 The golem always matches by internal item id (for example Wolf Fur is `fur`), never by display name.
@@ -577,12 +726,12 @@ Older labels that were saved as a name are read correctly.
 Before reporting a problem:
 It checks every labelled chest.
 In multiplayer it reads the chests again from the server first.
-It only says "No chest found" when no box has that label at all. When a chest exists but can't be used, it says why: too far away, owned by another player, or full.
+It only says "No chest found" when no box has that label at all. When a chest exists but can't be used, it says why: outside the working area, full, or empty while "only top up" is set.
 Failures and retries:
 A transfer that fails because of the network is retried up to four times.
 The receipt system means a retry never stores items twice.
 If the server can't be reached, the load stays recorded in the Master Storage Chest and is finished the next time you start the golem.
-One device at a time: if you have the game open on two devices or tabs, only one of them runs your golem.
+One game at a time: only one game ever runs a golem, even with several players or several tabs.
 Error log: open it with View Error Log in the golem's menu. For every decision it shows:
 the item name and id
 each chest labelled for that item, with its label, label id and free space
@@ -590,25 +739,16 @@ whether a usable chest was found
 the transfer result
 the exact reason for any failure
 The log is kept on this device.
-Multiplayer ownership and sharing
-In multiplayer, a Master Storage Chest, Storage Box or Stone Golem you place is yours. Other players can't open, label, pick up or control it.
-Sharing a chest. Open your chest and use Who can use this chest:
-Allow: pick a player who is on the server and click Allow to share this chest.
-Allow on all my chests here: shares every chest you own in this world.
-Remove: takes a player off the list again.
-Players you allow can take and store items. They can't label, pick up, delete or take over the chest, can't add anyone else, and can't control your golem.
-Server checks. `database.rules.json` enforces all of this, even against a modified browser:
-The access list is stored at `rooms/<id>/acl/<world>/<tile>`, and only the chest's owner can change it.
-Changes to an owned chest are accepted only from the owner or an allowed player, and must keep the same owner.
+Multiplayer: shared golems and chests
+Every player on the server can open, fill, empty, label and break any Storage Box or Master Storage Chest, and command any Stone Golem, whoever placed it. See Shared world.
 No duplicates or losses. Every item move in or out of a chest is a server transaction on the chest's latest contents. If two players grab the same stack at the same moment, only one of them gets it. Your bag changes only after the server accepts the move.
 The golem moves each load in three steps:
 The Master Storage Chest records the load as "being carried".
 The box stores it together with a receipt.
 The Master Storage Chest clears the record.
 If a disconnect interrupts this, it is finished safely later.
-Labels work on any box you own, even one that already holds other items; those items stay. Only new items you add must match the label.
-Shared boxes from before ownership existed have no owner yet. Labelling one makes it yours, even if items are inside, so label only boxes you mean to take over.
-Limitation: item amounts are calculated in the browser, as in the rest of the game. The database checks who may change a chest, not whether the numbers inside are legitimate.
+Labels work on any box, even one that already holds other items; those items stay. Only new items you add must match the label. Any player can set or change a label.
+Limitation: item amounts are calculated in the browser, as in the rest of the game. The database checks who may change a chest (members of the server), not whether the numbers inside are legitimate.
 Update: Magic Island at high levels (publish the rules)
 This update changes `database.rules.json`. Publish it in Firebase console → Realtime Database → Rules. Otherwise multiplayer stays broken for characters above about Level 190.
 What was wrong: the multiplayer rules only accepted health up to 2,000 and max health up to 5,000. A Level 999 character has about 10,000. The server then refused that player's online data, and the game never recorded the Magic Island unlock. The portal then said "reach Level 100" by mistake.
