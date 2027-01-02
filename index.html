@@ -3218,7 +3218,12 @@ const TREES={
  charred:{w:['wood',2,3],lf:'ashleaf',sz:0,grow:6,c:['#5a4a40','#ff8a3a','#2a2020']},
  moonwoodt:{w:['moonwood',3,4],lf:'moonleaf',sz:1,grow:10,c:['#5a6ab0','#a8b8ff','#4a4a7a'],x:[['stardew',0,1]]},
  shadetree:{w:['shadewood',4,6],lf:'shadeleaf',sz:2,grow:12,c:['#3a2a5a','#7a5ab0','#2a1e3a']},
- ewoodt:{w:['ewood',4,6],lf:'eleaf',sz:2,grow:15,c:['#1f7a8a','#9ff0ff','#4a3a6a'],x:[['fairydust',0,1]]}};
+ ewoodt:{w:['ewood',4,6],lf:'eleaf',sz:2,grow:15,c:['#1f7a8a','#9ff0ff','#4a3a6a'],x:[['fairydust',0,1]]},
+ // berry bushes: pick the berries, or chop a bush that has none left (it drops fiber, leaves and often a bush sapling)
+ bush:{w:['fiber',1,2],lf:'leaves',sz:0,grow:4,sc:.6,bush:1,c:['#2c8237','#4cb556','#5a3a20']},
+ fbush:{w:['ffiber',1,2],lf:'leaves',sz:0,grow:5,sc:.6,bush:1,c:['#4a7a8a','#a8d8e8','#5a4a40']},
+ moonbush:{w:['fiber',1,2],lf:'moonleaf',sz:0,grow:6,sc:.6,bush:1,c:['#5a6ab0','#dfe8ff','#4a4a7a']}};
+const bushRipe=o=>o.t==='moonbush'?o.b!==0:o.b>0;
 const TREE_HP=[6,9,14],SAP_CHANCE=[.35,.3,.3];
 const LEAF_N={palmfrond:'Palm Fronds',jleaf:'Jungle Leaves',bleaf:'Bamboo Leaves',mleaf:'Mangrove Leaves',pneedle:'Pine Needles',ashleaf:'Ash Leaves',moonleaf:'Moonwood Leaves',shadeleaf:'Shade Leaves',eleaf:'Enchanted Leaves'};
 const LEAF_IDS=['leaves',...Object.keys(LEAF_N)];
@@ -3227,7 +3232,7 @@ for(const k in TREES){const T=TREES[k],sid='sap_'+k,tn=OBJ[k].n;T.sap=sid;
  ITEMS[sid]={n:k==='bamboo'?'Bamboo Cutting':tn.replace(/ Tree$/,'')+(k==='tree'?' Sapling':' Sapling'),k:'place',place:'sapling',sapling:k,d:'Plant it in Build mode. It grows into a '+tn+' in about '+T.grow+' minutes.'};
  if(k==='tree')ITEMS[sid].n='Tree Sapling';
  VALUE[sid]=8;
- Object.assign(OBJ[k],{hp:TREE_HP[T.sz],tool:'axe',hand:1,stump:0,fx:'wood'});
+ Object.assign(OBJ[k],{hp:T.bush?3:TREE_HP[T.sz],tool:'axe',hand:1,stump:0,fx:T.bush?'leaf':'wood'});
  OBJ[k].drops=[[T.w[0],T.w[1],T.w[2]],[T.lf,T.sz===2?2:1,T.sz===2?3:2],...(T.x||[])]}
 for(const k in LEAF_N)VALUE[k]=1;
 OBJ.cpalm=Object.assign(OBJ.cpalm,{hp:TREE_HP[1],tool:'axe',hand:1,fx:'wood',drops:[['wood',3,4],['palmfrond',1,2]]});
@@ -3242,7 +3247,7 @@ function _ic0(id){let n=0;for(const sl of s.inv)if(sl&&sl.id===id)n+=sl.n;return
  for(const k in TREES){const T=TREES[k];ICON['sap_'+k]=sapIc(T.c[0],T.c[1],T.c[2]);if(LEAF_N[T.lf]&&!ICON[T.lf])ICON[T.lf]=leafIc(T.c[0],T.c[1])}}
 // how hard each hit is: bare hands 1, an axe 1 + its tier. Weapons and other tools never count.
 function chopDmg(){const tier=bestTier('axe');return tier?1+tier:1}
-function isChoppable(o){return !!(o&&TREES[o.t]&&(o.t!=='cpalm'||!(o.c>0)))}
+function isChoppable(o){return !!(o&&TREES[o.t]&&(o.t!=='cpalm'||!(o.c>0))&&!(TREES[o.t].bush&&bushRipe(o)))}
 function treeFinalHit(o){return isChoppable(o)&&(o.hp??OBJ[o.t].hp)-chopDmg()<=0}
 function treeChop(t){const o=t.o,d=OBJ[o.t],T=TREES[o.t];
  if(p.energy<2){toast('Too exhausted. Eat something or rest by a fire.','bad');p.cd=.6;return}
@@ -3252,13 +3257,15 @@ function treeChop(t){const o=t.o,d=OBJ[o.t],T=TREES[o.t];
  // felled: the whole tree disappears now and drops its resources once
  const drops=[[T.w[0],T.w[1]+(o.v%2&&T.sz?1:0),T.w[2]+(o.v%2&&T.sz?1:0)],[T.lf,T.sz===2?2:1,T.sz===2?3:2],...(T.x||[])];let k=0;
  for(const [id,a,b] of drops){const n=rnd(a,b);if(n>0){const kk=k++;later(()=>gain(id,n,t.x,t.y-.6*kk),.12*kk);if(id==='wood')s.stats.wood+=n;if(id==='swood')s.stats.swood=(s.stats.swood||0)+n;if(ITEMS[id].biome)s.stats[id]=(s.stats[id]||0)+n}}
- if(Math.random()<SAP_CHANCE[T.sz]){const kk=k++;later(()=>gain(T.sap,1,t.x,t.y-.6*kk),.12*kk)}
- s.stats.trees=(s.stats.trees||0)+1;addXP(d.xp||[3,5,8][T.sz]);emit((t.x+.5)*16,(t.y+.5)*16,d.fx,12);emit((t.x+.5)*16,(t.y-.4)*16,'leaf',10);
- // invisible regrowth marker (no stump): the tree can grow back here later, as before
- world.objs[t.i]={t:'_re',re:o.t,v:o.v,at:s.time+(d.re||2400)*(.8+Math.random()*.4)};uiDirty()}
+ if(Math.random()<(T.sc??SAP_CHANCE[T.sz])){const kk=k++;later(()=>gain(T.sap,1,t.x,t.y-.6*kk),.12*kk)}
+ if(!T.bush)s.stats.trees=(s.stats.trees||0)+1;addXP(T.bush?2:(d.xp||[3,5,8][T.sz]));emit((t.x+.5)*16,(t.y+.5)*16,d.fx,12);emit((t.x+.5)*16,(t.y-.4)*16,'leaf',10);
+ // gone for good: a chopped tree or bush never grows back by itself. Plant a sapling to get one again.
+ world.objs[t.i]=null;uiDirty()}
 {const _ga=gather;gather=function(t){if(isChoppable(t.o))return treeChop(t);return _ga(t)}}
 {const _ia=interact;interact=function(t){const o=t.o;
  if(o&&o.t==='cpalm'&&!(o.c>0)){p.cd=.1;return treeChop(t)}
+ if(o&&TREES[o.t]&&TREES[o.t].bush){if(!bushRipe(o)){p.cd=.1;return treeChop(t)}
+  if(o.t==='moonbush'){p.cd=.4;gain('moonberry',rnd(1,2),t.x,t.y);o.b=0;o.at=s.time+1500;emit((t.x+.5)*16,(t.y+.5)*16,'leaf',6);SFX.pick();addXP(3);return}}
  if(o&&o.t==='sapling'){p.cd=.4;const T=TREES[o.sp],pr=sapProg(o);toast(T?(OBJ[o.sp].n+' sapling: '+Math.round(pr*100)+'% grown, about '+Math.max(1,Math.ceil((1-pr)*T.grow))+' min to go.'):'A sapling.');return}
  return _ia(t)}}
 {const _pf=promptFor;promptFor=function(t){if(t&&t.kind==='obj'){const o=t.o;if(o.t==='sapling'&&TREES[o.sp])return 'Young '+OBJ[o.sp].n+' ('+Math.round(sapProg(o)*100)+'% grown)';
@@ -3277,10 +3284,10 @@ SP.sapling=o=>{const T=TREES[o.sp]||TREES.tree,st=Math.min(2,Math.floor(sapProg(
 setInterval(()=>{if(mode!=='play'||!world||!world.objs)return;const now=Date.now();
  for(const i of objsOf('sapling')){const o=world.objs[i];if(!o||o.t!=='sapling'||!TREES[o.sp]||!o.pt)continue;if(now-o.pt<TREES[o.sp].grow*60000)continue;
   const x=i%W,y=(i/W)|0;if(Math.abs(x+.5-p.x)<.9&&Math.abs(y+.5-p.y)<1.1)continue;
-  const n={t:o.sp,v:(i*7+3)%4};if(n.t==='cpalm')n.c=2;world.objs[i]=n;emit((x+.5)*16,(y+.2)*16,'leaf',10);
+  const n={t:o.sp,v:(i*7+3)%4};if(n.t==='cpalm')n.c=2;if(TREES[n.t].bush)n.b=1;world.objs[i]=n;emit((x+.5)*16,(y+.2)*16,'leaf',10);
   try{if(mp.active&&typeof mpDiff==='function')mpDiff(x,y,0)}catch(e){}}},2500);
-// old saves: stumps left by earlier versions become invisible regrowth spots too
-{const _ew=ensureWorld;ensureWorld=function(w){_ew(w);for(let i=0;i<w.objs.length;i++){const o=w.objs[i];if(o&&o.t==='stump'&&o.re&&TREES[o.re])w.objs[i]={t:'_re',re:o.re,v:o.v,at:o.at}}}}
+// old saves: tree stumps and hidden tree regrowth spots are cleared, so nothing grows back by itself
+{const _ew=ensureWorld;ensureWorld=function(w){_ew(w);for(let i=0;i<w.objs.length;i++){const o=w.objs[i];if(o&&(o.t==='stump'||o.t==='_re')&&o.re&&TREES[o.re])w.objs[i]=null}}}
 /* ===== Stone Golem automatic storage =====
    Master Storage Chest (input) -> Stone Golem walks -> Storage Boxes labelled with one exact item.
    Labels store the item's internal id (ITEMS key); the player picks it by its exact item name.
@@ -3937,16 +3944,20 @@ function farmMark(c,i){const o=world.objs[i];if(!o||o.t!=='farm')return;const x=
  if(st>=4){if(Math.sin(T*3+x+y)>.4){R(c,x*16+12,y*16+1,2,2,'#fff6a0');R(c,x*16+3,y*16+4,1,1,'#fff6a0')}}else if(!isWet(o)){const b=Math.round(Math.sin(T*3+x));R(c,x*16+12,y*16-2+b,2,2,'#6ab0ff');R(c,x*16+11,y*16+b,4,3,'#6ab0ff')}}
 // ---- tilling with a hoe: press action facing open ground
 function facingTile(){const d=DIRS[p.dir];return {x:Math.floor(p.x+d[0]),y:Math.floor(p.y-.18+d[1])}}
-function canTill(x,y){if(!inb(x,y))return 'Too far.';const i=I(x,y),g=world.g[i];if(world.objs[i])return null;if(world.floors&&world.floors[i])return 'Not on a floor.';
- if(solidAt(x,y)||WATERG[g])return 'You can\'t farm here.';const rg=regionAt(x+.5,y+.5);if(WD().noBuild&&WD().noBuild.includes(rg))return 'Farming is not allowed in this area.';
+// small plants, loose stones and hidden regrowth spots are cleared by the hoe (you keep what they drop)
+const TILL_CLEAR=new Set(['_re','flower','tallgrass','fern','ffern','pebble','driftwood','stump','reeds']);
+function canTill(x,y){if(!inb(x,y))return 'Too far.';const i=I(x,y),g=world.g[i],o=world.objs[i];if(o&&!TILL_CLEAR.has(o.t))return null;if(world.floors&&world.floors[i])return 'Not on a floor.';
+ // any open land can become farmland, in every world and every area; only water, lava, walls and solid things can't
+ if(solidAt(x,y)||WATERG[g]||(typeof LAVAG==='function'&&LAVAG(g)))return 'You can\'t farm here.';
  if(typeof FALLS!=='undefined'&&FALLS&&FALLS.has&&FALLS.has(i))return 'You can\'t farm here.';return ''}
 function till(){const f=facingTile(),why=canTill(f.x,f.y);if(why===null)return false;if(why){toast(why,'bad');p.cd=.4;return true}
- const tier=bestTier('hoe');const i=I(f.x,f.y);const o=world.objs[i]={t:'farm',sf:soilFactor(f.x,f.y)};encTill(o,f.x,f.y);if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
+ const tier=bestTier('hoe');const i=I(f.x,f.y),old=world.objs[i];
+ if(old&&old.t!=='_re'){const d=OBJ[old.t];let k=0;for(const [id,a,b] of (d&&d.drops)||[]){const n=rnd(a,b);if(n>0&&ITEMS[id]){const kk=k++;later(()=>gain(id,n,f.x,f.y-.6*kk),.12*kk)}}}const o=world.objs[i]={t:'farm',sf:soilFactor(f.x,f.y)};encTill(o,f.x,f.y);if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
  swingAnim('hoe');p.cd=tier>=2?.25:.45;p.energy=Math.max(0,p.energy-.4);emit((f.x+.5)*16,(f.y+.6)*16,'dust',8);SFX.chop&&SFX.chop();s.stats.tilled=(s.stats.tilled||0)+1;if(mp.active)gCommit([i]);return true}
 {const _da=doAction;doAction=function(){if(p.cd>0||dead||build||fishing)return _da();const t=target;
  if(bestTier('hoe')){const f=facingTile(),fi=inb(f.x,f.y)?I(f.x,f.y):-1;
   // till the open ground you face, even when standing on (or next to) farmland that would otherwise be the target
-  if(fi>=0&&canTill(f.x,f.y)===''&&(!t||(t.kind==='obj'&&t.o&&t.o.t==='farm'&&t.i!==fi))){till();return}
+  if(fi>=0&&canTill(f.x,f.y)===''&&(!t||(t.kind==='obj'&&t.o&&((t.o.t==='farm'&&t.i!==fi)||(t.i===fi&&TILL_CLEAR.has(t.o.t)))))){till();return}
   if(!t&&till())return}
  return _da()}}
 // ---- planting, watering, harvesting
@@ -4261,7 +4272,7 @@ const ENCH_LIST=[
  // ---- tools (pickaxes, axes; some also hoes and sickles)
  ['ef','Efficiency','tool',0,'pick axe hoe sickle',L=>'+'+pc(L*.12)+' mining and chopping damage.'],
  ['fo','Fortune','tool',2,'pick',L=>pc(L*.07)+' chance for each mined ore, gem or stone to give one extra.'],
- ['sk','Silk Touch','tool',2,'pick axe',L=>'Gentle harvesting: mined rocks and felled trees grow back '+pc(L*.05)+' sooner.'],
+ ['sk','Silk Touch','tool',2,'pick axe',L=>'Gentle harvesting: mined rocks grow back '+pc(L*.05)+' sooner.'],
  ['ub','Unbreaking','tool',0,'pick axe hoe sickle wcan bucket shears trowel',L=>'Tools never break here, so this saves '+pc(L*.06)+' of the energy used when gathering.'],
  ['as','Auto Smelt','tool',3,'pick',L=>pc(L*.1)+' of smeltable ore is smelted as you mine it (same ratio as the Smelter).'],
  ['xc','Excavator','tool',3,'pick axe',L=>'Breaking a node also deals '+pc(L*.1)+' of the hit to matching nodes next to it.'],
@@ -4790,8 +4801,8 @@ function reveal(){const cave=isDarkHere(),r=(cave?Math.max(3,lightR()*.9):(night
  for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++)if(inb(x,y)&&(x+.5-cx)**2+(y+.5-cy)**2<=r*r)world.explored[I(x,y)]=1;
  const rg=regionAt(p.x,p.y-.1),L=regList();if(rg&&!L.includes(rg)){L.push(rg);banner('Area discovered',WD().regn[rg],WD().regd[rg]);SFX.discover();addXP(25);if(world.id!=='island')later(()=>gain('coins',world.id==='ice'?20:35),.6)}}
 function respawnTick(){const objs=world.objs;for(let i=0;i<objs.length;i++){const o=objs[i];if(!o||o.at===undefined||s.time<o.at)continue;
- if(o.t==='stump'||o.t==='_re'){const x=i%W,y=(i/W)|0;if(Math.abs(x+.5-p.x)<1&&Math.abs(y+.5-p.y)<1.2)continue;if(world.floors[i])continue;const n={t:o.re,v:o.v};if(n.t==='cpalm')n.c=2;if(n.t==='bush')n.b=1;objs[i]=n}
- else if(o.t==='cpalm'){o.c=2;delete o.at}else if(o.t==='bush'||o.t==='fbush'){o.b=1;delete o.at}else if(o.t==='trap'){if(o.f<3)o.f++;o.at=s.time+150}}}
+ if(o.t==='stump'||o.t==='_re'){if(TREES[o.re]){objs[i]=null;continue}const x=i%W,y=(i/W)|0;if(Math.abs(x+.5-p.x)<1&&Math.abs(y+.5-p.y)<1.2)continue;if(world.floors[i])continue;const n={t:o.re,v:o.v};if(n.t==='cpalm')n.c=2;if(n.t==='bush')n.b=1;objs[i]=n}
+ else if(o.t==='cpalm'){o.c=2;delete o.at}else if(o.t==='bush'||o.t==='fbush'||o.t==='moonbush'){o.b=1;delete o.at}else if(o.t==='trap'){if(o.f<3)o.f++;o.at=s.time+150}}}
 function update(dt){T+=dt;
  for(let k=laters.length-1;k>=0;k--){const l=laters[k];l.t-=dt;if(l.t<=0){laters.splice(k,1);l.fn()}}
  for(const q of parts){q.life+=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=q.g*dt;if(q.z<0){q.z=0;q.vz*=-.3;q.vx*=.6;q.vy*=.6}}
@@ -6437,6 +6448,7 @@ Object.assign(window.__LI,{aclAllow:(u,i)=>aclAllow(u,i),XLEG,legacyWorld:(id,se
 Object.defineProperty(window.__LI,'p',{get(){return p},configurable:true});Object.defineProperty(window.__LI,'dead',{get(){return dead},configurable:true});Object.defineProperty(window.__LI,'T',{get(){return T},configurable:true});
 Object.defineProperty(window.__LI,'W',{get(){return W},configurable:true});Object.defineProperty(window.__LI,'H',{get(){return H},configurable:true});Object.defineProperty(window.__LI,'wcache',{get(){return wcache},set(v){wcache=v},configurable:true});
 Object.assign(window.__LI,{simHost:(o,p)=>simHost(o,p),GOLEM_R,gDist:(a,b)=>gDist(a,b),objsOf:t=>objsOf(t),idxToKey:i=>idxToKey(i),keyToIdx:k=>keyToIdx(k),gPath:(a,b,c,d)=>gPath(a,b,c,d),isStore:o=>isStore(o)});
+Object.assign(window.__LI,{promptFor:t=>promptFor(t),doAction:()=>doAction(),WD:()=>WD()});
 }
 </script>
 </body>
