@@ -97,9 +97,9 @@ const WILD_SEEDS={island:['s_wheat','s_carrot','s_potato','s_tomato','s_pineappl
  if(tp&&(tp==='grass'||tp==='bush'||tp==='fern'||tp==='ffern'||tp==='fbush'||tp==='reed'||tp==='flower'||OBJ[tp]&&OBJ[tp].hand&&!OBJ[tp].solid&&!world.objs[t.i])&&Math.random()<.12){const L=WILD_SEEDS[world.id]||WILD_SEEDS.island;later(()=>gain(L[Math.floor(Math.random()*L.length)],1,t.x,t.y-.5),.35)}return r}}
 // ---- growth
 const cropOf=o=>o&&o.c&&CROPS[o.c];
-function cropRate(o){const C=cropOf(o);if(!C)return 0;let k=C.w?1:(CLIMATE[world.id]||1);return k*(o.sf||1)}
+function cropRate(o){const C=cropOf(o);if(!C)return 0;let k=C.w?1:(CLIMATE[world.id]||1);return k*(o.sf||1)*(1+(o.eg||0)*.04)}
 function cropGrowth(o,now=Date.now()){const C=cropOf(o);if(!C)return 0;const lu=o.lu||now,wu=o.wu||0,span=Math.max(0,now-lu),wet=Math.max(0,Math.min(now,wu)-lu),dry=span-Math.max(0,wet);
- return (o.gp||0)+cropRate(o)*(Math.max(0,wet)+dry*.5)}
+ return (o.gp||0)+cropRate(o)*(Math.max(0,wet)*(1+(o.fg||0)*.05)+dry*.5)}
 const cropNeed=o=>{const C=cropOf(o);return C?((o.rg?C.re:C.g)*60000):1};
 const cropPct=o=>Math.min(1,cropGrowth(o)/cropNeed(o));
 const cropStage2=o=>{if(!cropOf(o))return -1;const f=cropPct(o);return f>=1?4:Math.min(3,Math.floor(f*4))}; // 0 seed · 1 sprout · 2 young · 3 growing · 4 ready
@@ -146,7 +146,7 @@ function canTill(x,y){if(!inb(x,y))return 'Too far.';const i=I(x,y),g=world.g[i]
  if(solidAt(x,y)||WATERG[g])return 'You can\'t farm here.';const rg=regionAt(x+.5,y+.5);if(WD().noBuild&&WD().noBuild.includes(rg))return 'Farming is not allowed in this area.';
  if(typeof FALLS!=='undefined'&&FALLS&&FALLS.has&&FALLS.has(i))return 'You can\'t farm here.';return ''}
 function till(){const f=facingTile(),why=canTill(f.x,f.y);if(why===null)return false;if(why){toast(why,'bad');p.cd=.4;return true}
- const tier=bestTier('hoe');const i=I(f.x,f.y);const o=world.objs[i]={t:'farm',sf:soilFactor(f.x,f.y)};if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
+ const tier=bestTier('hoe');const i=I(f.x,f.y);const o=world.objs[i]={t:'farm',sf:soilFactor(f.x,f.y)};encTill(o,f.x,f.y);if(mp.active&&acct.user){o.ow=acct.user.uid;o.on=mp.name||''}
  swingAnim('hoe');p.cd=tier>=2?.25:.45;p.energy=Math.max(0,p.energy-.4);emit((f.x+.5)*16,(f.y+.6)*16,'dust',8);SFX.chop&&SFX.chop();s.stats.tilled=(s.stats.tilled||0)+1;if(mp.active)gCommit([i]);return true}
 {const _da=doAction;doAction=function(){if(p.cd>0||dead||build||fishing)return _da();const t=target;
  if(bestTier('hoe')){const f=facingTile(),fi=inb(f.x,f.y)?I(f.x,f.y):-1;
@@ -161,19 +161,19 @@ function cropOkHere(cid){const C=CROPS[cid];return !C.w||C.w.includes(world.id)}
 function plant(i,sid){const cid=ITEMS[sid].crop,C=CROPS[cid];if(!cropOkHere(cid)){toast(C.n+' only grows in '+C.w.map(w=>WORLDS[w].n).join(', ')+'.','bad');return false}
  if(invCount(sid)<1)return false;p.cd=.35;
  objTxn(i,q=>{if(q.t!=='farm'||q.c)return false;q.c=cid;q.gp=0;q.lu=Date.now();delete q.rg}).then(r=>{if(!r){toast('Something is already growing there.','bad');return}
-  invRemove(sid,1);FARM.sel=sid;emit(((i%W)+.5)*16,(((i/W)|0)+.6)*16,'leaf',4);SFX.pick();s.stats.planted=(s.stats.planted||0)+1;uiDirty()});return true}
+  if(bestTier('trowel')&&Math.random()<.2)floatText(((i%W)+.5)*16,((i/W)|0)*16,'Seed saved','#c8f0a0');else invRemove(sid,1);FARM.sel=sid;emit(((i%W)+.5)*16,(((i/W)|0)+.6)*16,'leaf',4);SFX.pick();s.stats.planted=(s.stats.planted||0)+1;uiDirty()});return true}
 function seedPicker(i){const L=seedsHere();if(!L.length){toast('You have no seeds. Buy some at a general store or find them on wild plants.','bad');return}
  dlg({title:'Plant a crop',body:'<p>Choose seeds to plant. The last seeds you pick are planted next time you tend empty farmland.</p>',buttons:L.map(sid=>{const C=CROPS[ITEMS[sid].crop],ok=cropOkHere(ITEMS[sid].crop);return {label:ITEMS[sid].n+' ×'+invCount(sid)+(ok?'':' (not here)'),fn:()=>{plant(i,sid)}}}).concat([{label:'Cancel'}])})}
-function waterArea(i){const tier=bestTier('wcan'),r=tier>=2?2:1,dur=tier>=2?30*60000:FARM_WET,now=Date.now(),cx=i%W,cy=(i/W)|0,ch=[];
+function waterArea(i){const tier=bestTier('wcan'),r=tier>=2?2:1,dur=Math.round((tier>=2?30*60000:FARM_WET)*(1+encLv('ws','farm')*.1)),FG=encLv('fg','farm'),now=Date.now(),cx=i%W,cy=(i/W)|0,ch=[];
  for(let y=cy-r;y<=cy+r;y++)for(let x=cx-r;x<=cx+r;x++){if(!inb(x,y))continue;const k=I(x,y),o=world.objs[k];if(!o||o.t!=='farm'||!farmUse(o,k))continue;
-  objTxn(k,q=>{if(q.t!=='farm')return false;if(q.c)cropSettle(q,now);q.wu=now+dur});ch.push(k);emit((x+.5)*16,(y+.4)*16,'splash',3)}
- swingAnim('wcan');p.cd=.45;SFX.splash&&SFX.splash();toast('Watered '+ch.length+' plot'+(ch.length===1?'':'s')+' for '+(dur/60000)+' minutes.','good');return ch.length}
+  objTxn(k,q=>{if(q.t!=='farm')return false;if(q.c)cropSettle(q,now);q.wu=now+dur;if(FG)q.fg=FG;else delete q.fg});ch.push(k);emit((x+.5)*16,(y+.4)*16,'splash',3)}
+ swingAnim('wcan');p.cd=.45;SFX.splash&&SFX.splash();toast('Watered '+ch.length+' plot'+(ch.length===1?'':'s')+' for '+Math.round(dur/60000)+' minutes.','good');return ch.length}
 function harvestApply(q,bonus,res){const C=cropOf(q);if(q.t!=='farm'||!C||cropStage2(q)<4)return false;
  res.prod=C.prod;res.n=C.y[0]+Math.floor(Math.random()*(C.y[1]-C.y[0]+1))+(bonus&&Math.random()<.3?1:0);res.seed=C.seed;res.sd=0;res.g=C.g;
  if(C.re){q.gp=0;q.lu=Date.now();q.rg=1}else{q.c=null;delete q.gp;delete q.lu;delete q.rg;res.sd=Math.random()<.7?1+(Math.random()<.35?1:0):0}}
 function harvestOne(i,bonus){const x=i%W,y=(i/W)|0,res={};
  return objTxn(i,q=>{for(const k in res)delete res[k];return harvestApply(q,bonus,res)}).then(r=>{if(!r||!res.n){if(mp.active&&!r)toast('Another player got there first.','bad');return 0}
-  gainOrDrop(res.prod,res.n,x,y);if(res.sd)later(()=>gainOrDrop(res.seed,res.sd,x,y-.5),.25);emit((x+.5)*16,(y+.4)*16,'leaf',8);s.stats.harvested=(s.stats.harvested||0)+1;addXP(Math.max(2,Math.round(res.g/2)));uiDirty();return res.n})}
+  gainOrDrop(res.prod,res.n,x,y);encHarvest(res,x,y);if(res.sd)later(()=>gainOrDrop(res.seed,res.sd,x,y-.5),.25);emit((x+.5)*16,(y+.4)*16,'leaf',8);s.stats.harvested=(s.stats.harvested||0)+1;addXP(Math.max(2,Math.round(res.g/2)));uiDirty();return res.n})}
 function harvest(i){const tier=bestTier('sickle'),list=[i];if(tier){const cx=i%W,cy=(i/W)|0;for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){const k=I(x,y);if(k!==i&&inb(x,y)){const o=world.objs[k];if(o&&o.t==='farm'&&cropStage2(o)>=4&&farmUse(o,k))list.push(k)}}}
  swingAnim(tier?'sickle':undefined);SFX.pick();p.cd=.4;return Promise.all(list.map(k=>harvestOne(k,!!tier))).then(a=>a.reduce((x,y)=>x+y,0))}
 function farmInfo(i){const o=world.objs[i],C=cropOf(o);if(!o)return;const mine=gMine(o);
@@ -226,8 +226,8 @@ function renderFarm(){const cats={};for(const id in CROPS){if(id==='sweetpotato'
  const sd=seedsHere();
  let h='<div class="card"><h3>Your farm in '+esc(WORLDS[world.id]?WORLDS[world.id].n:world.id)+'</h3><p>'+plots.length+' plots · '+grow+' growing · <b>'+ripe+' ready</b> · '+(dry?'<span style="color:var(--coral)">'+dry+' need water</span>':'all watered')+'</p>'+
   '<p style="color:var(--mute);font-size:13px">Hoe: face open ground and press action. Then press action on farmland to plant, water or harvest. Rain waters farms nearby. Dry crops grow at half speed and never die.</p></div>';
- h+='<div class="card"><h3>Seeds to plant</h3>'+(sd.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+sd.map(id=>'<button class="btn sm'+(FARM.sel===id?'':' alt')+'" data-fsel="'+id+'">'+esc(ITEMS[id].n)+' ×'+invCount(id)+(cropOkHere(ITEMS[id].crop)?'':' ✕')+'</button>').join('')+'</div><p style="color:var(--mute);font-size:13px">The highlighted seeds are planted when you tend empty farmland. ✕ = does not grow in this world.</p>':'<p>No seeds yet. General stores sell them, and wild plants sometimes drop them.</p>')+'</div>';
+ h+='<div class="card"><h3>Seeds to plant</h3>'+(sd.length?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+sd.map(id=>'<button class="btn sm'+(FARM.sel===id?'':' alt')+'" data-fsel="'+id+'"><img class="ficon" src="'+iconURL(id)+'" alt="">'+esc(ITEMS[id].n)+' ×'+invCount(id)+(cropOkHere(ITEMS[id].crop)?'':' ✕')+'</button>').join('')+'</div><p style="color:var(--mute);font-size:13px">The highlighted seeds are planted when you tend empty farmland. ✕ = does not grow in this world.</p>':'<p>No seeds yet. General stores sell them, and wild plants sometimes drop them.</p>')+'</div>';
  if(typeof renderAnimalsCard==='function')h+=renderAnimalsCard();
- h+='<div class="card"><h3>Crop guide</h3>'+Object.keys(cats).map(k=>'<p style="margin:6px 0 2px"><b>'+esc(k)+'</b></p><p style="margin:0;font-size:13px">'+cats[k].map(id=>{const C=CROPS[id];return esc(C.n)+' '+C.g+'m'+(C.re?' ↻':'')}).join(' · ')+'</p>').join('')+'<p style="color:var(--mute);font-size:12px">Minutes with watered soil; ↻ regrows after harvest. World crops grow only in their world.</p></div>';
+ h+='<div class="card"><h3>Crop guide</h3>'+Object.keys(cats).map(k=>'<p style="margin:6px 0 2px"><b>'+esc(k)+'</b></p><p style="margin:0;font-size:13px">'+cats[k].map(id=>{const C=CROPS[id];return '<img class="ficon" src="'+iconURL(C.prod)+'" alt="">'+esc(C.n)+' '+C.g+'m'+(C.re?' ↻':'')}).join(' · ')+'</p>').join('')+'<p style="color:var(--mute);font-size:12px">Minutes with watered soil; ↻ regrows after harvest. World crops grow only in their world.</p></div>';
  return h}
 $('pBody').addEventListener('click',e=>{const b=e.target.closest('[data-fsel]');if(!b)return;FARM.sel=b.dataset.fsel;renderPanel()});

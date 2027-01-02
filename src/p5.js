@@ -186,5 +186,5 @@ function render(dt){const c=ctx;c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnab
  if(hurtFlash>0){const gr=c.createRadialGradient(cw/2,ch/2,Math.min(cw,ch)*.3,cw/2,ch/2,Math.max(cw,ch)*.7);gr.addColorStop(0,'rgba(255,0,0,0)');gr.addColorStop(1,'rgba(200,0,0,'+(hurtFlash*.8).toFixed(2)+')');c.fillStyle=gr;c.fillRect(0,0,cw,ch)}
  // floating texts
  if(floats.length){c.setTransform(k,0,0,k,-ox*k,-oy*k);c.font='600 7px "Pixelify Sans",sans-serif';c.textAlign='center';c.lineWidth=2;c.strokeStyle='rgba(0,0,0,.7)';c.lineJoin='round';
-  for(const f of floats){c.globalAlpha=Math.min(1,f.life*1.5);c.strokeText(f.text,f.x,f.y);c.fillStyle=f.col;c.fillText(f.text,f.x,f.y)}c.globalAlpha=1}
+  for(const f of floats){c.globalAlpha=Math.min(1,f.life*1.5);c.strokeText(f.text,f.x,f.y);c.fillStyle=f.col;c.fillText(f.text,f.x,f.y);if(f.ic&&ITEMS[f.ic])try{c.drawImage(icon(f.ic),Math.round(f.x-c.measureText(f.text).width/2-10),Math.round(f.y-8),9,9)}catch(e){}}c.globalAlpha=1}
 }

@@ -18,13 +18,13 @@ const night=()=>{const h=hour();return h>=20||h<5};
 const dayNum=()=>Math.floor(s.time/1440)+1;
 const eqIt=k=>s.eq[k]?ITEMS[s.eq[k]]:null;
 function setBonus(){const a=ARMOR_SLOTS.map(k=>s.eq[k]&&ITEMS[s.eq[k]].set);return a[0]&&a.every(x=>x===a[0])?a[0]:null}
-const maxHp=()=>100+(s.lvl-1)*10+((eqIt('charm')||{}).hp||0);
-const maxEn=()=>100+(s.lvl-1)*5;
+let maxHp=()=>100+(s.lvl-1)*10+((eqIt('charm')||{}).hp||0);
+let maxEn=()=>100+(s.lvl-1)*5;
 function defense(){let d=0;for(const k of ARMOR_SLOTS){const it=eqIt(k);if(it)d+=it.def||0}const sb=setBonus();if(sb)d+=SETS[sb].def;return d}
 function warmth(){let w=0;for(const k of ARMOR_SLOTS.concat('charm')){const it=eqIt(k);if(it)w+=it.warm||0}return w}
-const attackP=()=>(s.eq.weapon?ITEMS[s.eq.weapon].atk:4)+((eqIt('charm')||{}).atk||0);
-const lightR=()=>Math.max(s.eq.light?ITEMS[s.eq.light].light:0,setBonus()==='crystal'?3:0,(eqIt('head')||{}).glow||0);
-const spdMul=()=>(eqIt('charm')||{}).spd||1;
+let attackP=()=>(s.eq.weapon?ITEMS[s.eq.weapon].atk:4)+((eqIt('charm')||{}).atk||0);
+let lightR=()=>Math.max(s.eq.light?ITEMS[s.eq.light].light:0,setBonus()==='crystal'?3:0,(eqIt('head')||{}).glow||0);
+let spdMul=()=>(eqIt('charm')||{}).spd||1;
 const armorObj=()=>({head:s.eq.head,chest:s.eq.chest,legs:s.eq.legs,feet:s.eq.feet});
 const xpNeed=l=>60+l*40;
 function regionAt(x,y){const tx=Math.floor(x),ty=Math.floor(y);return inb(tx,ty)?world.reg[I(tx,ty)]:0}
@@ -41,16 +41,16 @@ const coinShow=()=>royalCoins()?'∞':s.coins.toLocaleString(),canPay=n=>royalCo
 const iceUnlocked=()=>s.q>=QUESTS.length||mpStoryOpen();
 /* ===== inventory ===== */
 function maxStack(id){const k=ITEMS[id].k;return (k==='tool'||(k==='eq'&&id!=='torch'))?1:99}
-function invAdd(id,n,dur){let left=n;const mx=maxStack(id);
+function invAdd(id,n,dur,en){let left=n;const mx=maxStack(id);
  for(const sl of s.inv)if(left>0&&sl&&sl.id===id&&sl.n<mx){const a=Math.min(mx-sl.n,left);sl.n+=a;left-=a}
- for(let i=0;i<s.inv.length&&left>0;i++)if(!s.inv[i]){const a=Math.min(mx,left);s.inv[i]={id,n:a};if(dur!==undefined)s.inv[i].d=dur;left-=a}
+ for(let i=0;i<s.inv.length&&left>0;i++)if(!s.inv[i]){const a=Math.min(mx,left);s.inv[i]={id,n:a};if(dur!==undefined)s.inv[i].d=dur;if(en&&mx===1)s.inv[i].e=en;left-=a}
  if(left>0)toast('Your bag is full!','bad');uiDirty();return n-left}
 function addCoins(n,x,y){s.coins+=n;floatText(((x??p.x-.5)+.5)*16,((y??p.y-1.4)+.1)*16,'+'+n+' gold','#ffd24a');SFX.coin();uiDirty()}
 function invCount(id){let n=0;for(const sl of s.inv)if(sl&&sl.id===id)n+=sl.n;return n}
 function invRemove(id,n){for(let i=s.inv.length-1;i>=0&&n>0;i--){const sl=s.inv[i];if(sl&&sl.id===id){const a=Math.min(sl.n,n);sl.n-=a;n-=a;if(!sl.n)s.inv[i]=null}}uiDirty()}
 function bestTier(kind){let t=0;for(const sl of s.inv)if(sl){const it=ITEMS[sl.id];if(it.tool===kind)t=Math.max(t,it.tier)}return t}
 function bestToolId(kind){let b=null,t=0;for(const sl of s.inv)if(sl){const it=ITEMS[sl.id];if(it.tool===kind&&it.tier>t){t=it.tier;b=sl.id}}return b}
-function gain(id,n,x,y){if(id==='coins'){addCoins(n,x,y);return n}const a=invAdd(id,n);if(a>0){floatText(((x??p.x-.5)+.5)*16,((y??p.y-1.4)+.1)*16,'+'+a+' '+ITEMS[id].n,id==='gold'?'#ffd24a':'#ffffff')}return a}
+function gain(id,n,x,y){if(id==='coins'){addCoins(n,x,y);return n}const a=invAdd(id,n);if(a>0){floatText(((x??p.x-.5)+.5)*16,((y??p.y-1.4)+.1)*16,'+'+a+' '+ITEMS[id].n,id==='gold'?'#ffd24a':'#ffffff');floats[floats.length-1].ic=id}return a}
 function addXP(n){s.xp+=n;let up=false;while(s.xp>=xpNeed(s.lvl)){s.xp-=xpNeed(s.lvl);s.lvl++;up=true}
  if(up){p.hp=maxHp();p.energy=maxEn();const un=RECIPES.filter(r=>r.lvl===s.lvl).map(r=>ITEMS[r.id].n);banner('Level up','Level '+s.lvl,(un.length?'New recipes: '+un.join(', ')+'. ':'')+'Max health and energy increased.');SFX.lvl();emit(p.x*16,(p.y-.6)*16,'gold',18)}uiDirty()}
 function addArt(id){if(s.arts.includes(id))return;s.arts.push(id);banner('Artifact found',ITEMS[id].n,ITEMS[id].d);SFX.chest();addXP(40)}
@@ -229,7 +229,7 @@ function shelterMenu(o){const t=o.tier||1,nx=SHELTER[t+1];const btns=[{label:'Sl
   body+='<p><b>Upgrade to '+nx.n+'</b>'+(s.lvl<nx.lvl?' · unlocks at level '+nx.lvl:'')+'</p>'+reqHTML(nx.req);
   btns.push({label:'Upgrade',disabled:!ok,fn:()=>{for(const [k,v] of Object.entries(nx.req))invRemove(k,v);o.tier=t+1;if(!o.items)o.items=Array(12).fill(null);if(o.tier===3)s.flags.house3=1;SFX.craft();banner('Home upgraded',nx.n,o.tier===3?'A sturdy stone home with storage.':'Warmer, drier, with storage inside.');addXP(40);saveGame()}})}
  btns.push({label:'Close'});dlg({title:SHELTER[t].n,body,buttons:btns})}
-function die(){if(s.eq.charm==='phoenix'){s.eq.charm=null;p.hp=Math.round(maxHp()*.5);p.inv=2;SFX.lvl();emit(p.x*16,(p.y-.6)*16,'spark',40);banner('Phoenix Feather','Reborn in flame','The feather burns away and you rise again.');uiDirty();return}dead=true;fishing=null;exitBuild();let lost=0;for(const sl of s.inv)if(sl&&(ITEMS[sl.id].k==='res'||ITEMS[sl.id].k==='food')){const l=Math.floor(sl.n*.3);sl.n-=l;lost+=l}s.inv=s.inv.map(sl=>sl&&sl.n>0?sl:null);
+function die(){if(s.eq.charm==='phoenix'){s.eq.charm=null;if(s.eqe)delete s.eqe.charm;p.hp=Math.round(maxHp()*.5);p.inv=2;SFX.lvl();emit(p.x*16,(p.y-.6)*16,'spark',40);banner('Phoenix Feather','Reborn in flame','The feather burns away and you rise again.');uiDirty();return}dead=true;fishing=null;exitBuild();let lost=0;for(const sl of s.inv)if(sl&&(ITEMS[sl.id].k==='res'||ITEMS[sl.id].k==='food')){const l=Math.floor(sl.n*.3);sl.n-=l;lost+=l}s.inv=s.inv.map(sl=>sl&&sl.n>0?sl:null);
  dlg({title:'You collapsed…',body:'<p>Hours later you wake up back at camp, aching. '+(lost?'You lost '+lost+' carried supplies.':'')+'</p><p>Tip: keep food handy, cook raw meat and fish, and craft a spear and armour before fighting boars.</p>',buttons:[{label:'Wake up',primary:1,fn:respawn}]})}
 function respawn(){const sp=spawnPt();p.x=sp.x;p.y=sp.y;if(blocked(p.x,p.y)){p.x=world.spawn.x;p.y=world.spawn.y}p.hp=Math.round(maxHp()*.6);p.hunger=Math.max(p.hunger,40);p.energy=60;s.temp=Math.max(s.temp,75);s.time+=120;dead=false;ents=ents.filter(e=>!ENTD[e.t].hostile);proj.length=0;saveGame()}
 function hurtPlayer(dmg,e){if(p.inv>0||dead)return;const real=Math.max(1,Math.round(dmg*100/(100+defense()*6)));p.hp-=real;p.inv=.8;floatText(p.x*16,(p.y-1.4)*16,'-'+real,'#ff6b6b');SFX.hurt();shake=.25;hurtFlash=.45;if(fishing)fishing=null;wearArmor();

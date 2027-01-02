@@ -96,8 +96,8 @@ function aMove(L,tx,ty,dt,sp){const dx=tx-L.x,dy=ty-L.y,d=Math.hypot(dx,dy);if(d
  if(aWalk(Math.floor(L.x+mx),Math.floor(L.y)))L.x+=mx;if(aWalk(Math.floor(L.x),Math.floor(L.y+my)))L.y+=my;L.mv=1;L.an=(L.an||0)+dt;if(Math.abs(dx)>.02)L.dir=dx<0?-1:1;return d<=st+.01}
 function aFollow(L,dt,sp){if(!L.path||!L.path.length)return true;const [tx,ty]=L.path[0];if(aMove(L,tx,ty,dt,sp)||Math.hypot(tx-L.x,ty-L.y)<.08)L.path.shift();return !L.path.length}
 async function aBreed(i,j){const L=AL[i],M=AL[j];if(!L||!M)return;L.breeding=M.breeding=1;const now=Date.now(),o=world.objs[i];
- try{const a=await aEdit(i,q=>{if(!((q.lv||0)>Date.now())||Date.now()<(q.bc||0))return false;q.bc=Date.now()+ANIM_BREED;q.lv=0});if(!a)return;
-  const b=await aEdit(j,q=>{if(!((q.lv||0)>Date.now())||Date.now()<(q.bc||0))return false;q.bc=Date.now()+ANIM_BREED;q.lv=0});
+ try{const a=await aEdit(i,q=>{if(!((q.lv||0)>Date.now())||Date.now()<(q.bc||0))return false;q.bc=Date.now()+Math.round(ANIM_BREED*encBreedMul());q.lv=0});if(!a)return;
+  const b=await aEdit(j,q=>{if(!((q.lv||0)>Date.now())||Date.now()<(q.bc||0))return false;q.bc=Date.now()+Math.round(ANIM_BREED*encBreedMul());q.lv=0});
   if(!b){await aEdit(i,q=>{q.bc=0});return}
   // the baby: a new animal on a free tile next to the parents
   const cx=Math.floor((L.x+M.x)/2),cy=Math.floor((L.y+M.y)/2);let spot=-1;for(let r=0;r<=3&&spot<0;r++)for(let dy=-r;dy<=r&&spot<0;dy++)for(let dx=-r;dx<=r&&spot<0;dx++){const x=cx+dx,y=cy+dy;if(inb(x,y)&&aWalk(x,y)&&!world.objs[I(x,y)])spot=I(x,y)}
@@ -146,9 +146,9 @@ function aMenu(i){const o=world.objs[i];if(!o||!FSP[o.sp])return;const S=FSP[o.s
  const btn=[];if(food.length)btn.push({label:'Feed '+ITEMS[food[0]].n,primary:1,fn:()=>aFeed(i,food[0])});
  if(o.sp==='cow'&&!baby)btn.push({label:'Milk',fn:()=>aMilk(i)});
  if(mine)btn.push({label:'Rename',fn:()=>aRename(i)},{label:'Butcher…',fn:()=>aButcher(i)});btn.push({label:'Close'});
- dlg({title:aName(o),body,buttons:btn})}
+ dlg({title:aName(o),body:'<img class="ficon big" src="'+aIcon(o)+'" alt="">'+body,buttons:btn})}
 function aFeed(i,id){if(invCount(id)<1)return;let love=false;
- aEdit(i,q=>{love=false;q.fed=Date.now();if(!aBaby(q)&&Date.now()>=(q.bc||0)){q.lv=Date.now()+ANIM_LOVE;love=true}}).then(r=>{if(!r)return;invRemove(id,1);SFX.pick();const L=AL[i]||AV[i];if(L)emit(L.x*16,(L.y-1)*16,love?'heart':'leaf',6);
+ aEdit(i,q=>{love=false;q.fed=Date.now()+encFeedMs();if(!aBaby(q)&&Date.now()>=(q.bc||0)){q.lv=Date.now()+ANIM_LOVE;love=true}}).then(r=>{if(!r)return;invRemove(id,1);SFX.pick();const L=AL[i]||AV[i];if(L)emit(L.x*16,(L.y-1)*16,love?'heart':'leaf',6);
   toast(love?aName(r)+' is in the mood. Feed another adult '+FSP[r.sp].n.toLowerCase()+' nearby.':aName(r)+' is fed.','good');if(AL[i])AL[i].eat=1.5;uiDirty()})}
 function aMilk(i){if(!bestTier('bucket')){toast('You need a Bucket to milk a cow.','bad');return}let ok=false;
  aEdit(i,q=>{ok=false;if(aBaby(q)||Date.now()<(q.pr||0))return false;q.pr=Date.now()+MILK_MS*(aNear(i,8,'wtrough').length?.7:1);ok=true}).then(r=>{if(!r||!ok){toast('Not ready to milk yet.','bad');return}gainOrDrop('milk',1,i%W,(i/W)|0);SFX.splash&&SFX.splash()})}
@@ -171,6 +171,6 @@ function aButcher(i){const o=world.objs[i],S=FSP[o.sp];dlg({title:'Butcher '+aNa
   if((o.items||[]).some(Boolean)){toast('Empty it first.','bad');return}objTxn(t.i,()=> '0').then(r=>{if(r){invAdd(o.t,1);SFX.pick();toast('Picked up '+ITEMS[o.t].n+'.');uiDirty()}});return}_pu()}}
 // ---- the animals card on the Farm tab
 function renderAnimalsCard(){const mine=world.objs.reduce((a,o,i)=>o&&o.t==='fanimal'&&gMine(o)&&FSP[o.sp]?a.concat(i):a,[]);
- const rows=mine.slice(0,40).map(i=>{const o=world.objs[i];const bc=Math.max(0,Math.ceil(((o.bc||0)-Date.now())/60000));return '<li>'+esc(aName(o))+' — '+FSP[o.sp].n+(aBaby(o)?' (baby, '+Math.round(aGrow(o)*100)+'%)':'')+' · hunger '+Math.round(aHunger(o))+'% · health '+Math.round(o.hp??100)+(aBaby(o)?'':bc?' · breed in '+bc+' min':' · can breed')+'</li>'}).join('');
+ const rows=mine.slice(0,40).map(i=>{const o=world.objs[i];const bc=Math.max(0,Math.ceil(((o.bc||0)-Date.now())/60000));return '<li style="list-style:none;margin-left:-18px"><img class="ficon" src="'+aIcon(o)+'" alt="">'+esc(aName(o))+' — '+FSP[o.sp].n+(aBaby(o)?' (baby, '+Math.round(aGrow(o)*100)+'%)':'')+' · hunger '+Math.round(aHunger(o))+'% · health '+Math.round(o.hp??100)+(aBaby(o)?'':bc?' · breed in '+bc+' min':' · can breed')+'</li>'}).join('');
  return '<div class="card"><h3>Your animals here ('+mine.length+')</h3>'+(rows?'<ul style="margin:0;padding-left:18px;font-size:13px">'+rows+'</ul>':'<p>No farm animals yet. General stores sell chicks, piglets and calves.</p>')+
   '<p style="color:var(--mute);font-size:13px">Feed two adults of the same kind (cows: Wheat · pigs: Carrots or Potatoes · chickens: any Seeds) close together to get a baby. Breeding then rests for 5 minutes. Fences and gates keep them in; troughs, nests and shelters look after them.</p></div>'}

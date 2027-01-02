@@ -89,14 +89,14 @@ function objTxn(i,fn){objTxn.err=null;
   .then(res=>{if(!res.committed)return null;const v=res.snapshot.val(),old=world.objs[i],o=v&&v!=='0'?JSON.parse(v):null;world.objs[i]=o;mp.snapO[i]=o?v:'';if(storageObj&&storageObj===old)storageObj=o;return o||{}})
   .catch(e=>{console.warn('chest',e);objTxn.err=String(e&&(e.code||e.message)||'error');if(objTxn.quiet)return null;toast(/PERMISSION/i.test(String(e&&(e.code||e.message)))?'You don\'t have access to that chest.':'That chest change could not be saved. Try again.','bad');return null})
   .finally(()=>{chestBusy--})}
-function gAddItems(its,id,n,d){const mx=maxStack(id);let left=n;if(mx>1)for(const z of its)if(z&&z.id===id&&z.n<mx&&left){const a=Math.min(mx-z.n,left);z.n+=a;left-=a}
- while(left>0){const j=its.findIndex(z=>!z);if(j<0)break;const a=mx>1?Math.min(mx,left):1;its[j]={id,n:a};if(mx===1&&d!==undefined)its[j].d=d;left-=a}return n-left}
-function gTakeItems(its,id,n){let left=n;for(let k=its.length-1;k>=0&&left>0;k--){const q=its[k];if(!q||q.id!==id)continue;const a=Math.min(q.n,left);q.n-=a;left-=a;if(!q.n)its[k]=null}return n-left}
+function gAddItems(its,id,n,d,e){const mx=maxStack(id);let left=n;if(mx>1)for(const z of its)if(z&&z.id===id&&z.n<mx&&left){const a=Math.min(mx-z.n,left);z.n+=a;left-=a}
+ while(left>0){const j=its.findIndex(z=>!z);if(j<0)break;const a=mx>1?Math.min(mx,left):1;its[j]={id,n:a};if(mx===1&&d!==undefined)its[j].d=d;if(mx===1&&e)its[j].e=e;left-=a}return n-left}
+function gTakeItems(its,id,n){let left=n;for(let k=its.length-1;k>=0&&left>0;k--){const q=its[k];if(!q||q.id!==id||q.e)continue;const a=Math.min(q.n,left);q.n-=a;left-=a;if(!q.n)its[k]=null}return n-left}
 const gTx=()=>Math.random().toString(36).slice(2,10);
 // step 1: take one load out of the Master Chest and record it there as "being carried"
 async function gPickup(mi,id,bi){const tx=gTx();let got=0,dd;
- const m=await objTxn(mi,o=>{got=0;dd=undefined;if(o.t!=='mchest'||o.gc)return false;const its=gItems(o),b=world.objs[bi];const want=Math.min(gCount(o,id),b?gSpace(b,id):0,maxStack(id));if(want<=0)return false;
-  if(maxStack(id)===1){const k=its.findIndex(q=>q&&q.id===id);dd=its[k].d;its[k]=null;got=1}else got=gTakeItems(its,id,want);o.gc={id,n:got,to:bi,tx};if(dd!==undefined)o.gc.d=dd});
+ const m=await objTxn(mi,o=>{got=0;dd=undefined;if(o.t!=='mchest'||o.gc)return false;const its=gItems(o),b=world.objs[bi];const want=Math.min(gItems(o).reduce((a,q)=>a+(q&&q.id===id&&!q.e?q.n:0),0),b?gSpace(b,id):0,maxStack(id));if(want<=0)return false;
+  if(maxStack(id)===1){const k=its.findIndex(q=>q&&q.id===id&&!q.e);dd=its[k].d;its[k]=null;got=1}else got=gTakeItems(its,id,want);o.gc={id,n:got,to:bi,tx};if(dd!==undefined)o.gc.d=dd});
  return m&&got?{id,n:got,to:bi,tx,d:dd}:null}
 // step 3: clear the record; anything the box could not take goes back into the Master Chest
 async function gFinish(mi,c,put){let ok=0;await objTxn(mi,o=>{ok=0;if(!o.gc||o.gc.tx!==c.tx)return false;const left=c.n-put;
@@ -136,8 +136,8 @@ async function gAtMaster(ai,v,depth=0){let o=world.objs[ai];if(!o||depth>3)retur
   if(bi<0){const done=await gFinish(mi,c,0);if(!done){gStop(ai,v,'The Master Storage Chest is full: I can\'t put back '+c.n+' '+ITEMS[c.id].n+'.');return}return gAtMaster(ai,v,depth+1)}
   if(bi!==c.to){const tx=gTx();const ok=await objTxn(mi,q=>{if(!q.gc||q.gc.tx!==c.tx)return false;q.gc.to=bi;q.gc.tx=tx});if(!ok)return gAtMaster(ai,v,depth+1);c.to=bi;c.tx=tx}
   o=world.objs[ai];o.cy=c;o.dst=bi;o.act='Taking '+ITEMS[c.id].n+' to Storage… (filling '+ITEMS[c.id].n+' Chest '+gChestNo(o,c.id,bi)+')';gDepart(ai,o,v,bi,'box');return}
- const ids=[...new Set(gItems(m).filter(Boolean).map(q=>q.id))];
- if(!ids.length){const done=o.done;o.done=0;gStop(ai,v,done?'Organizing Complete!':'Master Storage Chest Empty.');if(done)toast(o.nm+': Organizing Complete!','good');return}
+ const ids=[...new Set(gItems(m).filter(q=>q&&!q.e).map(q=>q.id))];
+ if(!ids.length){const done=o.done,ench=gItems(m).some(q=>q&&q.e);o.done=0;gStop(ai,v,(done?'Organizing Complete!':'Master Storage Chest Empty.')+(ench?' Enchanted items stay in the Master Chest.':''));if(done)toast(o.nm+': Organizing Complete!','good');return}
  let refreshed=false;
  for(const id of ids){let bi=gPickBox(mi,o.ow,id);
   if(bi<0&&mp.active&&!refreshed){await gRefresh(mi);refreshed=true;o=world.objs[ai];if(!o)return;bi=gPickBox(mi,o.ow,id)} // never report from an old copy
@@ -308,11 +308,11 @@ $('pBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(d.bs!==undefined&&o.t==='box'&&o.lb){const sl=s.inv[+d.bs];if(sl&&sl.id!==o.lb){e.stopImmediatePropagation();toast('This box is labelled '+ITEMS[o.lb].n+'. Put '+ITEMS[sl.id].n+' in the Master Storage Chest or another box.','bad');return}}
  if(!mp.active||!isChest(o))return; // single player: the normal storage code
  e.stopImmediatePropagation();if(chestBusy)return;const i=gIdx(o);if(i<0)return;
- if(d.st!==undefined){const k=+d.st,sl=(o.items||[])[k];if(!sl)return;const id=sl.id,dd=sl.d,room=bagRoom(id);if(room<=0){toast('Your bag is full.','bad');return}let got=0;
-  objTxn(i,q=>{got=0;const z=(q.items||[])[k];if(!z||z.id!==id||(dd!==undefined&&z.d!==dd))return false;got=Math.min(z.n,room);z.n-=got;if(!z.n)q.items[k]=null}).then(r=>{if(r&&got){invAdd(id,got,dd);SFX.click()}else if(!r)toast('Someone else just moved that. Try again.','bad');renderPanel();uiDirty()});return}
- const k=+d.bs,sl=s.inv[k];if(!sl)return;const id=sl.id,n=sl.n,dd=sl.d;let put=0;
- objTxn(i,q=>{put=0;if(q.t==='box'&&q.lb&&q.lb!==id)return false;put=gAddItems(gItems(q),id,n,dd);if(!put)return false}).then(r=>{
-  if(r&&put){const z=s.inv[k];if(z&&z.id===id){z.n-=put;if(z.n<=0)s.inv[k]=null}else invRemove(id,put);SFX.click()}else if(!r)toast('Storage is full.','bad');renderPanel();uiDirty()})},true);
+ if(d.st!==undefined){const k=+d.st,sl=(o.items||[])[k];if(!sl)return;const id=sl.id,dd=sl.d,ee=sl.e,room=bagRoom(id);if(room<=0){toast('Your bag is full.','bad');return}let got=0;
+  objTxn(i,q=>{got=0;const z=(q.items||[])[k];if(!z||z.id!==id||(dd!==undefined&&z.d!==dd)||(z.e||'')!==(ee||''))return false;got=Math.min(z.n,room);z.n-=got;if(!z.n)q.items[k]=null}).then(r=>{if(r&&got){invAdd(id,got,dd,ee);SFX.click()}else if(!r)toast('Someone else just moved that. Try again.','bad');renderPanel();uiDirty()});return}
+ const k=+d.bs,sl=s.inv[k];if(!sl)return;const id=sl.id,n=sl.n,dd=sl.d,ee=sl.e;let put=0;
+ objTxn(i,q=>{put=0;if(q.t==='box'&&q.lb&&q.lb!==id)return false;put=gAddItems(gItems(q),id,n,dd,ee);if(!put)return false}).then(r=>{
+  if(r&&put){const z=s.inv[k];if(z&&z.id===id&&(z.e||'')===(ee||'')){z.n-=put;if(z.n<=0)s.inv[k]=null}else invRemove(id,put);SFX.click()}else if(!r)toast('Storage is full.','bad');renderPanel();uiDirty()})},true);
 
 function golemLog(ai){const L=gLogGet(ai),tm=t=>new Date(t).toLocaleTimeString();
  const rows=L.map(e=>'<li style="margin-bottom:6px"><b>'+tm(e.t)+' · '+esc(e.item)+'</b> <span style="color:var(--mute)">(id '+esc(e.id)+')</span><br>'+

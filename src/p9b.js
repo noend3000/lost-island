@@ -33,3 +33,8 @@ cheatIn.addEventListener('blur',()=>{if(!cheatBox.hidden)setTimeout(()=>{if(docu
 addEventListener('keydown',e=>{if(e.code!=='KeyQ'||!e.ctrlKey||!e.shiftKey||e.altKey||e.metaKey)return;
  e.preventDefault();e.stopImmediatePropagation(); // keeps Q (Quests) from opening
  if(e.repeat)return;if(!cheatBox.hidden){cheatClose();return}cheatOpen()},true);
+// test and support hooks for enchanting (read-only views of game functions, no cheats)
+Object.assign(window.__LI,{icon,iconURL,ICON,VALUE,ICON_FALLBACK,SHOPS,openShop:id=>openShop(id),ENCH,ENCH_LIST,ENC,encParse,encStr,encValid,encFits,itemClasses,encOffers,encCost,encMerge,tableDo,anvilMerge,anvilUp,anvilFix,openTable,openAnvil,ENCUI,renderEncDlg,castSpell,learnMagic,magicOn,manaMax,SPELLS,
+ get attackP(){return attackP},get maxHp(){return maxHp},get spdMul(){return spdMul},get lightR(){return lightR},defense,hurtPlayer:(d,e)=>hurtPlayer(d,e),encReduction,encShoot,proj,killEnt:e=>killEnt(e),attack:e=>attack(e),gather:t=>gather(t),encTick,encLeap,encWaterWalk,wwBlocked,encArmor,encFeet,encWeapon,encBow,encMagic,encTool,encLv,
+ aggroMul,encHeal,encGiveBook,encRollBook,encTill,encHarvest,encBreedMul,encFeedMs,chopDmg:()=>chopDmg(),wearArmor:()=>wearArmor(),die:()=>die(),unequip:k=>unequip(k),refItem,encMatsOK,updTemp:dt=>updTemp(dt),bossDefeated:e=>bossDefeated(e),updEnt:(e,dt)=>updEnt(e,dt),updProj:dt=>updProj(dt),gain:(a,b,c,d)=>gain(a,b,c,d),encShootNow:()=>encShoot(),magicDlg:()=>magicDlg(),spellCd,lootFromChar:()=>lootFromChar(),invRemove:(a,b)=>invRemove(a,b)});
+Object.defineProperty(window.__LI,'p',{get(){return p},configurable:true});Object.defineProperty(window.__LI,'dead',{get(){return dead},configurable:true});Object.defineProperty(window.__LI,'T',{get(){return T},configurable:true});

@@ -658,7 +658,7 @@ function pvpHit(att,v){if(!pvpOn()||v.w!==world.id)return;const age=mpNow()-(v.t
  const key=att+':'+v.t;if(PVP.seen===key)return;PVP.seen=key;
  const o=mp.others[att],nm=o?o.n:'A player';PVP.lastCombat=Date.now();
  if(kingSafe()){floatText(p.x*16,(p.y-1.4)*16,'Protected','#ffd34a');return}
- PVP.lastHitBy=att;PVP.lastHitAt=Date.now();const hp0=p.hp;p.inv=0;hurtPlayer(Math.min(PVP.maxDmg,v.d));
+ PVP.lastHitBy=att;PVP.lastHitAt=Date.now();const hp0=p.hp;p.inv=0;ENC.pvp=1;try{hurtPlayer(Math.min(PVP.maxDmg,v.d))}finally{ENC.pvp=0}
  if(p.hp<=0&&hp0>0){PVP.kb={att,t:v.t,w:v.w,at:Date.now()};p.hp=-1} // exactly 0 must not be rescued by the per-frame regeneration
  if(o){const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy)||1;const nx=p.x+dx/d*.45,ny=p.y+dy/d*.45;if(!blocked(nx,ny)){p.x=nx;p.y=ny}}
  if(p.hp<hp0&&Date.now()-PVP.lastToast>1200){PVP.lastToast=Date.now();toast(nm+(v.c&&ENTD[v.c]?'\'s '+ENTD[v.c].n+' (companion)':'')+' hit you for '+Math.round(hp0-p.hp)+'!','bad')}
@@ -737,8 +737,8 @@ setInterval(()=>{try{mpStorySync()}catch(e){console.warn('story sync',e)}},1000)
 const LOOT={bags:{},claimed:{},busy:false,unsub:[]};
 const lifeXP=()=>{const L=Math.max(1,Math.floor(s.lvl))-1;return Math.floor(s.xp||0)+60*L+20*L*(L+1)}; // total XP for every level reached, without a loop (levels have no cap)
 function lootFromChar(){const out=[];
- for(const sl of s.inv)if(sl&&sl.n>0&&ITEMS[sl.id]){const it={id:sl.id,n:Math.floor(sl.n)};if(typeof sl.d==='number')it.d=Math.max(0,Math.round(sl.d));out.push(it)}
- for(const k of Object.keys(s.eq)){const id=s.eq[k];if(id&&ITEMS[id]){const it={id,n:1};if(ITEMS[id].dur&&typeof s.eqd[k]==='number')it.d=Math.max(0,Math.round(s.eqd[k]));out.push(it)}}
+ for(const sl of s.inv)if(sl&&sl.n>0&&ITEMS[sl.id]){const it={id:sl.id,n:Math.floor(sl.n)};if(typeof sl.d==='number')it.d=Math.max(0,Math.round(sl.d));if(sl.e&&encValid(sl.e))it.e=sl.e;out.push(it)}
+ for(const k of Object.keys(s.eq)){const id=s.eq[k];if(id&&ITEMS[id]){const it={id,n:1};if(ITEMS[id].dur&&typeof s.eqd[k]==='number')it.d=Math.max(0,Math.round(s.eqd[k]));if(s.eqe&&s.eqe[k]&&encValid(s.eqe[k]))it.e=s.eqe[k];out.push(it)}}
  if(s.coins>0)out.push({id:'coins',n:Math.floor(s.coins)});return out.slice(0,48)}
 async function pvpDefeat(kb,normalDie){dead=true;fishing=null;exitBuild();
  const me=acct.user.uid,rid=mp.rid,kid=me+'_'+kb.t,kn=(mp.others[kb.att]&&mp.others[kb.att].n)||vname(kb.att)||'another player';
@@ -747,7 +747,7 @@ async function pvpDefeat(kb,normalDie){dead=true;fishing=null;exitBuild();
  dlg({title:'Defeated by '+kn,body:'<p>Recording the defeat…</p>',buttons:[],noEsc:true});
  try{await fbD.update(RR('rooms/'+rid+'/online/'+me),{lv:lv0,x,y,h:0,t:TSV()})}catch(e){}
  // 1) reset and save the reset before anything is dropped
- s.inv=s.inv.map(()=>null);for(const k of Object.keys(s.eq))s.eq[k]=null;s.eqd={};s.coins=0;s.lvl=1;s.xp=0;uiDirty();
+ s.inv=s.inv.map(()=>null);for(const k of Object.keys(s.eq))s.eq[k]=null;s.eqd={};s.eqe={};s.coins=0;s.lvl=1;s.xp=0;uiDirty();
  try{await mpSaveCharNow()}catch(e){console.warn('reset save',e)}
  // 2) defeat record + loot bag, accepted by the database only together and only once
  const i={};items.forEach((it,n)=>{i[n]=it});
@@ -794,7 +794,7 @@ async function lootTake(id){if(LOOT.busy||!mp.active)return;const b=LOOT.bags[id
   if(!coin&&!canFit(it.id,it.n)){full++;continue}
   try{await fbD.set(RR(base+'/c/'+k),me)}catch(e){lost++;continue}   // the database lets exactly one player claim each item
   (b.c=b.c||{})[k]=me;
-  if(coin)addCoins(it.n);else invAdd(it.id,it.n,typeof it.d==='number'?it.d:undefined);
+  if(coin)addCoins(it.n);else invAdd(it.id,it.n,typeof it.d==='number'?it.d:undefined,typeof it.e==='string'&&encValid(it.e)?it.e:undefined);
   got.push(coin?it.n.toLocaleString()+' gold':(it.n>1?it.n+' ':'')+ITEMS[it.id].n)}
  LOOT.busy=false;if(got.length){mpSaveChar(true);SFX.coin()}
  if(!lootLeft(b).length)fbD.remove(RR(base)).catch(()=>{});
