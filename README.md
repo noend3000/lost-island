@@ -16,6 +16,10 @@ Path	What it is
 `src/p4h.js`	Iron Golem Spawner: one guardian golem per spawner, 25-block patrol, defence, respawning.
 `src/p4i.js`	Farming: farmland, 35 crops, watering, rain, harvesting, tools, farm recipes, Farm tab.
 `src/p4j.js`	Farm animals: cows, pigs, chickens, pens, breeding, eggs and milk.
+`src/p4k.js`	Enchanting, part 1: the 68 enchantments, bows and arrows, books, and every enchantment effect with its limits.
+`src/p4l.js`	Enchanting, part 2: Enchanting Table, Anvil, magic (mana and spells), and the enchantment display.
+`src/p4m.js`	Item icons for farming, crops, seed packets, farm food, farm animals, Garden Shears and Garden Trowel.
+`docs/item-icons.png`	A picture of every item icon in the game, for reference (the game draws the icons itself, so it does not load this file).
 `src/p9b.js`	Hidden command box (Ctrl + Shift + Q).
 `tools/build.sh`	Joins `src/` back into `index.html`.
 `firestore.rules`	Security rules for Cloud Firestore (accounts, cloud saves, multiplayer characters).
@@ -269,6 +273,175 @@ Honest limitations
 An animal's level, XP, health and rarity are calculated in the player's browser, like the player's own level. The database checks their ranges (level 1–50, rarity 0–5) and the 10-per-species limit, but it can't verify that an animal really earned its level. Making that cheat-proof would need a trusted game server.
 Wild creatures exist separately on each player's screen in multiplayer, as before. Two players never compete for the same wild boar.
 Companions are visible to other players but can't be hit by them. In PvP they help their owner but don't take damage from players.
+Item icons
+Every one of the game's 293 items has its own pixel-art icon. Before this update, 97 farming items showed an empty dark square: all 35 crops, their 35 seeds, the Hoe, Iron Hoe, Watering Can, Iron Watering Can, Sickle, and the farm foods and goods.
+How icons work: every icon is 16x16 pixel art, drawn in the game's own code when it first appears. There are no image files to load, so nothing can break on GitHub Pages, iPad or phones, and the game does not get slower to load.
+Same icon everywhere: every menu takes the picture from the same function, so an item looks the same in:
+the bag and the Equipment screen
+chests and Storage Boxes
+the crafting menu and every shop (buy and sell lists)
+the Farm tab (seed buttons, crop guide and your animals)
+the animal menu
+the Enchanting Table and the Anvil
+tooltips
+Pickups: the floating "+1 Wheat" text now shows the item's icon too.
+Seeds: each crop's seeds come in their own packet. It shows the crop, with a top band in the crop's colour and the paper in its region's colour, so Wheat Seeds and Carrot Seeds never look alike.
+Animals:
+Calves, piglets and chicks have new baby icons. Their old pictures were cut off at the edge.
+Grown cows, pigs and chickens have their own icons in the Farm tab and the animal menu.
+Other fixes:
+The Coconut Palm Sapling now has coconuts, so it no longer matches the Palm Sapling.
+The Animals and Farm tabs now have icons like the other tabs.
+New tools: Garden Shears and Garden Trowel did not exist before, so they were added (Farming recipes) along with their icons:
+Garden Shears (2 Iron Ingots, 1 wood): while carried, cutting tall grass, ferns, reeds, herbs and bushes gives 1 extra fiber and twice the chance of wild seeds. They take Unbreaking, Magnet, Seed Finder, Harvesting and Lucky Harvest.
+Garden Trowel (1 Iron Ingot, 1 wood): while carried, each seed you plant has a 20% chance not to be used up. It takes Unbreaking, Magnet and Green Thumb.
+Safety net: if an item added in the future has no drawing, the game shows a coloured pouch instead of a blank square. No current item uses it.
+Enchanting
+Enchant weapons, bows, armor, boots, tools, farming tools, charms and books. Every enchantment has ten levels (I to X).
+Getting started
+Item	Recipe	What it does
+Enchanting Table	6 wood, 4 obsidian, 4 Rare Crystal, 3 Books (Level 12)	Place it. It offers 3 enchantments for the chosen item, each with its own cost.
+Anvil	8 Iron Ingots, 12 stone, at a Smelter (Level 10)	Applies Enchanted Books, combines enchantments, raises levels up to X, and repairs armor.
+Book	4 fiber, 1 wood (Level 5)	Enchant it at the table to make an Enchanted Book.
+Hunting Bow, Longbow	Bow: 3 wood, 4 fiber. Longbow: 4 wood, 3 Iron Ingots, 5 fiber, at a Smelter.	New ranged weapons, because bow enchantments need a real bow. Press Attack to shoot.
+Arrows	1 wood, 1 stone, 1 Harpy Feather (makes 8). Or 1 wood, 1 stone, 2 fiber (makes 4).	Ammunition for both bows.
+Costs
+Each enchantment costs three things:
+XP. It comes only from the XP you have gathered toward your next level, so enchanting never lowers your level. Your Level 100 Magic Island unlock is safe.
+A minimum level. Level I needs Level 4 or higher; Level X needs Level 40 to 48, depending on rarity.
+Materials. Rarer materials are needed as the level goes up:
+I–II: Rare Crystal
+III–IV: Rare Crystal and Runestone
+V–VI: Runestone, Ancient Ice Shard and Fire Opal
+VII–VIII: Fire Opal, Shadow Essence and Starmetal
+IX–X: Shadow Essence, Starmetal and Fire Opal
+Rarity. Each enchantment is Common, Uncommon, Rare, Epic or Legendary. Rarer ones cost more XP and more materials.
+Magical enchantments also need Magic Crystals, plus Moonstone from level VI.
+The table's three choices stay the same until you enchant something, so closing and reopening it does not give new choices.
+The table offers levels I to VII. Your character level decides how high it goes: up to VII from Level 48. Levels VIII to X come from:
+the Anvil: two equal levels combine into the next one (for example V + V = VI), or you pay to upgrade one level at a time
+rare books found in treasure
+Books, the Anvil and Level X books
+Apply a book to any item it fits. The book is used up.
+Combine two enchanted copies of the same item, or two books.
+Upgrade an enchantment by one level, up to X.
+Repair armor durability (1 Iron Ingot and 20 XP).
+Finding books. Enchanted Books (some at Level X) are found in:
+treasure chests
+temple and cave chests ("dungeons")
+boss rewards
+chests on Magic Island, which give more books than anywhere else
+Multiple enchantments and conflicts
+An item holds up to 8 compatible enchantments. These pairs never combine:
+Fire Aspect with Frost Strike
+Lifesteal with Vampire
+Protection, Fire Protection, Ice Protection and Explosion Protection: only one of the four
+Water Walking with Frost Walker
+Flame, Frost Arrow and Lightning Arrow: only one of the three
+Piercing with Multishot
+Fortune with Silk Touch
+Silk Touch with Auto Smelt
+The table never offers a conflicting enchantment, and the Anvil refuses one.
+The 68 enchantments
+The in-game descriptions show the exact numbers at every level. Some enchantments work differently here than in Minecraft because Lost Island is a top-down game; those changes are in italics.
+Sword (12):
+Sharpness: +2 attack per level.
+Fire Aspect: burn damage over time.
+Knockback: pushes creatures further.
+Looting: extra creature drops.
+Lifesteal: heals a share of the damage you deal.
+Frost Strike: slows creatures.
+Lightning: a chance to strike the target and one more creature.
+Poison: damage over time.
+Critical Strike: a chance for 1.5x damage.
+Berserker: more attack below half health.
+Soul Reaper: extra XP from creatures.
+Vampire: heals you on each kill.
+Armor (10, on each piece):
+Protection, Fire Protection, Ice Protection and Explosion Protection: less damage. Explosion Protection counts blasts and boss projectiles.
+Thorns: hurts creatures that hit you.
+Regeneration: heals slowly.
+Health Boost: more maximum health.
+Strength: more attack.
+Resistance: less boss damage and knockback.
+Durability: armor wears out more slowly.
+Boots (8):
+Speed: faster walking and running.
+Jump Boost: press V to leap across narrow water.
+Feather Falling: less knockback, and cheaper leaps.
+Water Walking: walk on shallow water, not the deep ocean.
+Frost Walker: no slowdown from cold, and walk on shallow and icy water.
+Swift Sneak: creatures notice you later while you walk instead of run.
+Lava Walker: less volcanic heat build-up and heat damage. You cannot walk on lava.
+Endurance: running uses less energy.
+Bow (10): Power, Flame, Infinity, Piercing, Explosive, Frost Arrow, Lightning Arrow, Multishot, Accuracy (arrows curve toward creatures) and Range.
+Tools (10): pickaxes and axes, and some also on hoes, sickles, watering cans and buckets.
+Efficiency: hits harder when mining and chopping.
+Fortune: extra ore, gems and stone.
+Silk Touch: rocks and trees grow back sooner.
+Unbreaking: tools never break in Lost Island, so this saves gathering energy.
+Auto Smelt: smelts ore as you mine it, at the Smelter's ratio.
+Excavator: damages matching nodes next to the one you break.
+Treasure Finder: a chance of gold or a crystal.
+Night Vision: more light while the tool is carried.
+Magnet: picks up your dropped items nearby.
+Experience: more XP from mining and chopping.
+Farming (8):
+Green Thumb (hoe): plots you till grow faster.
+Fast Growth (watering can): faster growth while wet.
+Seed Finder: extra seeds.
+Water Saver: plots stay wet longer.
+Harvesting: extra crops.
+Animal Friend (while carried): fed animals stay full longer, and wild animals notice you later.
+Breeder: shorter breeding cooldown.
+Lucky Harvest: a chance for double crops and 10 gold.
+Magical (10, on staffs and charms):
+Teleportation: longer Blink.
+Regrowth: Heal also heals over time.
+Mana Boost: more maximum mana.
+Mana Regeneration: mana comes back faster.
+Spell Power: stronger spells.
+Spell Protection: less damage from magical creatures and boss magic.
+Phoenix: revives you once per cooldown.
+Shadow Step: creatures lose track of you after Blink.
+Treasure Sense: points to the nearest unopened chest.
+Guardian Aura: burns nearby hostile creatures and uses mana.
+Garden Shears and the Garden Trowel (added with the item icons) take the farming enchantments listed under Item icons.
+Magic (new)
+Lost Island had no magic system before, so it is added here: mana and four spells. Press 1 to 4 to cast, or use the spell buttons under the health bars.
+Arcane Bolt: 20 damage.
+Heal: restores 25 health.
+Blink: teleports you up to 4 tiles forward.
+Barrier: a shield that absorbs 30 damage for 8 seconds.
+To learn magic:
+Your own character must reach Level 100.
+Go to Magic Island. This needs multiplayer, exactly like before.
+Use Magic at an Enchanting Table there. It costs 3 Magic Crystals and 2 Moonstone.
+Spells and magical enchantments switch off on any character below Level 100, and in single player. This check uses your own character's level every time you cast, so another player's level never counts.
+Limits (no unlimited damage, healing or protection)
+Damage reduction from enchantments is at most 60% from Protection, and 70% in total.
+PvP damage reduction: against players, only Protection counts, and only up to 50%.
+Healing from enchantments is at most 15 health per second in total.
+Maximum health: Health Boost adds at most +120. Speed adds at most +40%.
+PvP damage: a single hit is still capped at 60 by the database rules, whatever the enchantments. Status effects (fire, poison, slowness, lightning) work only on creatures, never on players.
+Bosses can be slowed to half speed at most. Looting gives no extra boss drops.
+Creator King and Creator Queen: enchantments do not change the protection system. A protected King or Queen still takes no PvP damage, because that check runs before any enchantment.
+Saving and multiplayer
+Where enchantments are saved: inside the item, in your normal save. In multiplayer that is your multiplayer character save.
+Moving items: enchantments stay on the item when you:
+equip and unequip it
+store it in or take it out of chests, including shared chests (the move is a transaction, so two players can never take the same item)
+drop it in a PvP loot bag
+Database rules: the rules accept an enchantment field on loot bag items only in the correct form (up to 12 enchantments, levels 1 to 10).
+Stone Golem: it leaves enchanted items and books in the Master Storage Chest, so their enchantments are never lost while sorting.
+Crafting and trading use plain copies first, so an enchanted copy is not used up by mistake.
+Player-to-player trades move plain items. To hand over an enchanted item, put it in a shared chest.
+Honest limitations
+Your own character's data is controlled by your own browser, exactly like the rest of your inventory, level and coins today. A modified client could give itself enchantments. The server does check:
+the PvP damage cap
+chest transactions
+the form of loot bag items
+The magic check runs in the game, not on the server. It compares your own signed-in character's level with 100 and requires magic learned on Magic Island, but like the rest of your character data it is not enforced by the database.
 No maximum level
 Levels have no cap: not in the game, not for `LEVELUP100`, and not in the database rules.
 Rules: the rules still require a whole number of at least 1, but no longer set an upper limit on:
